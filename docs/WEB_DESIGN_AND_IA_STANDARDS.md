@@ -39,10 +39,30 @@ Keep header roles visually and structurally separated:
 
 ---
 
-## 3. Graphic Design & Visual Rhythm
+## 3. Graphic Design, Surfaces & Typography
 
-- **Visual hierarchy through restraint**: Primary navigation links should share a single consistent typographic weight, spacing rhythm, and baseline alignment. Utility icons belong on the trailing edge at lower visual prominence.
+### Typography Pairing
+- **Two typefaces maximum**: Pair one clean neutral UI/editorial sans (**Inter Variable**) for navigation, headings, and prose with one technical monospace (**JetBrains Mono Variable**) reserved strictly for the wordmark, section eyebrows, index numbers, spec readouts, and status tags.
+- **Honest weights**: Never assign font weights that aren't loaded (avoid faux-bold snaps). Use `500` Medium for UI/nav controls, `600`–`700` for headings, and `400` for body prose.
+
+### Two-Tier Hardware Container System
+- **Tier 1 — Primary Shells** (Navbar dock, Hero shell, Studio Media Stage, `.card-base`, Library footer strip, `SimulatorCta`): Deep obsidian matte surface (`--surface-shell`), crisp `1px` beveled hairline border (`--chamfer-border`), unified **11px 45° chamfered corners** (`--chamfer-outer` / `--chamfer-inner`), and zero multi-layer fuzzy neon inset box-shadows.
+- **Tier 2 — Sub-Cards & Tiles** (Generation cards, Directory cards, Journal cards, Gallery tiles, Spec cells, `.card-base2`): Elevated or inset obsidian surface (`--surface-elevated` / `--surface-inset`), uniform `1px solid var(--hairline)` resting → `--hairline-accent` on hover, tight `--radius-card: 5px` corners, and squared `3px` technical tags (`--font-mono-tech`) instead of `999px` pill bubbles.
+- **Forbidden container clutter**:
+  - No thick `3px`–`4px` colored side/top accent stripes on cards.
+  - No dashed borders on primary sections.
+  - No rainbow/competing card border colors across sibling cards in the same grid.
+  - No duplicate above-the-fold CTA banners repeating an action already prominent in the hero and navbar.
+- **Alternating page rhythm**: Alternate framed obsidian shells with open grids directly on the dark canvas to eliminate box-inside-a-box fatigue.
+
+### Hero & Copy Discipline (Progressive Disclosure)
+- **No spec dumps in the hero**: A hero answers *"What is this?"* and *"Why does it matter?"* in one headline + one calm sentence (15–22 words). Hardware specs, BOM numbers, and repo lists belong in dedicated section cards and spec pages below.
+- **No inline link clutter**: Keep hero lead copy free of inline hyperlinks; reserve hero interaction for at most **2 actions** (1 primary CTA + 1 quiet secondary link).
+- **Avoid brand echo**: Don't prefix the homepage `<h1>` with the site name when the brand wordmark sits directly above it in the navbar.
+
+### Visual Rhythm & GPU Compatibility
 - **Optical cleanliness**: Avoid decorative Unicode symbols (`★`, emojis) inside navigation labels, avoid line-wrapping (`whitespace-nowrap`), and preserve generous negative space around the brand wordmark and nav cluster.
+- **Avoid nested filter/backdrop-filter compositing**: Never wrap text or interactive subtrees in `filter: drop-shadow(...)` alongside child `backdrop-filter` + `clip-path` layers (causes blank rendering under Firefox ESR WebRender on Linux GPUs).
 - **Responsive discipline**: Never hide desktop primary navigation behind a hamburger menu; on mobile viewports, keep the menu panel bounded to the viewport (`max-h-[calc(100vh-6rem)] overflow-y-auto`) and keep link count low enough to scan without fatigue.
 
 ---
@@ -56,3 +76,37 @@ Before changing any site's navbar or header:
 - [ ] Does the active route and active parent section visually highlight (`aria-current="page"` / `data-nav-active`)?
 - [ ] Are semantic `<nav>`, `<ul>`, `<li>`, `aria-label`, and `rel="noopener noreferrer"` preserved?
 - [ ] Does the header fit cleanly without wrapping on desktop and remain compact on mobile?
+
+---
+
+## 5. Content Design, Editorial Discipline & Anti-Slop Standards
+
+Editorial standards grounded in **Diátaxis**, **GOV.UK Content Design**, **PlainLanguage.gov**, **Nielsen Norman Group (NN/g)** concise web writing, and the **Google Developer Documentation Style Guide**.
+
+### Page Roles & Single Source of Truth (Diátaxis)
+Every page owns **one clear job** and never duplicates another page's job:
+- **Hub / Overview pages** (Homepage, About, Gallery, Archive, Updates): Orient visitors in plain English and route them to the right destination. No dense specs, firmware filenames, or multi-clause recaps.
+- **Reference Guides**: The **single canonical owner** for one subject (e.g., V2 specs live on `/posts/ainekio-v2/`, V3 Killdozer specs on `/posts/ainekio-v3-preview/`, OS architecture on `/posts/ainekio-os/`). Everywhere else, link in 3–5 words instead of re-summarizing.
+- **Build Journal**: Dated historical snapshots of what happened in a milestone. Never bloat journal posts with "current status" recap banners, and never copy journal play-by-play into evergreen reference guides.
+
+### Plain-Language Prose Rules
+- **One idea per sentence**: Target 12–22 words; keep paragraphs to 2–3 lines on desktop.
+- **Conclusion first (inverted pyramid)**: State the point up front; leave supporting numbers in one structured table on the owning page.
+- **Human speech test**: If you can't read a sentence aloud in one breath without tripping over nested parentheses, semicolons, or backtick filenames, rewrite or cut it.
+
+### Anti-AI-Slop Prohibitions
+- **No parenthetical spec-dump chains**: Never stack dimensions, weights, servo models, linkage chains, and benchmark errors inside prose parentheses.
+- **No copy-pasted status banners**: Do not stamp `> Workbench status: ...` recap blocks across unrelated articles.
+- **No hype adjectives or filler**: Cut empty modifiers (*reconciled, clean-room, end-to-end, unified, seamlessly, dramatically, comprehensive, cutting-edge*).
+- **No internal trivia in public prose**: Keep vertex counts (`3,860`-vert), Blender scene names (`Scene 'v3'`), STL part numbers (`Part_022`), `sdkconfig` flags, and internal PR/workflow tallies out of summaries and hub cards.
+- **No link-farm footers**: Do not repeat the same 6–8 cross-links at the bottom of every post.
+
+### The 7-Question Editorial Gate
+Every page, section, and sentence must pass all seven questions before staying:
+1. **What is the single job of this page?** *(Must fit in one short sentence.)*
+2. **Is this already covered somewhere else?** *(If yes, link to the owning page instead of repeating it.)*
+3. **What is the point of this sentence?** *(Does it inform, clarify, or help the visitor decide what to do next?)*
+4. **Does this detail belong *here*, somewhere else, or nowhere?** *(Move specs to the owning Reference table; delete trivia.)*
+5. **Can a human read this sentence aloud in one breath?**
+6. **Is this current truth or historical log?** *(Keep history in the Build Journal; keep Reference pages present-tense.)*
+7. **Would deleting this make the page clearer?** *(Default to cutting.)*
