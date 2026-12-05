@@ -1,12 +1,8 @@
 <script lang="ts">
-import { siteSfxManager } from '@/utils/site-sfx'
 import { T, useStage, useTask, useThrelte } from '@threlte/core'
 import { onMount } from 'svelte'
 import { Euler, Quaternion, Vector3 } from 'three'
 import type * as THREE from 'three'
-import HomeIntroLogoModel from './HomeIntroLogoModel.svelte'
-import HomeIntroParticleField from './HomeIntroParticleField.svelte'
-import HomeIntroRingGlow from './HomeIntroRingGlow.svelte'
 import HomeIntroSceneBackdrop from './HomeIntroSceneBackdrop.svelte'
 import HomeIntroTentacleSprite from './HomeIntroTentacleSprite.svelte'
 import {
@@ -14,17 +10,13 @@ import {
   homeIntroMotionStageKey,
 } from './homeIntroMotionCadence'
 import {
-  HOME_INTRO_PARTICLE_COUNT,
   HOME_INTRO_SCREEN_ANGLE_STEP,
   HOME_INTRO_SCREEN_ORBIT_CENTER_Z,
   HOME_INTRO_SCREEN_STEP_Y,
   buildHomeIntroScreenDescriptors,
   clamp01,
-  createHomeIntroParticle,
-  createHomeIntroParticles,
   getHomeIntroBannerSelectedIndex,
   getHomeIntroScreenOrbitTarget,
-  smoothstep,
 } from './homeIntroSceneHelpers'
 import {
   getHomeIntroBannerSyncEvent,
@@ -53,11 +45,9 @@ type ScreenPanelComponent =
 export let input: IntroInputState
 export let titleImageSrc = ''
 export let sceneQuality: SceneQuality = 'high'
-export let onLogoReady: (() => void) | undefined
 export let hoveredScreenIndex = -1
 export let portalVisible = true
 export let motionEnabled = true
-export let logoEffectsEnabled = true
 
 const { renderStage } = useThrelte()
 const motionStage = useStage(
@@ -66,23 +56,11 @@ const motionStage = useStage(
 )
 
 let world: THREE.Group | null = null
-let camera: THREE.PerspectiveCamera | null = null
-let emblem: THREE.Group | null = null
-let ringGlowA: THREE.Group | null = null
-let ringGlowB: THREE.Group | null = null
-let ringGlowC: THREE.Group | null = null
-let logoMeshRoot: THREE.Group | null = null
 let tentacleRoot: THREE.Group | null = null
-let starColumn: THREE.Group | null = null
 let screenRail: THREE.Group | null = null
 const screenNodes: THREE.Group[] = []
 let portraitMobile = false
 let compactViewport = false
-let particleLimit = 1250
-let introParticleLimit = 560
-let particleExpansionElapsed = 0
-let logoIntroStartedAt = 0
-let atmosphereReveal = 0
 let carouselMounted = false
 let carouselComponentReady = false
 let ScreenPanel: ScreenPanelComponent | null = null
@@ -90,33 +68,15 @@ let carouselComponentPromise: Promise<void> | null = null
 let screenOrbitInitialized = false
 let tentacleMounted = false
 let tentacleOrbitPhase = 0
-let logoImpactSfxIntroStartedAt = 0
-let portalIntroReadyDispatched = false
 
-const particleCount = HOME_INTRO_PARTICLE_COUNT
-const particleExpansionChunk = 64
-const particleExpansionInterval = 0.14
 const primaryScreenIndex = 0
 const screenOrbitCenterZ = HOME_INTRO_SCREEN_ORBIT_CENTER_Z
 const screenStepY = HOME_INTRO_SCREEN_STEP_Y
 const screenAngleStep = HOME_INTRO_SCREEN_ANGLE_STEP
-const effectScrollStepY = screenStepY * homeIntroWheelToScreenRatio
-const particleScrollSpan = 48
-const logoEmitterOffsetY = -1.22
-const logoEmitterParticleScrollRatio = 0.16
 const screenPanelMountOverscan = 2.25
 const targetScreenEuler = new Euler(0, 0, 0, 'YXZ')
 const targetScreenQuaternion = new Quaternion()
 const targetScreenScale = new Vector3()
-const logoIntroDuration = 2.05
-const logoImpactDuration = 0.42
-const logoRotationOffset = Math.PI
-const logoFloatPitchAmplitude = 0.038
-const logoFloatYawAmplitude = 0.064
-const logoFloatRollAmplitude = 0.026
-const logoFloatScaleAmplitude = 0.012
-const fullLogoAtlasSrc = '/assets/sprites/sprite-rest-atlas.webp'
-const leanLogoAtlasSrc = '/assets/sprites/sprite-rest-atlas-lean.webp'
 let activeBannerSyncKey = ''
 let effectWheel = 0
 let activeScreenIndex = primaryScreenIndex
@@ -148,12 +108,6 @@ $: cameraFov = portraitMobile ? 44 : 44
 $: railPosition = portraitMobile
   ? ([-0.36, 0.24, -0.46] as [number, number, number])
   : ([0, 0, -0.34] as [number, number, number])
-$: starColumnPosition = portraitMobile
-  ? ([0, 0.08, -2.02] as [number, number, number])
-  : ([0, 0, -1.86] as [number, number, number])
-$: starColumnScale = portraitMobile
-  ? ([1.82, 1, 1.14] as [number, number, number])
-  : ([1.38, 1, 1.06] as [number, number, number])
 $: tentacleScreenSpan =
   tentacleArtworkScreenSpan +
   tentacleContinuationScreens +
@@ -179,31 +133,6 @@ $: sceneBackdropPosition = portraitMobile
 $: sceneBackdropSize = portraitMobile
   ? ([8.2, 12.4] as [number, number])
   : ([16, 9] as [number, number])
-$: particleDensityMultiplier =
-  sceneQuality === 'lean' ? 1.1 : sceneQuality === 'balanced' ? 1.55 : 1.8
-$: emblemScale = portraitMobile
-  ? ([3.64, 3.64, 3.64] as [number, number, number])
-  : ([3.98, 3.98, 3.98] as [number, number, number])
-$: emblemBaseY = portraitMobile ? 0.08 : -0.04
-$: logoIntroStartPosition = portraitMobile
-  ? ([0, 0.2, 2.65] as [number, number, number])
-  : ([0, 0.08, 1.9] as [number, number, number])
-$: logoAtlasSrc = sceneQuality === 'lean' ? leanLogoAtlasSrc : fullLogoAtlasSrc
-$: particleLimit =
-  sceneQuality === 'lean'
-    ? portraitMobile
-      ? 260
-      : 360
-    : sceneQuality === 'balanced'
-      ? 820
-      : particleCount
-$: introParticleLimit =
-  sceneQuality === 'lean'
-    ? particleLimit
-    : sceneQuality === 'balanced'
-      ? 420
-      : 560
-
 function syncViewportMode() {
   if (typeof window === 'undefined') return
   compactViewport = window.innerWidth <= 760 || window.innerHeight <= 640
@@ -223,7 +152,6 @@ function mountCarousel() {
 
   carouselMounted = true
   screenOrbitInitialized = false
-  particleExpansionElapsed = 0
   void loadCarouselComponent()
 }
 
@@ -243,93 +171,16 @@ function loadCarouselComponent() {
   return carouselComponentPromise
 }
 
-function playLogoImpactSfx(introStartedAt: number) {
-  if (
-    typeof window === 'undefined' ||
-    !introStartedAt ||
-    logoImpactSfxIntroStartedAt === introStartedAt
-  ) {
-    return
-  }
-
-  logoImpactSfxIntroStartedAt = introStartedAt
-  siteSfxManager.playIfUnlocked('portal-impact')
-}
-
-function dispatchPortalIntroReady() {
-  if (typeof window === 'undefined' || portalIntroReadyDispatched) return
-
-  portalIntroReadyDispatched = true
-  document.documentElement.dataset.megamealPortalIntroReady = 'true'
-  window.dispatchEvent(
-    new CustomEvent('megameal:portal-intro-ready', {
-      detail: {
-        phase: 'logo-settled',
-      },
-    }),
-  )
-}
-
-function handleLogoReady() {
-  if (!logoIntroStartedAt) {
-    logoIntroStartedAt = performance.now() * 0.001
-  }
-
-  onLogoReady?.()
-}
-
 onMount(() => {
   syncViewportMode()
   window.addEventListener('resize', syncViewportMode)
 
   return () => {
     window.removeEventListener('resize', syncViewportMode)
-    delete document.documentElement.dataset.megamealPortalIntroReady
   }
 })
 
-let particles = createHomeIntroParticles(introParticleLimit)
 const screens = buildHomeIntroScreenDescriptors(primaryScreenIndex)
-$: syncParticleBudget(carouselMounted ? particles.length : introParticleLimit)
-$: visibleParticles = particles
-
-function syncParticleBudget(nextLimit: number) {
-  const targetLimit = Math.min(nextLimit, particleCount)
-  if (particles.length === targetLimit) return
-
-  if (particles.length > targetLimit) {
-    particles = particles.slice(0, targetLimit)
-    return
-  }
-
-  const nextParticles = particles.slice()
-  for (let index = particles.length; index < targetLimit; index += 1) {
-    nextParticles.push(createHomeIntroParticle(index))
-  }
-  particles = nextParticles
-}
-
-function updateParticleExpansion(delta: number) {
-  const targetLimit = carouselMounted ? particleLimit : introParticleLimit
-
-  if (particles.length > targetLimit) {
-    syncParticleBudget(targetLimit)
-    return
-  }
-
-  if (!carouselMounted || particles.length >= targetLimit) return
-
-  particleExpansionElapsed += delta
-  if (particleExpansionElapsed < particleExpansionInterval) return
-
-  const chunks = Math.floor(
-    particleExpansionElapsed / particleExpansionInterval,
-  )
-  particleExpansionElapsed -= chunks * particleExpansionInterval
-  syncParticleBudget(
-    Math.min(targetLimit, particles.length + particleExpansionChunk * chunks),
-  )
-}
 
 const clampScreenIndex = (value: number) =>
   Math.min(screenCount - 1, Math.max(0, value))
@@ -474,52 +325,14 @@ function updateSceneMotion(delta: number) {
   const pointerX = Number.isFinite(input.x) ? input.x : 0
   const pointerY = Number.isFinite(input.y) ? input.y : 0
   const visualSelectedIndex = getHomeIntroRestedScreenIndex(selectedIndex)
+  const screenVerticalStep = screenStepY * (portraitMobile ? 0.9 : 1)
+  tentacleOrbitPhase = visualSelectedIndex * screenAngleStep
   const visualScrollScreens =
     visualSelectedIndex - primaryScreenIndex + introOffsetScreens
-  const spiralPhase = visualSelectedIndex * screenAngleStep
-  tentacleOrbitPhase = spiralPhase
-  const logoCarouselPhase = visualScrollScreens * screenAngleStep
-  const screenVerticalStep = screenStepY * (portraitMobile ? 0.9 : 1)
-  const logoScrollRise = Math.max(0, visualScrollScreens) * screenVerticalStep
-  const logoIntroElapsed = logoIntroStartedAt
-    ? Math.max(0, time - logoIntroStartedAt)
-    : 0
-  const logoIntroRaw = clamp01(logoIntroElapsed / logoIntroDuration)
-  const logoIntroDrop = logoIntroRaw
-  const logoIntroScale = logoIntroRaw
-  const logoImpactElapsed = logoIntroElapsed - logoIntroDuration
-  const logoImpactRaw =
-    logoImpactElapsed >= 0 ? clamp01(logoImpactElapsed / logoImpactDuration) : 1
-  const logoImpactStrength =
-    logoImpactElapsed >= 0 && logoImpactRaw < 1 ? (1 - logoImpactRaw) ** 2 : 0
-  if (logoEffectsEnabled && logoImpactElapsed >= 0 && logoImpactRaw < 1) {
-    playLogoImpactSfx(logoIntroStartedAt)
-  }
-  if (logoIntroRaw >= 1 && revealProgress < 0.08) {
-    dispatchPortalIntroReady()
-  }
-  atmosphereReveal = smoothstep((logoIntroRaw - 0.72) / 0.28)
   activeScreenIndex = clampScreenIndex(Math.round(selectedIndex))
 
   if (!carouselMounted && shouldMountCarousel()) {
     mountCarousel()
-  }
-  updateParticleExpansion(delta)
-
-  if (camera) {
-    const shakeX =
-      logoImpactStrength *
-      (portraitMobile ? 0.045 : 0.035) *
-      Math.sin(time * 82)
-    const shakeY =
-      logoImpactStrength *
-      (portraitMobile ? 0.06 : 0.045) *
-      Math.sin(time * 107)
-    camera.position.set(
-      cameraPosition[0] + shakeX,
-      cameraPosition[1] + shakeY,
-      cameraPosition[2],
-    )
   }
 
   if (world) {
@@ -549,94 +362,6 @@ function updateSceneMotion(delta: number) {
     tentacleRoot.rotation.set(0, 0, 0)
   }
 
-  if (emblem) {
-    const baseZ = portraitMobile ? -1.42 : -0.9
-    const emblemRestY =
-      emblemBaseY + logoScrollRise + Math.sin(time * 0.82) * 0.08
-    const emblemTargetY =
-      emblemBaseY + (emblemRestY - emblemBaseY) * logoIntroDrop
-    emblem.rotation.x = Math.sin(time * 0.56) * 0.08 + input.dragY * 1.8
-    emblem.rotation.y = spiralPhase + time * 0.18 + input.dragX * 2.6
-    emblem.rotation.z = Math.sin(time * 0.32) * 0.045
-    emblem.position.x += (0 - emblem.position.x) * ease
-    emblem.position.y +=
-      ((logoIntroRaw < 1 ? emblemTargetY : emblemRestY) - emblem.position.y) *
-      ease
-    emblem.position.z += (baseZ - emblem.position.z) * ease
-  }
-
-  if (logoMeshRoot) {
-    const logoBaseY = portraitMobile ? 0.2 : 0.08
-    const logoBaseZ = portraitMobile ? -1.45 : -1.05
-    const logoFloatScale = portraitMobile ? 0.78 : 1
-    const logoDriftX = Math.sin(time * 0.31) * (portraitMobile ? 0.026 : 0.038)
-    const logoStartY = logoBaseY
-    const logoStartZ = portraitMobile ? 2.65 : 1.9
-    const logoRestY =
-      logoBaseY +
-      logoScrollRise +
-      Math.sin(time * 0.38) * 0.052 * logoFloatScale
-    const logoRestZ =
-      logoBaseZ + Math.sin(time * 0.24 + 0.6) * 0.034 * logoFloatScale
-    const logoTargetY = logoStartY + (logoRestY - logoStartY) * logoIntroDrop
-    const logoTargetZ = logoStartZ + (logoRestZ - logoStartZ) * logoIntroDrop
-    const logoTargetScale = 2.35 + (1 - 2.35) * logoIntroScale
-    const logoFloatPitch =
-      Math.sin(time * 0.34) * logoFloatPitchAmplitude * logoFloatScale
-    const logoFloatYaw =
-      Math.sin(time * 0.26 + 0.85) * logoFloatYawAmplitude * logoFloatScale
-    const logoFloatRoll =
-      Math.sin(time * 0.21 + 1.6) * logoFloatRollAmplitude * logoFloatScale
-    const logoIdleScale =
-      1 + Math.sin(time * 0.29 + 1.1) * logoFloatScaleAmplitude * logoFloatScale
-
-    if (logoIntroRaw < 1) {
-      logoMeshRoot.position.set(0, logoTargetY, logoTargetZ)
-      logoMeshRoot.scale.setScalar(logoTargetScale)
-    } else {
-      logoMeshRoot.position.x += (logoDriftX - logoMeshRoot.position.x) * ease
-      logoMeshRoot.position.y += (logoRestY - logoMeshRoot.position.y) * ease
-      logoMeshRoot.position.z += (logoRestZ - logoMeshRoot.position.z) * ease
-      logoMeshRoot.scale.setScalar(
-        logoMeshRoot.scale.x + (logoIdleScale - logoMeshRoot.scale.x) * ease,
-      )
-    }
-    logoMeshRoot.rotation.x =
-      -0.075 - logoCarouselPhase * 0.075 + logoFloatPitch + input.dragY * 0.035
-    logoMeshRoot.rotation.y =
-      logoRotationOffset -
-      logoCarouselPhase +
-      logoFloatYaw +
-      input.dragX * 0.035
-    logoMeshRoot.rotation.z = 0.045 - logoCarouselPhase * 0.05 + logoFloatRoll
-  }
-
-  if (ringGlowA) ringGlowA.rotation.z += delta * 0.34
-  if (ringGlowB) ringGlowB.rotation.x -= delta * 0.2
-  if (ringGlowC) ringGlowC.rotation.y += delta * 0.26
-
-  if (starColumn) {
-    const emitterTargetX =
-      Math.sin(time * 0.31) * (portraitMobile ? 0.01 : 0.016)
-    const emitterTargetY =
-      railPosition[1] +
-      logoScrollRise +
-      logoEmitterOffsetY +
-      Math.sin(time * 0.33) * 0.018
-    const emitterTargetZ = portraitMobile ? -1.38 : -1.02
-
-    if (logoIntroRaw < 1) {
-      starColumn.position.set(emitterTargetX, emitterTargetY, emitterTargetZ)
-    } else {
-      starColumn.position.x += (emitterTargetX - starColumn.position.x) * ease
-      starColumn.position.y += (emitterTargetY - starColumn.position.y) * ease
-      starColumn.position.z += (emitterTargetZ - starColumn.position.z) * ease
-    }
-
-    starColumn.rotation.y = -spiralPhase + time * 0.055 - input.dragX * 0.5
-    starColumn.rotation.z = Math.sin(time * 0.18) * 0.035
-  }
-
   if (screenRail) {
     screenRail.rotation.y +=
       (revealProgress * -input.dragX * 0.24 - screenRail.rotation.y) * ease
@@ -657,7 +382,7 @@ function updateSceneMotion(delta: number) {
 useTask(updateSceneMotion, { stage: motionStage, autoInvalidate: false })
 </script>
 
-<T.PerspectiveCamera bind:ref={camera} makeDefault position={cameraPosition} fov={cameraFov} />
+<T.PerspectiveCamera makeDefault position={cameraPosition} fov={cameraFov} />
 
 <T.Group bind:ref={world} position={[0, 0, 0]} scale={[sceneScale, sceneScale, sceneScale]}>
 	<HomeIntroSceneBackdrop
@@ -716,85 +441,4 @@ useTask(updateSceneMotion, { stage: motionStage, autoInvalidate: false })
 			{/each}
 		</T.Group>
 	{/if}
-
-  <T.Group bind:ref={starColumn} position={starColumnPosition} scale={starColumnScale}>
-		<HomeIntroParticleField
-			particles={visibleParticles}
-			{input}
-			wheel={effectWheel * logoEmitterParticleScrollRatio}
-			scrollStep={effectScrollStepY}
-			scrollSpan={particleScrollSpan}
-			{atmosphereReveal}
-			densityMultiplier={particleDensityMultiplier}
-			{motionEnabled}
-			{motionStage}
-		/>
-	</T.Group>
-
-		<T.Group bind:ref={emblem} position={[0, emblemBaseY, -2.28]} scale={emblemScale}>
-			<T.Group bind:ref={ringGlowA} rotation={[Math.PI / 2, 0, 0]}>
-				<HomeIntroRingGlow
-					radius={0.86}
-					color="#67e8f9"
-					hueCycleBase={0.52}
-					hueCycleSpeed={0.01}
-					ringOpacity={1}
-					dotSize={1.45}
-					dotCount={72}
-					{atmosphereReveal}
-					{motionEnabled}
-					{motionStage}
-				/>
-			</T.Group>
-
-			<T.Group bind:ref={ringGlowB} rotation={[0.32, Math.PI / 2, 0.26]}>
-				<HomeIntroRingGlow
-					radius={0.88}
-					color="#8b5cf6"
-					hueCycleBase={0.72}
-					hueCycleSpeed={0.009}
-					ringOpacity={0.92}
-					dotSize={1.28}
-					dotCount={68}
-					{atmosphereReveal}
-					{motionEnabled}
-					{motionStage}
-				/>
-			</T.Group>
-
-			<T.Group bind:ref={ringGlowC} rotation={[0.76, 0.28, Math.PI / 2]}>
-				<HomeIntroRingGlow
-					radius={0.82}
-					color="#a78bfa"
-					hueCycleBase={0.78}
-					hueCycleSpeed={0.008}
-					ringOpacity={0.86}
-					dotSize={1.16}
-					dotCount={64}
-					{atmosphereReveal}
-					{motionEnabled}
-					{motionStage}
-				/>
-			</T.Group>
-
-	</T.Group>
-</T.Group>
-
-<T.Group bind:ref={logoMeshRoot} position={logoIntroStartPosition} scale={[2.35, 2.35, 2.35]}>
-	<T.Group>
-		<HomeIntroLogoModel
-			{sceneQuality}
-			animatedAtlasSrc={logoAtlasSrc}
-			animatedAtlasColumns={6}
-			animatedAtlasRows={4}
-			animatedAtlasFrames={23}
-			animatedAtlasFps={3}
-			animatedAtlasIntensity={1}
-			animatedAtlasBaseIntensity={1}
-			animatedAtlasUvScaleX={.92}
-			animatedAtlasUvScaleY={0.8}
-			{motionStage}
-			onReady={handleLogoReady}
-		/>
-	</T.Group>
 </T.Group>

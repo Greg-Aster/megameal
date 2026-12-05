@@ -9,7 +9,6 @@ export const homeIntroMotionStageKey = 'megameal-home-intro-motion'
 
 type HomeIntroRenderCadenceInput = {
   active: boolean
-  burstUntilSeconds: number
   nowMs: number
   portalVisible: boolean
   signatureValues: readonly number[]
@@ -51,7 +50,6 @@ export function createHomeIntroRenderCadence() {
     },
     shouldAdvance({
       active,
-      burstUntilSeconds,
       nowMs,
       portalVisible,
       signatureValues,
@@ -73,10 +71,7 @@ export function createHomeIntroRenderCadence() {
         holdActiveUntil(nowMs + homeIntroInteractionRenderHoldMs)
       }
 
-      const activelyRendering =
-        active ||
-        nowMs < renderActiveUntilMs ||
-        nowMs * 0.001 < burstUntilSeconds
+      const activelyRendering = active || nowMs < renderActiveUntilMs
       const renderFps = activelyRendering
         ? homeIntroActiveRenderFps
         : homeIntroIdleRenderFps
