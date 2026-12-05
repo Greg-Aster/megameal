@@ -72,7 +72,12 @@ const protectedContracts = [
       ['megameal-home-intro__scroll-cue', 'joystick scroll cue'],
       ['data-joystick-direction="idle"', 'joystick data attribute'],
       ['HomeIntroEnvironment', 'interactive environment owner'],
-      ['client:only="svelte"', 'client-only activation boundary'],
+      ["import('./HomeIntroEnvironment.svelte')", 'deferred client-only scene import'],
+      ['scheduleRichMediaActivation', 'automatic post-paint activation'],
+      ['still.decode().then(scheduleActivation, scheduleActivation)', 'first-paint image priority'],
+      ['queuedDirections.push(normalizedDirection)', 'early portal input preservation'],
+      ['video.src = video.dataset.portalSource', 'deferred tunnel source attachment'],
+      ['video.play()', 'automatic tunnel playback'],
       ['homePortalEvents.portalAdvance', 'centralized portal advance dispatch'],
       ['keydown', 'keyboard support'],
     ],
@@ -81,9 +86,11 @@ const protectedContracts = [
     'apps/megameal/src/components/home/PortalHeroBackgroundSlide.astro',
     [
       ['/assets/banner/tunnel.webm', 'background video path'],
-      ['src={portalIntroBackgroundVideo}', 'component-owned background source'],
-      ['autoplay', 'immediate muted playback policy'],
-      ['preload="auto"', 'primary background preload policy'],
+      ['data-portal-source={portalIntroBackgroundVideo}', 'deferred background source'],
+      ['src="/assets/banner/tunnel-poster.webp"', 'first-paint tunnel still'],
+      ['muted', 'muted playback policy'],
+      ['playsinline', 'inline playback policy'],
+      ['preload="none"', 'no initial tunnel preload'],
     ],
   ],
   [
@@ -95,8 +102,8 @@ const protectedContracts = [
         'full portal render visibility ownership',
       ],
       [
-        'effectsEnabled={logoEffectsVisible}',
-        'logo-only post-processing range',
+        'visible={logoEffectsVisible}',
+        'logo sprite visibility range',
       ],
       [
         'const mobileTouchDragSensitivity = 0.36',
@@ -148,12 +155,11 @@ const protectedContracts = [
     ],
   ],
   [
-    'apps/megameal/src/components/home/HomeIntroPostProcessing.svelte',
+    'apps/megameal/src/components/home/HomeIntroRenderLoop.svelte',
     [
       ['advance()', 'manual render advancement'],
       ['renderCadence.shouldAdvance', 'manual render admission'],
-      ['effectsEnabled', 'logo effect range separation'],
-      ['useTask(renderScheduledFrame', 'single manually admitted render task'],
+      ['renderer.render(scene, camera.current)', 'single admitted scene render'],
       ['stage: renderStage', 'render-stage ownership'],
     ],
   ],
@@ -291,6 +297,16 @@ assertExcludes(
   'apps/megameal/src/components/home/PortalHeroBackgroundSlide.astro',
   'data-src={portalIntroBackgroundVideo}',
   'the shared banner loader attribute that bypasses component admission',
+)
+assertExcludes(
+  'apps/megameal/src/components/home/PortalHeroBackgroundSlide.astro',
+  'src={portalIntroBackgroundVideo}',
+  'a tunnel video source in the initial HTML',
+)
+assertExcludes(
+  'apps/megameal/src/components/home/PortalHeroBackgroundSlide.astro',
+  'autoplay',
+  'playback before the hero starts the tunnel',
 )
 assertExcludes(
   'apps/megameal/src/components/home/PortalHeroBackgroundSlide.astro',

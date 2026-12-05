@@ -1,5 +1,5 @@
 <script lang="ts">
-import { homePortalEvents, type PortalAdvanceDetail } from '@/contracts/homePortal'
+import { homePortalEvents, type PortalAdvanceDetail, type PortalIntroReadyDetail } from '@/contracts/homePortal'
 import {
   type AdaptiveCanvasDprController,
   createAdaptiveCanvasDprController,
@@ -12,7 +12,8 @@ import {
 import { Canvas } from '@threlte/core'
 import { onDestroy, onMount } from 'svelte'
 import HomeIntroEnvironmentScene from './HomeIntroEnvironmentScene.svelte'
-import HomeIntroPostProcessing from './HomeIntroPostProcessing.svelte'
+import HomeIntroRenderLoop from './HomeIntroRenderLoop.svelte'
+import HomeIntroSprites from './HomeIntroSprites.svelte'
 import {
   type HomeSceneQuality,
   type IntroInputState,
@@ -58,9 +59,7 @@ let lastScrollFrameAt = 0
 let activeScreenIndex = 0
 let revealProgress = 0
 let portraitMobile = false
-let backgroundReady = false
-let backgroundRevealTimeout = 0
-let backgroundRevealFallbackTimeout = 0
+let artworkSettled = false
 let canvasDpr = 1
 let adaptiveDprController: AdaptiveCanvasDprController | null = null
 let sceneQuality: SceneQuality = 'high'
@@ -70,9 +69,6 @@ let portalEffectsVisible = true
 let logoEffectsVisible = true
 let lastScreenSfxIndex = activeScreenIndex
 let lastPortalDragSfxAt = -Infinity
-let portalRevealSfxPlayed = false
-const backgroundRevealDelayMs = 1100
-const backgroundRevealFallbackDelayMs = 2600
 const portalDemoActiveClass = 'megameal-portal-demo-active'
 const standardBannerPhaseClass = 'megameal-home-standard-banner-phase'
 const logoEffectsRevealCutoff = 0.68
@@ -642,41 +638,16 @@ function handleResize() {
   scheduleScrollDrivenWheel()
 }
 
-function clearBackgroundRevealTimers() {
-  if (typeof window === 'undefined') return
+function handleArtworkSettled() {
+  if (artworkSettled) return
 
-  if (backgroundRevealTimeout) {
-    window.clearTimeout(backgroundRevealTimeout)
-    backgroundRevealTimeout = 0
-  }
-
-  if (backgroundRevealFallbackTimeout) {
-    window.clearTimeout(backgroundRevealFallbackTimeout)
-    backgroundRevealFallbackTimeout = 0
-  }
-}
-
-function revealBackground() {
-  if (backgroundReady) return
-
-  backgroundReady = true
-  if (!portalRevealSfxPlayed) {
-    portalRevealSfxPlayed = true
-    playPortalSfx('portal-reveal')
-  }
-  clearBackgroundRevealTimers()
-}
-
-function handleLogoReady() {
-  if (typeof window === 'undefined' || backgroundReady) return
-
-  if (backgroundRevealTimeout) {
-    window.clearTimeout(backgroundRevealTimeout)
-  }
-
-  backgroundRevealTimeout = window.setTimeout(() => {
-    revealBackground()
-  }, backgroundRevealDelayMs)
+  artworkSettled = true
+  playPortalSfx('portal-reveal')
+  document.documentElement.dataset.megamealPortalIntroReady = 'true'
+  window.dispatchEvent(new CustomEvent<PortalIntroReadyDetail>(
+    homePortalEvents.portalIntroReady,
+    { detail: { phase: 'logo-settled' } },
+  ))
 }
 
 onMount(() => {
@@ -689,10 +660,6 @@ onMount(() => {
   adaptiveDprController.start()
   updateScrollDrivenWheel()
   syncPortalVisibility()
-  backgroundRevealFallbackTimeout = window.setTimeout(() => {
-    revealBackground()
-  }, backgroundRevealFallbackDelayMs)
-
   const portalVisibilityObserver =
     'IntersectionObserver' in window && shell
       ? new IntersectionObserver(syncPortalVisibility)
@@ -731,7 +698,7 @@ onMount(() => {
     adaptiveDprController?.stop()
     adaptiveDprController = null
     document.documentElement.classList.remove(standardBannerPhaseClass)
-    clearBackgroundRevealTimers()
+    delete document.documentElement.dataset.megamealPortalIntroReady
   }
 })
 
@@ -748,20 +715,18 @@ onDestroy(() => {
   adaptiveDprController = null
   if (typeof document !== 'undefined') {
     document.documentElement.classList.remove(standardBannerPhaseClass)
+    delete document.documentElement.dataset.megamealPortalIntroReady
   }
-  clearBackgroundRevealTimers()
 })
 </script>
 
 <div
   bind:this={shell}
   class="home-intro-environment"
-  class:home-intro-environment--background-ready={backgroundReady}
   class:home-intro-environment--screen-hover={portalHoverActive}
   style={`--portal-reveal-progress: ${revealProgress}`}
 >
-  <div class="home-intro-background-curtain" aria-hidden="true"></div>
-
+	<HomeIntroSprites reveal={revealProgress} visible={logoEffectsVisible} onSettled={handleArtworkSettled} />
 	<Canvas {createRenderer} dpr={canvasDpr} renderMode="manual">
 		<HomeIntroEnvironmentScene
 			{input}
@@ -770,17 +735,8 @@ onDestroy(() => {
 			{hoveredScreenIndex}
 			{portalVisible}
 			motionEnabled={portalEffectsVisible}
-			logoEffectsEnabled={logoEffectsVisible}
-			onLogoReady={handleLogoReady}
 		/>
-		<HomeIntroPostProcessing
-			{input}
-			{sceneQuality}
-			{activeScreenIndex}
-			{backgroundReady}
-			portalVisible={portalEffectsVisible}
-			effectsEnabled={logoEffectsVisible}
-		/>
+		<HomeIntroRenderLoop {input} portalVisible={portalEffectsVisible} />
 	</Canvas>
 
 	<div class="home-intro-copy home-intro-copy--status" aria-live="polite">

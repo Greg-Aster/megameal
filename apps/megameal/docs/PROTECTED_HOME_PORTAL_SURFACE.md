@@ -36,15 +36,26 @@ Protected responsibilities:
 - Foreground home portal copy and accessibility text.
 - Portal destination advancement.
 - Dispatch of the `merkin:portal-advance` custom event.
-- Immediate server-rendered portal still for a stable first paint.
-- Progressive integration with the existing `HomeIntroEnvironment` through
-  `HomeIntroActivation`.
+- Automatic startup of the tunnel and `HomeIntroEnvironment` after the
+  server-rendered tunnel still has decoded and had a chance to paint.
+- Preserve early joystick input until the scene has registered its listener.
 - Scroll cue and related portal hero CSS imports.
 
-Do not remove the intended 3D environment, visible copy, screen-reader copy,
-controls, destination rotation, or event dispatch behavior. Compact,
-reduced-motion, Save-Data, slow-network, and low-memory contexts keep the still
-until explicit intent; unconstrained desktop may activate after stable paint.
+Do not remove the remaining destination carousel, visible copy, screen-reader copy,
+controls, destination rotation, or event dispatch behavior. Both desktop and
+mobile start the scene automatically. Reduced-motion visitors keep the tunnel
+still while the scene loads and can use the same controls.
+
+The logo falls into place through three rings of orbiting fragments.
+`HomeIntroSprites` draws the sequence on a low-resolution 2D canvas and keeps
+a settled frame for visitors who prefer reduced motion. The existing
+portal-ready event follows the fall. The carousel uses its own Three.js render
+loop.
+
+Run `pnpm --dir apps/megameal generate:portal-sprites` to regenerate the WebP
+sheets. The generator takes the 23 original logo frames, edits their JPEG scan
+bytes, decodes the damaged frames, and crops particle swatches from the changed
+pixels.
 
 ### PortalHeroBackgroundSlide
 
@@ -52,15 +63,12 @@ Owner: `src/components/home/PortalHeroBackgroundSlide.astro`
 
 Protected responsibilities:
 
-- Home portal background media.
-- Progressive loading tied to portal interaction and page readiness.
-- Listener for `merkin:portal-advance`.
-- Viewport, reduced-motion, network, and device-memory safeguards around media
-  loading.
-- Explicit playback-failure state that retains the first-paint still.
+- First-paint tunnel still, captured from the existing tunnel footage.
+- Muted inline tunnel video markup with its source deferred until the hero
+  starts playback. The still remains visible when playback is unavailable.
 
 Do not remove the tunnel media path, progressive source attachment, muted inline
-playback, failure state, or portal event listener without a verified equivalent.
+playback, or first-paint still without a verified equivalent.
 
 ### Site Audio Runtime And Control
 
@@ -154,7 +162,7 @@ These event names are integration contracts. Do not rename them, remove them, ch
 
 | Event | Current protected role |
 | --- | --- |
-| `merkin:portal-advance` | Dispatched by `PortalHeroSlide`; consumed by the background media, intro environment, progressive activation owner, and sponsored bloom behavior. |
+| `merkin:portal-advance` | Dispatched by `PortalHeroSlide`; consumed by the intro environment and sponsored bloom behavior. |
 | `merkin:banner-select-scene` | Dispatched by the home intro scene; consumed by `PortalDemoVideoPlayer` for banner handoff and demo preparation. |
 | `megameal:audio-suspend` | Dispatched by the portal demo player with reason `portal-demo` so site ambience can pause while demo audio is active. |
 | `megameal:audio-resume` | Dispatched by the portal demo player with reason `portal-demo` so site ambience can resume after demo audio. |

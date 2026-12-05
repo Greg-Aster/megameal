@@ -1,11 +1,5 @@
----
-import HomeIntroEnvironment from './HomeIntroEnvironment.svelte'
----
-
 <section class="megameal-home-intro" aria-label="MEGAMEAL portal introduction">
-  <div class="megameal-home-intro__environment" aria-hidden="true">
-    <HomeIntroEnvironment client:only="svelte" />
-  </div>
+  <div class="megameal-home-intro__environment" aria-hidden="true"></div>
 
   <div class="megameal-home-intro__screen-reader-copy">
     <h1>MEGA MEAL SAGA</h1>
@@ -32,10 +26,15 @@ import HomeIntroEnvironment from './HomeIntroEnvironment.svelte'
     homePortalEvents,
     type PortalAdvanceDetail,
   } from '../../contracts/homePortal'
+  import { scheduleRichMediaActivation } from '../../utils/richMediaCapabilities'
+  import { flushSync, mount, unmount } from 'svelte'
 
   const bindPortalScrollCue = () => {
     const cue = document.querySelector<HTMLButtonElement>('.megameal-home-intro__scroll-cue')
-    if (!cue || cue.dataset.portalScrollCueBound === 'true') return
+    const environment = cue?.parentElement?.querySelector<HTMLElement>(
+      '.megameal-home-intro__environment',
+    )
+    if (!cue || !environment || cue.dataset.portalScrollCueBound === 'true') return
 
     cue.dataset.portalScrollCueBound = 'true'
     const joystickDeadzoneRatio = 0.18
@@ -50,6 +49,8 @@ import HomeIntroEnvironment from './HomeIntroEnvironment.svelte'
     let suppressNextClick = false
     let repeatTimeout = 0
     let idleTimeout = 0
+    let sceneLoading = true
+    const queuedDirections: number[] = []
 
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const getScrollBehavior = (): ScrollBehavior =>
@@ -125,6 +126,10 @@ import HomeIntroEnvironment from './HomeIntroEnvironment.svelte'
     const advancePortal = (direction: number) => {
       const normalizedDirection = direction < 0 ? -1 : 1
       setCueDirection(normalizedDirection)
+      if (sceneLoading) {
+        queuedDirections.push(normalizedDirection)
+        return
+      }
       if (!dispatchPortalAdvance(normalizedDirection)) {
         runFallbackScroll(normalizedDirection)
       }
@@ -242,6 +247,83 @@ import HomeIntroEnvironment from './HomeIntroEnvironment.svelte'
 
       advancePortal(1)
     })
+
+    const still = document.querySelector<HTMLImageElement>(
+      '.megameal-portal-background-slide__still',
+    )
+    const video = document.querySelector<HTMLVideoElement>(
+      '.megameal-portal-background-slide__video',
+    )
+    let cancelActivation: (() => void) | undefined
+    let scene: ReturnType<typeof mount> | undefined
+    const lifecycle = new AbortController()
+    const { signal } = lifecycle
+
+    const showVideo = (visible: boolean) =>
+      video?.parentElement?.classList.toggle('is-video-visible', visible)
+
+    video?.addEventListener('playing', () => showVideo(!motionQuery.matches), { signal })
+    video?.addEventListener('error', () => showVideo(false), { signal })
+
+    const syncTunnelPlayback = () => {
+      if (!video) return
+      if (motionQuery.matches) {
+        video.pause()
+        showVideo(false)
+        return
+      }
+      if (!video.hasAttribute('src') && video.dataset.portalSource) {
+        video.src = video.dataset.portalSource
+      }
+      void video.play().catch(error => {
+        if (!signal.aborted && !motionQuery.matches) {
+          console.error('Could not play the portal tunnel:', error)
+        }
+      })
+    }
+
+    const activate = async () => {
+      motionQuery.addEventListener('change', syncTunnelPlayback, { signal })
+      syncTunnelPlayback()
+      try {
+        const { default: HomeIntroEnvironment } = await import('./HomeIntroEnvironment.svelte')
+        if (signal.aborted) return
+        scene = mount(HomeIntroEnvironment, { target: environment, props: {} })
+        flushSync()
+      } catch (error) {
+        if (!signal.aborted) {
+          console.error('Could not start the portal scene:', error)
+        }
+      } finally {
+        if (!signal.aborted) {
+          sceneLoading = false
+          for (const direction of queuedDirections.splice(0)) {
+            advancePortal(direction)
+          }
+        }
+      }
+    }
+
+    const scheduleActivation = () => {
+      if (signal.aborted) return
+      cancelActivation = scheduleRichMediaActivation(() => void activate())
+    }
+
+    // Let the still decode before competing for bandwidth with the tunnel and 3D scene.
+    if (still) {
+      void still.decode().then(scheduleActivation, scheduleActivation)
+    } else {
+      scheduleActivation()
+    }
+
+    document.addEventListener('astro:before-swap', () => {
+      lifecycle.abort()
+      cancelActivation?.()
+      clearRepeat()
+      window.clearTimeout(idleTimeout)
+      video?.pause()
+      if (scene) void unmount(scene)
+    }, { once: true })
   }
 
   bindPortalScrollCue()

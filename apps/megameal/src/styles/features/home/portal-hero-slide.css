@@ -31,12 +31,18 @@
     background: #000;
   }
 
+  .megameal-portal-background-slide__still,
   .megameal-portal-background-slide__video {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
     object-position: center;
+  }
+
+  .megameal-portal-background-slide__video {
     opacity: 0;
     transition: opacity 1400ms ease;
   }
@@ -51,7 +57,6 @@
     z-index: 1;
     opacity: 0.96;
     pointer-events: none;
-    animation: intro-environment-fade 1800ms ease-out 160ms both;
   }
 
   .megameal-home-intro__screen-reader-copy {
@@ -237,17 +242,6 @@
 
   .portal-demo-player.is-channel-glitching .portal-demo-player__glitch-band--three {
     animation: portal-demo-band-three 520ms steps(3, end) infinite;
-  }
-
-  @keyframes intro-environment-fade {
-    from {
-      opacity: 0;
-      transform: scale(1.04);
-    }
-    to {
-      opacity: 0.96;
-      transform: scale(1);
-    }
   }
 
   @keyframes portal-demo-channel-flash {
