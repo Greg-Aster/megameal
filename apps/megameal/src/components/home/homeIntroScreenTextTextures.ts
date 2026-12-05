@@ -1,5 +1,4 @@
-import { configureGeneratedCanvasTexture } from '@/utils/threeTextureUtils'
-import { CanvasTexture, ClampToEdgeWrapping, RepeatWrapping } from 'three'
+import { homeIntroScreens } from './homeIntroScreens'
 
 type ScreenTextTextureOptions = {
   kicker?: string
@@ -7,11 +6,6 @@ type ScreenTextTextureOptions = {
   title?: string
   stat?: string
   ctaLabel?: string
-}
-
-type ScreenInfoTickerOptions = ScreenTextTextureOptions & {
-  description?: string
-  time: number
 }
 
 const retroComputerTextOpacity = 0.74
@@ -163,7 +157,7 @@ function drawRetroComputerText(
   })
 }
 
-export function createScreenTextTexture({
+function createScreenTitleCanvas({
   kicker = '',
   layout = 'landscape',
   title = '',
@@ -173,12 +167,12 @@ export function createScreenTextTexture({
   if (typeof document === 'undefined') return null
 
   const canvas = document.createElement('canvas')
-  canvas.width = layout === 'portrait' ? 576 : 1024
-  canvas.height = layout === 'portrait' ? 1024 : 512
+  canvas.width = layout === 'portrait' ? 288 : 512
+  canvas.height = layout === 'portrait' ? 512 : 256
   const context = canvas.getContext('2d')
   if (!context) return null
 
-  context.clearRect(0, 0, canvas.width, canvas.height)
+  context.scale(0.5, 0.5)
 
   if (layout === 'portrait') {
     const maxWidth = 448
@@ -256,7 +250,7 @@ export function createScreenTextTexture({
       context.fillText(label, x + 32, 793)
     }
 
-    return configureGeneratedCanvasTexture(new CanvasTexture(canvas))
+    return canvas
   }
 
   const maxWidth = 820
@@ -327,141 +321,94 @@ export function createScreenTextTexture({
     context.fillText(label, x + 28, 434)
   }
 
-  const texture = configureGeneratedCanvasTexture(new CanvasTexture(canvas))
-
-  return texture
+  return canvas
 }
 
-export function createScreenInfoTickerTextureController(
-  _frameInterval = 1 / 24,
-) {
-  let canvas: HTMLCanvasElement | null = null
-  let context: CanvasRenderingContext2D | null = null
-  let texture: CanvasTexture | null = null
-  let renderedContentKey = ''
+function createScreenTickerCanvas({
+  kicker,
+  title,
+  stat,
+  ctaLabel,
+  description,
+}: (typeof homeIntroScreens)[number]) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  const { width, height } = canvas
+  ctx.globalAlpha = retroComputerTextOpacity
+  const header = (kicker || 'PORTAL NODE').toUpperCase()
+  const sectionTitle = (title || 'MEGA MEAL SAGA').toUpperCase()
+  const status = (stat || 'Signal available').toUpperCase()
+  const route = (ctaLabel || 'Inspect section').toUpperCase()
+  const brief =
+    description ||
+    'Supplemental section information is available from this portal destination.'
 
-  function ensureTexture() {
-    if (texture || typeof document === 'undefined') return
+  ctx.clearRect(0, 0, width, height)
+  ctx.textBaseline = 'top'
 
-    canvas = document.createElement('canvas')
-    canvas.width = 512
-    canvas.height = 512
-    context = canvas.getContext('2d', {
-      alpha: true,
-      willReadFrequently: false,
-    })
+  const briefLines = wrapRetroComputerText(brief.toUpperCase(), 420, 1).slice(
+    0,
+    5,
+  )
+  const terminalLines = [
+    `// ${header}`,
+    `> CONNECT ${sectionTitle}`,
+    `> LOAD SECTION_BRIEF`,
+    `  STATUS: ${status}`,
+    `  ROUTE: ${route}`,
+    ...briefLines.map(line => `  ${line}`),
+    '> INDEX READY',
+    '> AWAITING USER INPUT_',
+  ]
 
-    if (!context) {
-      canvas = null
-      return
-    }
+  const lineHeight = Math.floor(height / Math.max(terminalLines.length, 1))
+  terminalLines.forEach((line, index) => {
+    const lineY = Math.round(index * lineHeight + 10)
+    const isHeader = line.startsWith('//')
+    const isCommand = line.startsWith('>')
+    const isMeta =
+      line.trim().startsWith('STATUS') || line.trim().startsWith('ROUTE')
+    const color =
+      isHeader || isCommand
+        ? 'rgba(103, 232, 249, 0.92)'
+        : isMeta
+          ? 'rgba(251, 191, 36, 0.84)'
+          : 'rgba(224, 242, 254, 0.88)'
+    drawRetroComputerText(ctx, line, 28, lineY, color, 1)
+  })
+  return canvas
+}
 
-    context.imageSmoothingEnabled = false
-    texture = configureGeneratedCanvasTexture(new CanvasTexture(canvas))
-    texture.wrapS = ClampToEdgeWrapping
-    texture.wrapT = RepeatWrapping
-  }
-
-  function drawTerminalLine(
-    value: string,
-    x: number,
-    y: number,
-    color = 'rgba(224, 242, 254, 0.9)',
-  ) {
-    if (!context) return
-
-    context.globalAlpha = retroComputerTextOpacity
-    drawRetroComputerText(context, value, x, y, color, 1)
-  }
-
-  function renderStaticTicker({
-    ctaLabel = '',
-    description = '',
-    kicker = '',
-    stat = '',
-    title = '',
-  }: Omit<ScreenInfoTickerOptions, 'time'>) {
-    if (!canvas || !context || !texture) return
-
-    const ctx = context
-    const { width, height } = canvas
-    const header = (kicker || 'PORTAL NODE').toUpperCase()
-    const sectionTitle = (title || 'MEGA MEAL SAGA').toUpperCase()
-    const status = (stat || 'Signal available').toUpperCase()
-    const route = (ctaLabel || 'Inspect section').toUpperCase()
-    const brief =
-      description ||
-      'Supplemental section information is available from this portal destination.'
-
-    ctx.clearRect(0, 0, width, height)
-    ctx.textBaseline = 'top'
-
-    const briefLines = wrapRetroComputerText(brief.toUpperCase(), 420, 1).slice(
-      0,
-      5,
-    )
-    const terminalLines = [
-      `// ${header}`,
-      `> CONNECT ${sectionTitle}`,
-      `> LOAD SECTION_BRIEF`,
-      `  STATUS: ${status}`,
-      `  ROUTE: ${route}`,
-      ...briefLines.map(line => `  ${line}`),
-      '> INDEX READY',
-      '> AWAITING USER INPUT_',
-    ]
-
-    const lineHeight = Math.floor(height / Math.max(terminalLines.length, 1))
-    terminalLines.forEach((line, index) => {
-      const lineY = Math.round(index * lineHeight + 10)
-      const isHeader = line.startsWith('//')
-      const isCommand = line.startsWith('>')
-      const isMeta =
-        line.trim().startsWith('STATUS') || line.trim().startsWith('ROUTE')
-      const color =
-        isHeader || isCommand
-          ? 'rgba(103, 232, 249, 0.92)'
-          : isMeta
-            ? 'rgba(251, 191, 36, 0.84)'
-            : 'rgba(224, 242, 254, 0.88)'
-      drawTerminalLine(line, 28, lineY, color)
-    })
-
-    // Upload once when content changes; scrolling happens purely on the GPU via offset.y
-    texture.needsUpdate = true
-  }
-
-  function update({
-    ctaLabel = '',
-    description = '',
-    kicker = '',
-    stat = '',
-    time,
-    title = '',
-  }: ScreenInfoTickerOptions) {
-    ensureTexture()
-    if (!canvas || !context || !texture) return texture
-
-    const nextKey = `${kicker}|${title}|${stat}|${ctaLabel}|${description}`
-    if (nextKey !== renderedContentKey) {
-      renderedContentKey = nextKey
-      renderStaticTicker({ ctaLabel, description, kicker, stat, title })
-    }
-
-    texture.offset.y = -((time * 0.08) % 1)
-    return texture
-  }
-
-  function dispose() {
-    texture?.dispose()
-    texture = null
-    canvas = null
-    context = null
-    renderedContentKey = ''
-  }
+export function createScreenReadouts() {
+  const labels = new Map<string, HTMLCanvasElement | null>()
+  const tickers = new Map<number, HTMLCanvasElement | null>()
 
   return {
-    dispose,
-    update,
+    label(index: number, portrait: boolean) {
+      const key = `${index}:${portrait}`
+      if (!labels.has(key)) {
+        labels.set(
+          key,
+          createScreenTitleCanvas({
+            ...homeIntroScreens[index],
+            layout: portrait ? 'portrait' : 'landscape',
+          }),
+        )
+      }
+      return labels.get(key)
+    },
+    ticker(index: number) {
+      if (!tickers.has(index)) {
+        tickers.set(index, createScreenTickerCanvas(homeIntroScreens[index]))
+      }
+      return tickers.get(index)
+    },
+    clear() {
+      labels.clear()
+      tickers.clear()
+    },
   }
 }

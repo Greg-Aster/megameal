@@ -1,82 +1,232 @@
+import type { createPortalChr } from './homeIntroChr'
+import type { PortalChrFaultSettings } from './homeIntroChrSettings'
+import {
+  type PortalView,
+  getPortalScreenRect,
+  portalOrbitStep,
+} from './homeIntroEnvironmentHelpers'
+import type { createScreenReadouts } from './homeIntroScreenTextTextures'
 import { homeIntroScreens } from './homeIntroScreens'
+import layout from './homeIntroSpriteLayout.json'
 
-export const HOME_INTRO_SCREEN_ORBIT_RADIUS_X = 5.25
-export const HOME_INTRO_SCREEN_ORBIT_RADIUS_Z = 3.75
-export const HOME_INTRO_SCREEN_ORBIT_CENTER_Z = -0.72
-export const HOME_INTRO_SCREEN_STEP_Y = 2.24
-export const HOME_INTRO_SCREEN_ANGLE_STEP = 0.9
+type PortalArtwork = ReturnType<typeof createPortalChr>
+type ScreenMedia =
+  | HTMLVideoElement
+  | HTMLImageElement
+  | HTMLCanvasElement
+  | undefined
 
-export function clamp01(value: number): number {
-  return Math.min(1, Math.max(0, value))
+type CarouselFrame = {
+  width: number
+  height: number
+  reveal: number
+  selectedIndex: number
+  tick: number | null
+  faultSettings: PortalChrFaultSettings
+  view: PortalView
+  activeScreenIndex: number
+  hoverBlend: number
+  elapsed: number
+  readouts: ReturnType<typeof createScreenReadouts>
+  video: HTMLVideoElement | null
+  screenMedia: (index: number) => ScreenMedia
 }
 
-type HomeIntroScreenEntry = (typeof homeIntroScreens)[number] & {
-  stillSrc?: string
-  webglStillSrc?: string
-  ktx2StillSrc?: string
-}
-
-export function buildHomeIntroScreenDescriptors(primaryScreenIndex = 0) {
-  return (homeIntroScreens as readonly HomeIntroScreenEntry[]).map(
-    (screen, index) => ({
-      position: [0, 0, 0] as [number, number, number],
-      rotation: [0, 0, 0] as [number, number, number],
-      scale: [1, 1, 1] as [number, number, number],
-      sceneId: screen.sceneId,
-      kicker: screen.kicker,
-      title: screen.title,
-      description: screen.description,
-      stat: screen.stat,
-      ctaLabel: screen.ctaLabel,
-      stillSrc: screen.webglStillSrc ?? screen.stillSrc ?? '',
-      ktx2Src: screen.ktx2StillSrc ?? '',
-      videoSrc: screen.videoSrc,
-      primary: index === primaryScreenIndex,
-    }),
-  )
-}
-
-export function getHomeIntroScreenOrbitTarget(
-  index: number,
-  visualSelectedIndex: number,
-  portraitMobile: boolean,
+function paintTentacle(
+  ctx: CanvasRenderingContext2D,
+  chr: PortalArtwork,
+  scene: CarouselFrame,
 ) {
-  const offset = index - visualSelectedIndex
-  const depth = Math.abs(offset)
-  const spiral = offset * HOME_INTRO_SCREEN_ANGLE_STEP
-  const orbitRadiusX =
-    HOME_INTRO_SCREEN_ORBIT_RADIUS_X * (portraitMobile ? 0.68 : 1)
-  const orbitRadiusZ =
-    HOME_INTRO_SCREEN_ORBIT_RADIUS_Z * (portraitMobile ? 0.72 : 1)
-  const stepY = HOME_INTRO_SCREEN_STEP_Y * (portraitMobile ? 0.88 : 1)
-  const x = Math.sin(spiral) * orbitRadiusX
-  const y = -offset * stepY
-  const z =
-    HOME_INTRO_SCREEN_ORBIT_CENTER_Z +
-    Math.cos(spiral) * orbitRadiusZ -
-    depth * 0.08
-  const outwardYaw = Math.atan2(
-    x / orbitRadiusX,
-    (z - HOME_INTRO_SCREEN_ORBIT_CENTER_Z) / orbitRadiusZ,
-  )
-  const pitch = Math.sin(spiral) * -0.025
-  const roll = Math.sin(spiral) * 0.018
-  const scale = (portraitMobile ? [1.18, 1.18, 1.18] : [1.12, 1.12, 1.12]) as [
-    number,
-    number,
-    number,
-  ]
+  const { selectedIndex, reveal, tick, faultSettings } = scene
+  const { width, height, frames } = layout.tentacle
+  const rotation = selectedIndex * portalOrbitStep - scene.view.yaw
+  const step = Math.round((rotation * frames) / (2 * Math.PI))
+  const frame = ((step % frames) + frames) % frames
+  chr.tentacle.render(frame, tick, faultSettings)
 
-  return { x, y, z, pitch, yaw: outwardYaw, roll, scale }
+  const displayWidth = Math.min(scene.width * 0.57, scene.height * 0.68)
+  const scale = displayWidth / width
+  const rise = reveal * scene.height * 0.9
+  const travel = Math.max(0, selectedIndex) * scene.height * 0.105
+  const top = scene.height * (1 - scene.view.y * 0.025) - rise - travel
+
+  ctx.globalAlpha = Math.min(1, reveal * 4)
+  // Rows along the shaft twist at different angles as the carousel moves.
+  for (let row = 0; row < height; row += layout.particleSize) {
+    const fraction = row / height
+    const twist = rotation + fraction * Math.PI * 2
+    const bend = Math.sin(twist) * Math.sin(fraction * Math.PI)
+    const bandWidth = displayWidth * (0.9 + 0.1 * Math.cos(twist))
+    const left =
+      scene.width * (0.5 + scene.view.x * 0.025) -
+      bandWidth / 2 +
+      bend * displayWidth * 0.075
+    const y = Math.round(top + row * scale)
+    const nextY = Math.round(top + (row + layout.particleSize) * scale)
+    ctx.drawImage(
+      chr.tentacle.canvas,
+      0,
+      row,
+      width,
+      layout.particleSize,
+      Math.round(left),
+      y,
+      Math.round(bandWidth),
+      nextY - y,
+    )
+  }
+  ctx.globalAlpha = 1
 }
 
-export function getHomeIntroBannerSelectedIndex(
-  selectedIndex: number,
-  revealValue: number,
-): number {
-  const reveal = clamp01(Number.isFinite(revealValue) ? revealValue : 0)
-  if (selectedIndex < 1) {
-    return Math.max(0, Math.min(1, Math.max(selectedIndex, reveal)))
+function paintMedia(
+  ctx: CanvasRenderingContext2D,
+  media: ScreenMedia,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
+  if (!media) return
+  const [sourceWidth, sourceHeight] =
+    media instanceof HTMLVideoElement
+      ? [media.videoWidth, media.videoHeight]
+      : media instanceof HTMLImageElement
+        ? [media.naturalWidth, media.naturalHeight]
+        : [media.width, media.height]
+  if (!sourceWidth || !sourceHeight) return
+
+  const scale = Math.max(width / sourceWidth, height / sourceHeight)
+  const cropWidth = width / scale
+  const cropHeight = height / scale
+  ctx.imageSmoothingEnabled = true
+  ctx.drawImage(
+    media,
+    (sourceWidth - cropWidth) / 2,
+    (sourceHeight - cropHeight) / 2,
+    cropWidth,
+    cropHeight,
+    x,
+    y,
+    width,
+    height,
+  )
+  ctx.imageSmoothingEnabled = false
+}
+
+function paintScreen(
+  ctx: CanvasRenderingContext2D,
+  bezel: HTMLCanvasElement,
+  scene: CarouselFrame,
+  index: number,
+  rect: NonNullable<ReturnType<typeof getPortalScreenRect>>,
+) {
+  const { width: bezelWidth, height: bezelHeight, inset } = layout.screen
+  const insetX =
+    (rect.width * inset) / (rect.portrait ? bezelHeight : bezelWidth)
+  const insetY =
+    (rect.height * inset) / (rect.portrait ? bezelWidth : bezelHeight)
+  const mediaWidth = rect.width - insetX * 2
+  const mediaHeight = rect.height - insetY * 2
+  const hover =
+    index === scene.activeScreenIndex && !rect.portrait ? scene.hoverBlend : 0
+
+  ctx.save()
+  ctx.translate(rect.x, rect.y - (rect.skew * rect.width) / 2)
+  ctx.transform(1, rect.skew, 0, 1, 0, 0)
+  const focusScale = 1 + hover * 0.028
+  ctx.translate(
+    ((1 - focusScale) * rect.width) / 2,
+    ((1 - focusScale) * rect.height) / 2,
+  )
+  ctx.scale(focusScale, focusScale)
+
+  const opacity =
+    Math.min(1, scene.reveal * 6) * (0.48 + (rect.depth + 1) * 0.26)
+  ctx.globalAlpha = opacity
+  ctx.fillStyle = '#131521'
+  ctx.fillRect(insetX, insetY, mediaWidth, mediaHeight)
+  ctx.globalAlpha = opacity * (0.86 + 0.14 * hover)
+  paintMedia(
+    ctx,
+    scene.screenMedia(index),
+    insetX,
+    insetY,
+    mediaWidth,
+    mediaHeight,
+  )
+  if (scene.video && hover > 0) {
+    ctx.globalAlpha = opacity * hover
+    paintMedia(ctx, scene.video, insetX, insetY, mediaWidth, mediaHeight)
   }
-  return selectedIndex
+
+  if (hover < 0.995) {
+    const title = scene.readouts.label(index, rect.portrait)
+    ctx.globalAlpha = opacity * (1 - hover) * 0.88
+    if (title) ctx.drawImage(title, insetX, insetY, mediaWidth, mediaHeight)
+  }
+  if (hover > 0.34) {
+    const ticker = scene.readouts.ticker(index)
+    if (ticker) {
+      const tickerOffset = ((scene.elapsed * 0.08) % 1) * mediaHeight
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(insetX, insetY, mediaWidth, mediaHeight)
+      ctx.clip()
+      ctx.globalAlpha = opacity * ((hover - 0.34) / 0.66) * 0.92
+      ctx.drawImage(
+        ticker,
+        insetX,
+        insetY - tickerOffset,
+        mediaWidth,
+        mediaHeight,
+      )
+      ctx.drawImage(
+        ticker,
+        insetX,
+        insetY + mediaHeight - tickerOffset,
+        mediaWidth,
+        mediaHeight,
+      )
+      ctx.restore()
+    }
+  }
+
+  ctx.globalAlpha = opacity
+  if (rect.portrait) {
+    ctx.translate(rect.width, 0)
+    ctx.rotate(Math.PI / 2)
+    ctx.drawImage(bezel, 0, 0, rect.height, rect.width)
+  } else {
+    ctx.drawImage(bezel, 0, 0, rect.width, rect.height)
+  }
+  ctx.restore()
+}
+
+export function paintPortalCarousel(
+  context: CanvasRenderingContext2D,
+  chr: PortalArtwork,
+  scene: CarouselFrame,
+) {
+  const { width, height, selectedIndex } = scene
+  chr.screen.render(0, scene.tick, scene.faultSettings)
+  const projected = homeIntroScreens
+    .flatMap((_, index) => {
+      const rect = getPortalScreenRect(
+        width,
+        height,
+        index - selectedIndex,
+        scene.view,
+      )
+      return rect ? [{ rect, index }] : []
+    })
+    .sort((a, b) => a.rect.depth - b.rect.depth)
+  for (const { rect, index } of projected) {
+    if (rect.depth < 0)
+      paintScreen(context, chr.screen.canvas, scene, index, rect)
+  }
+  paintTentacle(context, chr, scene)
+  for (const { rect, index } of projected) {
+    if (rect.depth >= 0)
+      paintScreen(context, chr.screen.canvas, scene, index, rect)
+  }
 }

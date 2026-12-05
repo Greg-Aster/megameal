@@ -72,11 +72,23 @@ const protectedContracts = [
       ['megameal-home-intro__scroll-cue', 'joystick scroll cue'],
       ['data-joystick-direction="idle"', 'joystick data attribute'],
       ['HomeIntroEnvironment', 'interactive environment owner'],
-      ["import('./HomeIntroEnvironment.svelte')", 'deferred client-only scene import'],
+      [
+        "import('./HomeIntroEnvironment.svelte')",
+        'deferred client-only scene import',
+      ],
       ['scheduleRichMediaActivation', 'automatic post-paint activation'],
-      ['still.decode().then(scheduleActivation, scheduleActivation)', 'first-paint image priority'],
-      ['queuedDirections.push(normalizedDirection)', 'early portal input preservation'],
-      ['video.src = video.dataset.portalSource', 'deferred tunnel source attachment'],
+      [
+        'still.decode().then(scheduleActivation, scheduleActivation)',
+        'first-paint image priority',
+      ],
+      [
+        'queuedDirections.push(normalizedDirection)',
+        'early portal input preservation',
+      ],
+      [
+        'video.src = video.dataset.portalSource',
+        'deferred tunnel source attachment',
+      ],
       ['video.play()', 'automatic tunnel playback'],
       ['homePortalEvents.portalAdvance', 'centralized portal advance dispatch'],
       ['keydown', 'keyboard support'],
@@ -86,8 +98,14 @@ const protectedContracts = [
     'apps/megameal/src/components/home/PortalHeroBackgroundSlide.astro',
     [
       ['/assets/banner/tunnel.webm', 'background video path'],
-      ['data-portal-source={portalIntroBackgroundVideo}', 'deferred background source'],
-      ["src={url('/assets/banner/tunnel-poster.webp')}", 'base-aware first-paint tunnel still'],
+      [
+        'data-portal-source={portalIntroBackgroundVideo}',
+        'deferred background source',
+      ],
+      [
+        "src={url('/assets/banner/tunnel-poster.webp')}",
+        'base-aware first-paint tunnel still',
+      ],
       ['muted', 'muted playback policy'],
       ['playsinline', 'inline playback policy'],
       ['preload="none"', 'no initial tunnel preload'],
@@ -96,15 +114,9 @@ const protectedContracts = [
   [
     'apps/megameal/src/components/home/HomeIntroEnvironment.svelte',
     [
-      ['renderMode="manual"', 'explicit portal render scheduling'],
-      [
-        'portalVisible={portalEffectsVisible}',
-        'full portal render visibility ownership',
-      ],
-      [
-        'visible={logoEffectsVisible}',
-        'logo sprite visibility range',
-      ],
+      ['<HomeIntroSprites', 'single sprite canvas'],
+      ['visible={portalEffectsVisible}', 'portal scene visibility ownership'],
+      ['homePortalEvents.bannerSelectScene', 'banner scene handoff'],
       [
         'const mobileTouchDragSensitivity = 0.36',
         'one-destination-per-swipe mobile touch sensitivity',
@@ -116,51 +128,31 @@ const protectedContracts = [
     ],
   ],
   [
-    'apps/megameal/src/components/home/HomeIntroTentacleSprite.svelte',
+    'apps/megameal/src/components/home/HomeIntroSprites.svelte',
     [
+      ['portal-scene.chrpack', 'one compressed portal sprite pack'],
+      ['paintParticleColumn', 'full-height particle sprites'],
+      ['paintPortalCarousel', '2D carousel composition'],
       [
-        '/assets/sprites/tentacle/tiles/manifest.json',
-        'single generated tentacle tile manifest',
-      ],
-      ['getVisibleTileIndexes', 'camera-frustum tile admission'],
-      ['disposeTileTextures', 'GPU texture cleanup'],
-      ['<T.Mesh', 'single-plane tile geometry'],
-      ['depthWrite={true}', 'tentacle depth participation'],
-    ],
-  ],
-  [
-    'apps/megameal/src/components/home/HomeIntroEnvironmentScene.svelte',
-    [
-      [
-        'tentacleContinuationScreens',
-        'below-viewport tentacle continuation reserve',
-      ],
-      ['tentacleWidthCompensation', 'continuation width-preservation geometry'],
-      ['homeIntroMotionStageKey', 'shared fixed portal motion stage'],
-      [
-        '{ stage: motionStage, autoInvalidate: false }',
-        'fixed-stage scene motion task',
+        'createHomeIntroScreenVideoPlayback',
+        'destination video preview playback',
       ],
     ],
   ],
   [
-    'apps/megameal/src/components/home/homeIntroMotionCadence.ts',
+    'apps/megameal/src/components/home/homeIntroSceneHelpers.ts',
     [
-      ['homeIntroMotionFps = 15', '15 fps stop-motion pose cadence'],
-      ['homeIntroActiveRenderFps = 30', 'active render cadence'],
-      ['homeIntroIdleRenderFps = 15', 'idle render cadence'],
-      ['createHomeIntroRenderCadence', 'single render cadence owner'],
-      ['homeIntroInteractionRenderHoldMs', 'active interaction render hold'],
-      ['runTasks(motionDelta)', 'single shared fixed-stage advancement'],
+      ['chr.tentacle.render', 'tentacle tile rendering'],
+      ['chr.screen.render', 'CRT tile rendering'],
+      ['rect.depth < 0', 'rear screens behind the tentacle'],
+      ['rect.depth >= 0', 'front screens in front of the tentacle'],
     ],
   ],
   [
-    'apps/megameal/src/components/home/HomeIntroRenderLoop.svelte',
+    'apps/megameal/src/components/home/homeIntroChr.ts',
     [
-      ['advance()', 'manual render advancement'],
-      ['renderCadence.shouldAdvance', 'manual render admission'],
-      ['renderer.render(scene, camera.current)', 'single admitted scene render'],
-      ['stage: renderStage', 'render-stage ownership'],
+      ['applyTileFault', 'one byte-level corruption implementation'],
+      ['decodeTiles', 'palette decoding after corruption'],
     ],
   ],
   [
@@ -313,47 +305,21 @@ assertExcludes(
   'getRichMediaCapabilities',
   'compact-viewport background loading restrictions',
 )
-assertExcludes(
-  'apps/megameal/src/components/home/HomeIntroTentacleSprite.svelte',
-  'atlas-24-',
-  'the superseded full-frame tentacle atlases',
-)
-assertExcludes(
-  'apps/megameal/src/components/home/HomeIntroTentacleSprite.svelte',
-  '<T.Sprite',
-  'independently billboarding tentacle tiles',
-)
+for (const file of [
+  'HomeIntroEnvironment.svelte',
+  'HomeIntroSprites.svelte',
+  'homeIntroEnvironmentHelpers.ts',
+  'homeIntroSceneHelpers.ts',
+  'homeIntroScreenVideoPlayback.ts',
+]) {
+  const source = `apps/megameal/src/components/home/${file}`
+  assertExcludes(source, "from 'three'", 'a homepage Three.js import')
+  assertExcludes(source, '@threlte/core', 'a homepage WebGL renderer')
+}
 
-const tentacleManifestPath = path.join(
-  repoRoot,
-  'apps/megameal/public/assets/sprites/tentacle/tiles/manifest.json',
-)
-if (!existsSync(tentacleManifestPath)) {
-  failures.push(
-    'apps/megameal/public/assets/sprites/tentacle/tiles/manifest.json is missing',
-  )
-} else {
-  try {
-    const manifest = JSON.parse(readFileSync(tentacleManifestPath, 'utf8'))
-    const expectedTileCount = manifest.frameCount * manifest.tileCount
-    let existingTileCount = 0
-    for (let frame = 0; frame < manifest.frameCount; frame += 1) {
-      for (let tile = 0; tile < manifest.tileCount; tile += 1) {
-        const tilePath = path.join(
-          path.dirname(tentacleManifestPath),
-          `frame-${String(frame).padStart(2, '0')}-tile-${tile}.webp`,
-        )
-        if (existsSync(tilePath)) existingTileCount += 1
-      }
-    }
-    if (existingTileCount !== expectedTileCount) {
-      failures.push(
-        `tentacle tile manifest expects ${expectedTileCount} files but found ${existingTileCount}`,
-      )
-    }
-  } catch (error) {
-    failures.push(`tentacle tile manifest is invalid JSON: ${error}`)
-  }
+const scenePack = 'apps/megameal/public/assets/sprites/portal-scene.chrpack'
+if (!existsSync(path.join(repoRoot, scenePack))) {
+  failures.push(`${scenePack} is missing`)
 }
 
 const removedActivationOwner =

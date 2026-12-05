@@ -1,35 +1,40 @@
 import {
   type PortalChrFaultSettings,
   defaultPortalChrFaultSettings,
-  portalChrTileRows as tilesDown,
+  portalChrTileRows,
 } from './homeIntroChrSettings'
 import layout from './homeIntroSpriteLayout.json'
 
 const { logoWidth, logoHeight, particleSize: tileSize, frames, colors } = layout
-const tilesAcross = logoWidth / tileSize
 const tileBytes = tileSize * Math.log2(colors)
-const logoBytes = tilesAcross * tilesDown * tileBytes
 const fragmentBytes = frames * tileBytes
 const paletteBytes = colors * 4
-const frameBytes = paletteBytes + logoBytes + fragmentBytes
+const bytesForTiles = (width: number, height: number) =>
+  (width / tileSize) * (height / tileSize) * tileBytes
 
-function applyFault(
+function applyTileFault(
   clean: Uint8Array,
   vram: Uint8Array,
-  fragments: Uint8Array,
+  columns: number,
+  rows: number,
   tick: number,
   settings: PortalChrFaultSettings,
   custom: boolean,
 ) {
-  const rowBytes = tilesAcross * tileBytes
-  const firstRow = 3 + ((tick * 5) % (tilesDown - 7))
+  const rowBytes = columns * tileBytes
+  const firstRow = 3 + ((tick * 5) % Math.max(1, rows - 7))
   const pin = tileBytes << (tick % 4)
   const fault = tick % 3
+  const addressRows = Math.round(
+    (settings.addressRows * rows) / portalChrTileRows,
+  )
+  const bitplaneRows = Math.round(
+    (settings.bitplaneRows * rows) / portalChrTileRows,
+  )
 
   if (fault !== 2 || custom) {
-    const start =
-      Math.min(firstRow, tilesDown - settings.addressRows) * rowBytes
-    const end = start + settings.addressRows * rowBytes
+    const start = Math.min(firstRow, rows - addressRows) * rowBytes
+    const end = start + addressRows * rowBytes
     for (let address = start; address < end; address++) {
       const shorted = fault === 0 ? address & ~pin : address | pin
       // The address bus can select unused space beyond the populated tiles.
@@ -38,9 +43,8 @@ function applyFault(
   }
 
   if (fault === 2 || custom) {
-    const start =
-      Math.min(firstRow, tilesDown - settings.bitplaneRows) * rowBytes
-    const end = start + settings.bitplaneRows * rowBytes
+    const start = Math.min(firstRow, rows - bitplaneRows) * rowBytes
+    const end = start + bitplaneRows * rowBytes
     const plane = (tick % 4) * tileSize
     const mask = tick % 2 ? 0xff : 0x7e
     for (let address = start; address < end; address += tileBytes) {
@@ -49,13 +53,19 @@ function applyFault(
       }
     }
   }
+}
 
+function applyFragmentFault(
+  fragments: Uint8Array,
+  tick: number,
+  bitplaneRows: number,
+) {
   // The small sprites have their own writable tile bank. Each write changes a
   // real color plane before the compositor reads out the fragment's pixels.
-  if (settings.bitplaneRows === 0) return
+  if (bitplaneRows === 0) return
   const rowsPerFragment = Math.max(
     1,
-    Math.round((settings.bitplaneRows * tileSize) / tilesDown),
+    Math.round((bitplaneRows * tileSize) / portalChrTileRows),
   )
   for (let tile = 0; tile < fragments.length / tileBytes; tile++) {
     const plane = ((tick + tile) % 4) * tileSize
@@ -109,65 +119,100 @@ function createSurface(width: number, height: number) {
 }
 
 export function createPortalChr(pack: ArrayBuffer) {
-  if (pack.byteLength !== frameBytes * frames) {
-    throw new Error('Portal CHR pack does not match the sprite layout.')
-  }
-
   const bytes = new Uint8Array(pack)
-  const logo = createSurface(logoWidth, logoHeight)
   const fragments = createSurface(
     layout.columns * tileSize,
     layout.rows * tileSize,
   )
-  const logoVram = new Uint8Array(logoBytes)
   const fragmentVram = new Uint8Array(fragmentBytes)
-  let displayedFrame = -1
-  let displayedTick: number | null = null
-  let displayedSettings: PortalChrFaultSettings | undefined
+  let nextOffset = 0
 
-  return {
-    logo: logo.canvas,
-    fragments: fragments.canvas,
-    render(
-      frame: number,
-      faultTick: number | null,
-      settings: PortalChrFaultSettings,
-    ) {
-      if (
-        frame === displayedFrame &&
-        faultTick === displayedTick &&
-        settings === displayedSettings
-      )
-        return
-      const offset = frame * frameBytes
-      const palette = new Uint32Array(pack, offset, colors)
-      const start = offset + paletteBytes
-      const clean = bytes.subarray(start, start + logoBytes)
-      logoVram.set(clean)
-      fragmentVram.set(
-        bytes.subarray(start + logoBytes, start + logoBytes + fragmentBytes),
-      )
-      const custom =
-        settings.addressRows !== defaultPortalChrFaultSettings.addressRows ||
-        settings.bitplaneRows !== defaultPortalChrFaultSettings.bitplaneRows
-      if (faultTick !== null || custom) {
-        applyFault(
-          clean,
-          logoVram,
-          fragmentVram,
-          faultTick ?? 0,
-          settings,
-          custom,
-        )
-      }
+  function createBank(
+    width: number,
+    height: number,
+    frameCount: number,
+    hasFragments = false,
+  ) {
+    const surface = createSurface(width, height)
+    const tileByteCount = bytesForTiles(width, height)
+    const frameBytes =
+      paletteBytes + tileByteCount + (hasFragments ? fragmentBytes : 0)
+    const bankOffset = nextOffset
+    nextOffset += frameBytes * frameCount
+    const vram = new Uint8Array(tileByteCount)
+    let displayedFrame = -1
+    let displayedTick: number | null = null
+    let displayedSettings: PortalChrFaultSettings | undefined
 
-      decodeTiles(logoVram, palette, logo.image, logo.output)
-      decodeTiles(fragmentVram, palette, fragments.image, fragments.output)
-      logo.context.putImageData(logo.image, 0, 0)
-      fragments.context.putImageData(fragments.image, 0, 0)
-      displayedFrame = frame
-      displayedTick = faultTick
-      displayedSettings = settings
-    },
+    return {
+      canvas: surface.canvas,
+      render(
+        frame: number,
+        faultTick: number | null,
+        settings: PortalChrFaultSettings,
+      ) {
+        if (
+          frame === displayedFrame &&
+          faultTick === displayedTick &&
+          settings === displayedSettings
+        ) {
+          return
+        }
+        const offset = bankOffset + frame * frameBytes
+        const palette = new Uint32Array(pack, offset, colors)
+        const start = offset + paletteBytes
+        const clean = bytes.subarray(start, start + tileByteCount)
+        vram.set(clean)
+        const custom =
+          settings.addressRows !== defaultPortalChrFaultSettings.addressRows ||
+          settings.bitplaneRows !== defaultPortalChrFaultSettings.bitplaneRows
+        const corrupt = faultTick !== null || custom
+
+        if (corrupt) {
+          applyTileFault(
+            clean,
+            vram,
+            width / tileSize,
+            height / tileSize,
+            faultTick ?? 0,
+            settings,
+            custom,
+          )
+        }
+        decodeTiles(vram, palette, surface.image, surface.output)
+        surface.context.putImageData(surface.image, 0, 0)
+
+        if (hasFragments) {
+          const fragmentOffset = start + tileByteCount
+          fragmentVram.set(
+            bytes.subarray(fragmentOffset, fragmentOffset + fragmentBytes),
+          )
+          if (corrupt)
+            applyFragmentFault(
+              fragmentVram,
+              faultTick ?? 0,
+              settings.bitplaneRows,
+            )
+          decodeTiles(fragmentVram, palette, fragments.image, fragments.output)
+          fragments.context.putImageData(fragments.image, 0, 0)
+        }
+
+        displayedFrame = frame
+        displayedTick = faultTick
+        displayedSettings = settings
+      },
+    }
   }
+
+  const logo = createBank(logoWidth, logoHeight, frames, true)
+  const tentacle = createBank(
+    layout.tentacle.width,
+    layout.tentacle.height,
+    layout.tentacle.frames,
+  )
+  const screen = createBank(layout.screen.width, layout.screen.height, 1)
+  if (pack.byteLength !== nextOffset) {
+    throw new Error('Portal CHR pack does not match the sprite layout.')
+  }
+  return { logo, fragments: fragments.canvas, tentacle, screen }
 }

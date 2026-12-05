@@ -1,65 +1,11 @@
-import { getRichMediaCapabilities } from '@/utils/richMediaCapabilities'
-import * as THREE from 'three'
-import { homeIntroScreens } from './homeIntroScreens'
+import layout from './homeIntroSpriteLayout.json'
 
-export type HomeSceneQuality = 'high' | 'balanced' | 'lean'
-
-export interface IntroInputState {
-  x: number
-  y: number
-  dragX: number
-  dragY: number
-  wheel: number
-  reveal: number
-  introOffsetScreens: number
-  active: boolean
-}
-
-export function createHomeIntroRenderer(
-  canvas: HTMLCanvasElement,
-): THREE.WebGLRenderer {
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    alpha: true,
-    antialias: true,
-    powerPreference: 'high-performance',
-  })
-  renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.92
-  renderer.setClearColor(0x000000, 0)
-  return renderer
-}
+// Keep the carousel pitch from the original portal orbit, in radians per screen.
+export const portalOrbitStep = 0.9
+export type PortalView = { x: number; y: number; yaw: number }
 
 export function clampValue(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
-}
-
-export function clampHomeScreenIndex(value: number): number {
-  return Math.min(homeIntroScreens.length - 1, Math.max(0, value))
-}
-
-export function getHomeMaxCanvasDpr(): number {
-  if (typeof window === 'undefined') return 1
-
-  const { compactViewport, devicePixelRatio, lowMemoryDevice, reducedData } =
-    getRichMediaCapabilities()
-  const dprCap = lowMemoryDevice || reducedData ? 1 : compactViewport ? 1.25 : 1.5
-
-  return Math.min(devicePixelRatio, dprCap)
-}
-
-export function getHomeSceneQuality(nextDpr: number): HomeSceneQuality {
-  if (typeof window === 'undefined') return 'high'
-
-  const { compactViewport, devicePixelRatio, lowMemoryDevice, reducedData } =
-    getRichMediaCapabilities()
-
-  if (reducedData || lowMemoryDevice || compactViewport) return 'lean'
-  if (devicePixelRatio > 1.1 && nextDpr <= 1.01) return 'lean'
-  if (devicePixelRatio > 1.5 || nextDpr < 1.45) return 'balanced'
-
-  return 'high'
 }
 
 export function isPointInsideElement(
@@ -77,43 +23,58 @@ export function isPointInsideElement(
   )
 }
 
-export function isPointerOverPortalScreen(
-  shell: HTMLElement | null,
-  portraitMobile: boolean,
-  clientX: number,
-  clientY: number,
-): boolean {
-  if (!shell || !isPointInsideElement(shell, clientX, clientY)) return false
-
-  const bounds = shell.getBoundingClientRect()
-  const normalizedX = ((clientX - bounds.left) / bounds.width - 0.5) * 2
-  const normalizedY = ((clientY - bounds.top) / bounds.height - 0.5) * 2
-  const horizontalLimit = portraitMobile ? 0.7 : 0.58
-  const verticalLimit = portraitMobile ? 0.48 : 0.42
-  const verticalCenter = portraitMobile ? -0.02 : -0.04
-
-  return (
-    Math.abs(normalizedX) <= horizontalLimit &&
-    Math.abs(normalizedY - verticalCenter) <= verticalLimit
-  )
+// The canvas and pointer hit testing use the same screen projection.
+export function getPortalScreenRect(
+  width: number,
+  height: number,
+  offset: number,
+  view: PortalView,
+) {
+  if (Math.abs(offset) > 2.8) return null
+  const portrait = width < height
+  const angle = offset * portalOrbitStep + view.yaw
+  const side = Math.sin(angle)
+  const depth = Math.cos(angle)
+  const perspective = 0.72 + (depth + 1) * 0.14
+  const baseWidth =
+    Math.min(width * (portrait ? 0.64 : 0.56), height * 0.87) * perspective
+  const screenWidth = baseWidth * (0.27 + 0.73 * Math.abs(depth))
+  const screenHeight =
+    baseWidth *
+    (portrait
+      ? layout.screen.width / layout.screen.height
+      : layout.screen.height / layout.screen.width)
+  return {
+    x:
+      width * (0.5 + side * (portrait ? 0.28 : 0.32) + view.x * 0.025) -
+      screenWidth / 2,
+    y:
+      height * (0.48 + offset * 0.28 * perspective - view.y * 0.025) -
+      screenHeight / 2,
+    width: screenWidth,
+    height: screenHeight,
+    depth,
+    skew: side * 0.14,
+    portrait,
+  }
 }
 
 export function getPortalScreenTransitionRect(
   shell: HTMLElement | null,
-  portraitMobile: boolean,
+  offset: number,
+  view: PortalView,
 ): DOMRect | null {
   if (!shell) return null
-
   const bounds = shell.getBoundingClientRect()
-  const horizontalLimit = portraitMobile ? 0.7 : 0.58
-  const verticalLimit = portraitMobile ? 0.48 : 0.42
-  const verticalCenter = portraitMobile ? -0.02 : -0.04
-  const width = bounds.width * horizontalLimit
-  const height = bounds.height * verticalLimit
-  const centerX = bounds.left + bounds.width * 0.5
-  const centerY = bounds.top + bounds.height * (0.5 + verticalCenter * 0.5)
-
-  return new DOMRect(centerX - width / 2, centerY - height / 2, width, height)
+  const rect = getPortalScreenRect(bounds.width, bounds.height, offset, view)
+  if (!rect || rect.depth <= 0) return null
+  const skewExtent = Math.abs(rect.skew) * rect.width
+  return new DOMRect(
+    bounds.left + rect.x,
+    bounds.top + rect.y - skewExtent / 2,
+    rect.width,
+    rect.height + skewExtent,
+  )
 }
 
 export function isElementInViewport(element: HTMLElement | null): boolean {

@@ -47,20 +47,22 @@ mobile start the scene automatically. Reduced-motion visitors keep the tunnel
 still while the scene loads and can use the same controls.
 
 The logo falls into place through three rings of orbiting fragments.
-`HomeIntroSprites` draws the sequence on a low-resolution 2D canvas and keeps
-a settled frame for visitors who prefer reduced motion. The existing
-portal-ready event follows the fall. The carousel uses its own Three.js render
-loop.
+`HomeIntroSprites` draws the logo, particle column, tentacle, and destination
+screens on one low-resolution 2D canvas. `HomeIntroEnvironment` owns carousel
+input and dispatches the existing portal-ready and banner selection events.
+The screens move along a depth-sorted orbit around the tentacle. Scroll
+position drives both the orbit and the twist along the tentacle's shaft.
+Destination WebP stills and muted WebM previews fill the CRT sprite openings.
+The original title cards and hover terminal readouts are composited there as
+well. Portrait screens use the same bezel art rotated to fit.
 
 Run `pnpm --dir apps/megameal generate:portal-sprites` to regenerate the
-gzip-compressed `portal-sprites.chrpack` asset. The generator encodes the 23
-original logo frames and particle tiles as four bitplanes per 8 × 8 tile,
-with a 16-entry palette per frame. The browser copies the selected frame into
-writable tile memory and applies address shorts and bitplane flips at 12 Hz
-before decoding the pixels. The homepage palette menu adjusts the affected
-tile rows live and can restore the original settings. Reduced motion starts
-with a clean, settled frame and redraws it once in response to each control
-change.
+gzip-compressed `portal-scene.chrpack`. The generator encodes the logo frames,
+particles, 24 original tentacle frames and CRT bezel as four bitplanes per
+8 × 8 tile, with a 16-entry palette per frame. All of that artwork uses the same
+byte-level corruption before palette decoding, holding each fault pattern for
+a quarter second. Reduced motion starts with a clean frame and redraws in
+response to carousel input and corruption controls.
 
 ### PortalHeroBackgroundSlide
 

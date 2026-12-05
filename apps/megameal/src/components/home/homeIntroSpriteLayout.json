@@ -4,6 +4,8 @@
   "frames": 23,
   "logoWidth": 336,
   "logoHeight": 168,
+  "tentacle": { "width": 96, "height": 256, "frames": 24 },
+  "screen": { "width": 128, "height": 80, "inset": 8 },
   "canvasPixelRatio": 2,
   "particleSize": 8,
   "colors": 16

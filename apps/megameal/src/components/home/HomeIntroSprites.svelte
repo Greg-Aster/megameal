@@ -1,24 +1,44 @@
 <script lang="ts">
-import { onMount } from 'svelte'
+import { afterUpdate, onMount } from 'svelte'
 import { url } from '../../utils/url-utils'
 import { createPortalChr } from './homeIntroChr'
 import {
   defaultPortalChrFaultSettings,
   portalChrFaultSettings,
 } from './homeIntroChrSettings'
-import { homeIntroActiveRenderFps } from './homeIntroMotionCadence'
+import {
+  type PortalView,
+  getPortalScreenRect,
+} from './homeIntroEnvironmentHelpers'
+import { paintPortalCarousel } from './homeIntroSceneHelpers'
+import { createScreenReadouts } from './homeIntroScreenTextTextures'
+import { createHomeIntroScreenVideoPlayback } from './homeIntroScreenVideoPlayback'
+import { homeIntroScreens } from './homeIntroScreens'
 import layout from './homeIntroSpriteLayout.json'
 
 export let reveal = 0
 export let visible = true
+export let selectedIndex: number
+export let activeScreenIndex: number
+export let playPreview = false
+export let view: PortalView
 export let onSettled: () => void
 
 const fallDuration = 2.05
 const playbackRate = 0.25
 const spriteFps = 12
-const faultFps = 12
+const faultFps = 4
 const maxStageEdge = 512
-const frameInterval = 1000 / homeIntroActiveRenderFps
+const frameInterval = 1000 / 30
+const column = Array.from({ length: 96 }, (_, index) => ({
+  x: Math.sin(index * 2.4),
+  y: index / 96,
+  size: 1 + (index % 5) * 0.5,
+  cell: (index * 7) % layout.frames,
+}))
+const stills = new Map<number, HTMLImageElement>()
+const video = createHomeIntroScreenVideoPlayback()
+const readouts = createScreenReadouts()
 const rings = [
   { count: 72, radius: 0.77, tilt: -0.53, flatten: 0.45, speed: 0.85 },
   { count: 68, radius: 0.87, tilt: 0.35, flatten: 0.53, speed: -0.68 },
@@ -51,8 +71,10 @@ let settled = false
 let stageWidth = 1
 let stageHeight = 1
 let frame = 0
-let started = 0
+let started: number | undefined
 let lastPaint = -Infinity
+let hoverBlend = 0
+let mediaLifecycle: AbortSignal | undefined
 
 function settle() {
   if (settled) return
@@ -107,9 +129,13 @@ function positionFragments(
   }
 }
 
-function paintFragments(ctx: CanvasRenderingContext2D, foreground: boolean) {
+function paintFragments(
+  ctx: CanvasRenderingContext2D,
+  foreground: boolean,
+  opacity: number,
+) {
   if (!chr) return
-  ctx.globalAlpha = foreground ? 1 : 0.58
+  ctx.globalAlpha = (foreground ? 1 : 0.58) * opacity
   for (const ring of rings) {
     for (const piece of ring.fragments) {
       if (piece.depth >= 0 !== foreground) continue
@@ -130,15 +156,68 @@ function paintFragments(ctx: CanvasRenderingContext2D, foreground: boolean) {
   ctx.globalAlpha = 1
 }
 
+function paintParticleColumn(ctx: CanvasRenderingContext2D, elapsed: number) {
+  if (!chr) return
+  const center = stageWidth * (0.5 + view.x * 0.025)
+  const spread = Math.min(stageWidth * 0.17, stageHeight * 0.23)
+  ctx.globalAlpha = 0.6
+  for (const [index, piece] of column.entries()) {
+    const travel =
+      piece.y - elapsed * (0.08 + (index % 4) * 0.015) - selectedIndex * 0.08
+    const y = (travel - Math.floor(travel)) * stageHeight
+    const x =
+      center + piece.x * spread + Math.sin(y * 0.028 + elapsed) * spread * 0.26
+    drawSprite(
+      ctx,
+      chr.fragments,
+      piece.cell,
+      layout.particleSize,
+      layout.particleSize,
+      x,
+      y,
+      piece.size,
+      piece.size,
+    )
+  }
+  ctx.globalAlpha = 1
+}
+
+function loadStills(index: number, signal: AbortSignal) {
+  for (
+    let position = Math.max(0, index - 2);
+    position <= Math.min(index + 2, homeIntroScreens.length - 1);
+    position++
+  ) {
+    const screen = homeIntroScreens[position]
+    const src = screen.previewStillSrc ?? screen.stillSrc
+    if (!src || stills.has(position)) continue
+    const image = new Image()
+    stills.set(position, image)
+    image.addEventListener('load', () => syncPainting(visible), {
+      once: true,
+      signal,
+    })
+    image.addEventListener(
+      'error',
+      () => console.error('Could not load the portal screen still:', src),
+      { once: true, signal },
+    )
+    image.src = src
+  }
+}
+
 function paint(now: number) {
   if (!context || !chr) return
+  started ??= now
   const width = stageWidth
   const height = stageHeight
-  const elapsed = reduced
-    ? fallDuration
-    : ((now - started) * playbackRate) / 1000
-  const fall = Math.min(1, elapsed / fallDuration)
-  const impact = Math.max(0, elapsed - fallDuration)
+  const realElapsed = reduced ? 0 : (now - started) / 1000
+  const delta = Math.min(0.05, (now - lastPaint) / 1000)
+  const hoverTarget = !reduced && playPreview ? 1 : 0
+  hoverBlend += (hoverTarget - hoverBlend) * (1 - Math.exp(-delta * 8))
+  const elapsed = reduced ? fallDuration : realElapsed * playbackRate
+  const fall = reduced ? 1 : Math.min(1, realElapsed / fallDuration)
+  const impact = Math.max(0, realElapsed - fallDuration)
   const bounce =
     impact < 0.34
       ? Math.sin((impact / 0.34) * Math.PI) * (1 - impact / 0.34)
@@ -151,17 +230,65 @@ function paint(now: number) {
   const y = startY + (landingY - startY) * fall ** 2 - bounce * height * 0.07
   const sprite = reduced ? 0 : Math.floor(elapsed * spriteFps) % layout.frames
 
-  const faultTick = reduced
-    ? null
-    : Math.floor(((now - started) * faultFps) / 1000)
-  chr.render(sprite, faultTick, faultSettings)
+  const faultTick = reduced ? null : Math.floor(realElapsed * faultFps)
+  chr.logo.render(sprite, faultTick, faultSettings)
 
   context.clearRect(0, 0, width, height)
+  paintParticleColumn(context, realElapsed)
+  if (reveal > 0) {
+    paintPortalCarousel(context, chr, {
+      width,
+      height,
+      reveal,
+      selectedIndex,
+      tick: faultTick,
+      faultSettings,
+      view,
+      hoverBlend,
+      elapsed: realElapsed,
+      activeScreenIndex,
+      readouts,
+      video: video.frame,
+      screenMedia: index =>
+        stills.get(index) ?? (index === 0 ? chr?.logo.canvas : undefined),
+    })
+  }
+
+  const logoOpacity = 1 - Math.min(1, reveal / 0.68)
+  if (logoOpacity > 0) {
+    drawLogo(
+      context,
+      x,
+      y,
+      landingY,
+      span,
+      elapsed,
+      logoWidth,
+      bounce,
+      logoOpacity,
+    )
+  }
+  if (fall === 1) settle()
+}
+
+function drawLogo(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  landingY: number,
+  span: number,
+  elapsed: number,
+  logoWidth: number,
+  bounce: number,
+  opacity: number,
+) {
+  if (!chr) return
   positionFragments(x, landingY + (y - landingY) * 0.3, span, elapsed)
-  paintFragments(context, false)
+  paintFragments(ctx, false, opacity)
+  ctx.globalAlpha = opacity
   drawSprite(
-    context,
-    chr.logo,
+    ctx,
+    chr.logo.canvas,
     0,
     layout.logoWidth,
     layout.logoHeight,
@@ -170,8 +297,7 @@ function paint(now: number) {
     logoWidth,
     (logoWidth / 2) * (1 - bounce * 0.1),
   )
-  paintFragments(context, true)
-  if (fall === 1) settle()
+  paintFragments(ctx, true, opacity)
 }
 
 function tick(now: number) {
@@ -184,9 +310,9 @@ function tick(now: number) {
   if (!reduced) frame = requestAnimationFrame(tick)
 }
 
-function syncPainting(show: boolean, progress: number) {
+function syncPainting(show: boolean) {
   if (!context) return
-  if (!show || progress >= 1) {
+  if (!show) {
     cancelAnimationFrame(frame)
     frame = 0
     if (chr) settle()
@@ -195,11 +321,27 @@ function syncPainting(show: boolean, progress: number) {
   }
 }
 
-$: syncPainting(visible, reveal)
+afterUpdate(() => syncPainting(visible))
+$: if (mediaLifecycle && visible && reveal > 0)
+  loadStills(activeScreenIndex, mediaLifecycle)
+$: if (mediaLifecycle) {
+  const frameInView = getPortalScreenRect(
+    stageWidth,
+    stageHeight,
+    activeScreenIndex - selectedIndex,
+    view,
+  )
+  video.sync(
+    visible && !reduced && reveal > 0.08 && frameInView
+      ? homeIntroScreens[activeScreenIndex].videoSrc
+      : '',
+    playPreview,
+  )
+}
 
 async function loadChr(signal: AbortSignal) {
   try {
-    const response = await fetch(url('/assets/sprites/portal-sprites.chrpack'), {
+    const response = await fetch(url('/assets/sprites/portal-scene.chrpack'), {
       signal,
     })
     if (!response.ok || !response.body) {
@@ -209,8 +351,7 @@ async function loadChr(signal: AbortSignal) {
     const pack = await new Response(stream).arrayBuffer()
     if (signal.aborted) return
     chr = createPortalChr(pack)
-    started = performance.now()
-    syncPainting(visible, reveal)
+    syncPainting(visible)
   } catch (error) {
     if (signal.aborted) return
     console.error('The homepage portal CHR pack could not be loaded.', error)
@@ -229,7 +370,7 @@ onMount(() => {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const updateMotion = () => {
     reduced = motion.matches
-    syncPainting(visible, reveal)
+    syncPainting(visible)
   }
   updateMotion()
   motion.addEventListener('change', updateMotion)
@@ -246,7 +387,7 @@ onMount(() => {
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
       context.imageSmoothingEnabled = false
     }
-    syncPainting(visible, reveal)
+    syncPainting(visible)
   }
   sizeCanvas()
   const resize = new ResizeObserver(sizeCanvas)
@@ -254,13 +395,17 @@ onMount(() => {
 
   const lifecycle = new AbortController()
   const { signal } = lifecycle
+  mediaLifecycle = signal
   const unsubscribeFaults = portalChrFaultSettings.subscribe(settings => {
     faultSettings = settings
-    syncPainting(visible, reveal)
+    syncPainting(visible)
   })
   void loadChr(signal)
   return () => {
     lifecycle.abort()
+    video.release()
+    stills.clear()
+    readouts.clear()
     unsubscribeFaults()
     resize.disconnect()
     motion.removeEventListener('change', updateMotion)
@@ -273,7 +418,6 @@ onMount(() => {
   bind:this={canvas}
   class="portal-sprites"
   class:is-hidden={!visible}
-  style:opacity={1 - reveal}
   aria-hidden="true"
 ></canvas>
 

@@ -47,7 +47,6 @@ Do not add entries to the baseline to approve new debt without explicit user app
 These files are allowed by the baseline but should not grow. If a task touches one, prefer extracting a focused child component, moving reusable CSS to the proper owner path, or moving pure logic into an adjacent helper:
 
 - `src/components/home/HomeIntroEnvironment.svelte`
-- `src/components/home/HomeIntroEnvironmentScene.svelte`
 - `src/components/timeline/TimelinePortalCarousel.svelte`
 
 Bug fixes may still be surgical. The rule is to avoid increasing mixed ownership inside already oversized files.

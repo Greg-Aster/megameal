@@ -22,8 +22,7 @@ const screens = [
     ctaLabel: 'Open Timeline',
     href: '/timeline/',
     stillSrc: '/assets/banner/posters/universe-poster.webp',
-    webglStillSrc: '/assets/banner/home-intro-stills/timeline.webp',
-    ktx2StillSrc: '/assets/banner/home-intro-stills/timeline.ktx2',
+    previewStillSrc: '/assets/banner/home-intro-stills/timeline.webp',
     videoSrc: '/assets/banner/universbg0001-0121.webm',
   },
   {
@@ -36,8 +35,7 @@ const screens = [
     ctaLabel: 'View Recipes',
     href: '/cookbook/',
     stillSrc: '/assets/banner/posters/cookbook-poster.webp',
-    webglStillSrc: '/assets/banner/home-intro-stills/cookbook.webp',
-    ktx2StillSrc: '/assets/banner/home-intro-stills/cookbook.ktx2',
+    previewStillSrc: '/assets/banner/home-intro-stills/cookbook.webp',
     videoSrc: '/assets/banner/cookbook-glitch0001-0049.webm',
   },
   {
@@ -50,8 +48,7 @@ const screens = [
     ctaLabel: 'Open Archive',
     href: '/archive/',
     stillSrc: '/assets/banner/archive_still.png',
-    webglStillSrc: '/assets/banner/home-intro-stills/archive.webp',
-    ktx2StillSrc: '/assets/banner/home-intro-stills/archive.ktx2',
+    previewStillSrc: '/assets/banner/home-intro-stills/archive.webp',
     videoSrc: '/assets/banner/archive_2.webm',
   },
   {
@@ -64,7 +61,7 @@ const screens = [
     ctaLabel: 'Enter Game',
     href: 'https://game.megameal.org/',
     stillSrc: '/assets/banner/game.webp',
-    webglStillSrc: '/assets/banner/game.webp',
+    previewStillSrc: '/assets/banner/game.webp',
     videoSrc: '/videos/starmap.webm',
   },
   {
@@ -77,7 +74,7 @@ const screens = [
     ctaLabel: 'Browse Goods',
     href: '/store/',
     stillSrc: '/assets/banner/store-page.webp',
-    webglStillSrc: '/assets/banner/store-page.webp',
+    previewStillSrc: '/assets/banner/store-page.webp',
     videoSrc: '/assets/banner/store_glitch.webm',
   },
   {
@@ -90,8 +87,7 @@ const screens = [
     ctaLabel: 'Preview Desk',
     href: '/community/',
     stillSrc: '/assets/banner/posters/golden-era-poster.webp',
-    webglStillSrc: '/assets/banner/home-intro-stills/community.webp',
-    ktx2StillSrc: '/assets/banner/home-intro-stills/community.ktx2',
+    previewStillSrc: '/assets/banner/home-intro-stills/community.webp',
     videoSrc: '/assets/banner/golden-era12fps.webm',
   },
   {
@@ -104,7 +100,7 @@ const screens = [
     ctaLabel: 'Open Manual',
     href: '/reader/first-contact-manual/',
     stillSrc: '/posts/timeline/dont.png',
-    webglStillSrc: '/posts/timeline/dont.png',
+    previewStillSrc: '/posts/timeline/dont.png',
     videoSrc: '/assets/banner/universbg0001-0121.webm',
   },
 ] as const
@@ -116,10 +112,10 @@ export const homeIntroScreens = screens.map(screen => ({
   href: resolveUrl(screen.href),
   videoSrc: resolveUrl(screen.videoSrc),
   stillSrc: 'stillSrc' in screen ? resolveUrl(screen.stillSrc) : undefined,
-  webglStillSrc:
-    'webglStillSrc' in screen ? resolveUrl(screen.webglStillSrc) : undefined,
-  ktx2StillSrc:
-    'ktx2StillSrc' in screen ? resolveUrl(screen.ktx2StillSrc) : undefined,
+  previewStillSrc:
+    'previewStillSrc' in screen
+      ? resolveUrl(screen.previewStillSrc)
+      : undefined,
 }))
 
 export const homeIntroWheelToScreenRatio = 1.08

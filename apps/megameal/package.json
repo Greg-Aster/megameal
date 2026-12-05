@@ -17,7 +17,6 @@
     "audit:css:strict": "node scripts/audit-css-architecture.mjs --changed --strict",
     "generate:home-intro-stills": "node scripts/generate-home-intro-stills.mjs",
     "generate:portal-sprites": "node scripts/generate-portal-sprites.mjs",
-    "generate:tentacle-tiles": "node scripts/generate-tentacle-tiles.mjs",
     "format": "biome format --write ./src",
     "lint": "biome check ./src",
     "lint:fix": "biome check --write ./src",

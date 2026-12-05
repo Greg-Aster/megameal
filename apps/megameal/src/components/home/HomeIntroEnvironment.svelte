@@ -1,34 +1,25 @@
 <script lang="ts">
-import { homePortalEvents, type PortalAdvanceDetail, type PortalIntroReadyDetail } from '@/contracts/homePortal'
 import {
-  type AdaptiveCanvasDprController,
-  createAdaptiveCanvasDprController,
-} from '@/utils/adaptiveCanvasDpr'
+  type PortalAdvanceDetail,
+  type PortalIntroReadyDetail,
+  homePortalEvents,
+} from '@/contracts/homePortal'
 import { navigateWithMegamealTransition } from '@/utils/megamealRouteTransitions'
-import {
-  type SiteSfxId,
-  siteSfxManager,
-} from '@/utils/site-sfx'
-import { Canvas } from '@threlte/core'
-import { onDestroy, onMount } from 'svelte'
-import HomeIntroEnvironmentScene from './HomeIntroEnvironmentScene.svelte'
-import HomeIntroRenderLoop from './HomeIntroRenderLoop.svelte'
+import { type SiteSfxId, siteSfxManager } from '@/utils/site-sfx'
+import { onMount } from 'svelte'
 import HomeIntroSprites from './HomeIntroSprites.svelte'
 import {
-  type HomeSceneQuality,
-  type IntroInputState,
-  clampHomeScreenIndex,
+  type PortalView,
   clampValue,
-  createHomeIntroRenderer,
-  getHomeMaxCanvasDpr,
-  getHomeSceneQuality,
   getPortalScreenTransitionRect,
   isElementInViewport,
   isPointInsideElement,
-  isPointerOverPortalScreen,
   isPortalInteractiveTarget,
 } from './homeIntroEnvironmentHelpers'
 import {
+  clampHomeIntroScreenIndex,
+  getHomeIntroBannerSyncEvent,
+  getHomeIntroRestedScreenIndex,
   homeIntroFinalScreenGraceScreens,
   homeIntroIntroOffsetScreens,
   homeIntroMaxWheelForOffset,
@@ -38,13 +29,12 @@ import {
   homeIntroWheelToScreenRatio,
 } from './homeIntroScreens'
 
-type SceneQuality = HomeSceneQuality
-
-export let titleImageSrc = ''
-
 let shell: HTMLDivElement | null = null
 let lastPointerX = 0
 let lastPointerY = 0
+let portalView: PortalView = { x: 0, y: 0, yaw: 0 }
+let compactViewport = false
+let motionPreference: MediaQueryList
 let pointerDownClientX = 0
 let pointerDownClientY = 0
 let pointerDownStartedOnScreen = false
@@ -57,21 +47,17 @@ let wheelVelocity = 0
 let scrollFrame = 0
 let lastScrollFrameAt = 0
 let activeScreenIndex = 0
+let visualSelectedIndex = -homeIntroIntroOffsetScreens
+let activeBannerSyncKey = ''
 let revealProgress = 0
 let portraitMobile = false
 let artworkSettled = false
-let canvasDpr = 1
-let adaptiveDprController: AdaptiveCanvasDprController | null = null
-let sceneQuality: SceneQuality = 'high'
 let portalHoverActive = false
-let portalVisible = true
 let portalEffectsVisible = true
-let logoEffectsVisible = true
 let lastScreenSfxIndex = activeScreenIndex
 let lastPortalDragSfxAt = -Infinity
 const portalDemoActiveClass = 'megameal-portal-demo-active'
 const standardBannerPhaseClass = 'megameal-home-standard-banner-phase'
-const logoEffectsRevealCutoff = 0.68
 const wheelMomentumDecay = 2.4
 const wheelMomentumMaxVelocity = 4.8
 const mouseWheelSensitivity = 1.15
@@ -80,16 +66,7 @@ const mouseWheelMomentumMaxVelocity = 2.8
 const mobileTouchDragSensitivity = 0.36
 const keyboardWheelStep = 0.82
 const pageWheelStep = 1.64
-const input: IntroInputState = {
-  x: 0,
-  y: 0,
-  dragX: 0,
-  dragY: 0,
-  wheel: 0,
-  reveal: 0,
-  introOffsetScreens: homeIntroIntroOffsetScreens,
-  active: false,
-}
+let inputActive = false
 $: introOffsetScreens = portraitMobile
   ? homeIntroMobileIntroOffsetScreens
   : homeIntroIntroOffsetScreens
@@ -98,28 +75,8 @@ $: maxWheel =
   homeIntroMaxWheelForOffset(introOffsetScreens) +
   homeIntroStandardBannerPhaseScreens / homeIntroWheelToScreenRatio
 $: activeScreen = homeIntroScreens[activeScreenIndex] ?? homeIntroScreens[0]
-$: hoveredScreenIndex =
-  portraitMobile && revealProgress > 0.08
-    ? activeScreenIndex
-    : portalHoverActive
-      ? activeScreenIndex
-      : -1
-
-const createRenderer = createHomeIntroRenderer
 const clamp = clampValue
-const clampScreenIndex = clampHomeScreenIndex
 const isInteractiveTarget = isPortalInteractiveTarget
-
-function updatePointer(clientX: number, clientY: number) {
-  if (!shell) return
-
-  const bounds = shell.getBoundingClientRect()
-  if (bounds.width <= 0 || bounds.height <= 0) return
-
-  input.x = ((clientX - bounds.left) / bounds.width - 0.5) * 2
-  input.y = ((clientY - bounds.top) / bounds.height - 0.5) * 2
-  syncPortalHoverActive(isPointerOverActiveScreen(clientX, clientY))
-}
 
 const isInsideShell = (clientX: number, clientY: number) =>
   isPointInsideElement(shell, clientX, clientY)
@@ -135,8 +92,21 @@ const isStandardBannerPhaseActive = () =>
 const canControlPortal = () =>
   isShellVisible() || isPortalDemoActive() || isStandardBannerPhaseActive()
 
-const isPointerOverActiveScreen = (clientX: number, clientY: number) =>
-  isPointerOverPortalScreen(shell, portraitMobile, clientX, clientY)
+function isPointerOverActiveScreen(clientX: number, clientY: number) {
+  if (revealProgress <= 0.08) return false
+  const rect = getPortalScreenTransitionRect(
+    shell,
+    activeScreenIndex - visualSelectedIndex,
+    portalView,
+  )
+  return (
+    !!rect &&
+    clientX >= rect.left &&
+    clientX <= rect.right &&
+    clientY >= rect.top &&
+    clientY <= rect.bottom
+  )
+}
 
 const isShellInViewport = () => isElementInViewport(shell)
 
@@ -150,22 +120,14 @@ function isShellVisible() {
   return style.display !== 'none' && style.visibility !== 'hidden'
 }
 
-const isLogoEffectRangeVisible = () => input.reveal < logoEffectsRevealCutoff
-
 function syncPortalVisibility() {
   const nextInViewport = isShellInViewport()
   const nextEffectsVisible = isShellVisible()
-  const nextLogoEffectsVisible =
-    nextEffectsVisible && isLogoEffectRangeVisible()
-
-  if (portalVisible !== nextInViewport) portalVisible = nextInViewport
   if (portalEffectsVisible !== nextEffectsVisible)
     portalEffectsVisible = nextEffectsVisible
-  if (logoEffectsVisible !== nextLogoEffectsVisible)
-    logoEffectsVisible = nextLogoEffectsVisible
 
   if (!nextEffectsVisible) {
-    input.active = false
+    inputActive = false
     activePointerId = null
     activeTouchId = null
     pointerDownStartedOnScreen = false
@@ -183,24 +145,9 @@ function syncPortalVisibility() {
 
 function syncViewportMode() {
   if (typeof window === 'undefined') return
+  compactViewport = window.innerWidth <= 760 || window.innerHeight <= 640
   portraitMobile =
     window.innerWidth <= 760 && window.innerHeight > window.innerWidth
-}
-
-function setCanvasDpr(nextDpr: number) {
-  canvasDpr = nextDpr
-  sceneQuality = getHomeSceneQuality(nextDpr)
-}
-
-function syncCanvasDpr() {
-  if (typeof window === 'undefined') return
-
-  if (adaptiveDprController) {
-    adaptiveDprController.sync()
-    return
-  }
-
-  setCanvasDpr(getHomeMaxCanvasDpr())
 }
 
 function playPortalSfx(
@@ -210,7 +157,7 @@ function playPortalSfx(
   if (typeof window === 'undefined') return
 
   if (options.unlockFromGesture) {
-    void siteSfxManager.unlockFromGesture().then((unlocked) => {
+    void siteSfxManager.unlockFromGesture().then(unlocked => {
       if (unlocked) siteSfxManager.play(id)
     })
     return
@@ -219,9 +166,7 @@ function playPortalSfx(
   siteSfxManager.playIfUnlocked(id)
 }
 
-function playPortalDragSfx(
-  options: { unlockFromGesture?: boolean } = {},
-) {
+function playPortalDragSfx(options: { unlockFromGesture?: boolean } = {}) {
   if (typeof window === 'undefined') return
 
   const now = window.performance.now()
@@ -240,48 +185,39 @@ function syncPortalHoverActive(nextActive: boolean) {
   }
 }
 
-function syncActiveScreenFromWheel(wheel: number) {
-  const nextScreenIndex = clampScreenIndex(
-    Math.round(wheel * homeIntroWheelToScreenRatio - introOffsetScreens),
-  )
-
-  if (nextScreenIndex === activeScreenIndex) return
-
-  activeScreenIndex = nextScreenIndex
-  if (activeScreenIndex !== lastScreenSfxIndex && input.reveal > 0.08) {
+function updateScrollDrivenWheel() {
+  const wheel = clamp(virtualWheel, 0, maxWheel)
+  const selectedIndex = wheel * homeIntroWheelToScreenRatio - introOffsetScreens
+  visualSelectedIndex = getHomeIntroRestedScreenIndex(selectedIndex)
+  revealProgress = clamp(wheel / carouselRevealWheelSpan, 0, 1)
+  activeScreenIndex = clampHomeIntroScreenIndex(Math.round(selectedIndex))
+  if (activeScreenIndex !== lastScreenSfxIndex && revealProgress > 0.08) {
     lastScreenSfxIndex = activeScreenIndex
     playPortalSfx('portal-cycle')
   }
-}
 
-function syncRevealProgress() {
-  input.reveal = clamp(input.wheel / carouselRevealWheelSpan, 0, 1)
-  revealProgress = input.reveal
-}
-
-function syncStandardBannerPhaseClass() {
-  if (typeof document === 'undefined') return
-
-  const selectedIndex =
-    input.wheel * homeIntroWheelToScreenRatio - introOffsetScreens
   const phaseProgress =
     (selectedIndex -
       (homeIntroScreens.length - 1 + homeIntroFinalScreenGraceScreens)) /
     homeIntroStandardBannerPhaseScreens
-
   document.documentElement.classList.toggle(
     standardBannerPhaseClass,
     phaseProgress > 0.18,
   )
-}
-
-function updateScrollDrivenWheel() {
-  input.introOffsetScreens = introOffsetScreens
-  input.wheel = clamp(virtualWheel, 0, maxWheel)
-  syncRevealProgress()
-  syncStandardBannerPhaseClass()
   syncPortalVisibility()
-  syncActiveScreenFromWheel(input.wheel)
+
+  // During the intro, advance the background transition alongside the logo reveal.
+  const bannerIndex =
+    selectedIndex < 1 ? Math.max(selectedIndex, revealProgress) : selectedIndex
+  const banner = getHomeIntroBannerSyncEvent(bannerIndex)
+  if (banner && banner.syncKey !== activeBannerSyncKey) {
+    activeBannerSyncKey = banner.syncKey
+    window.dispatchEvent(
+      new CustomEvent(homePortalEvents.bannerSelectScene, {
+        detail: banner.detail,
+      }),
+    )
+  }
 }
 
 function runScrollDrivenWheelFrame(timestamp: number) {
@@ -342,22 +278,37 @@ function smoothWheelStep(
   return true
 }
 
+function syncPointer(clientX: number, clientY: number) {
+  const bounds = shell?.getBoundingClientRect()
+  if (bounds?.width && bounds.height && !motionPreference.matches) {
+    portalView = {
+      x: clamp(((clientX - bounds.left) / bounds.width - 0.5) * 2, -1, 1),
+      y: clamp(((clientY - bounds.top) / bounds.height - 0.5) * 2, -1, 1),
+      yaw: inputActive
+        ? clamp(
+            portalView.yaw - (clientX - lastPointerX) / bounds.width,
+            -0.2,
+            0.2,
+          )
+        : portalView.yaw,
+    }
+  }
+  lastPointerX = clientX
+  syncPortalHoverActive(isPointerOverActiveScreen(clientX, clientY))
+}
+
 function applyDragDelta(
   clientX: number,
   clientY: number,
   inputMultiplier: number,
   wheelDistance: number,
 ) {
-  updatePointer(clientX, clientY)
+  syncPointer(clientX, clientY)
 
-  if (!input.active) return
+  if (!inputActive) return
 
-  const width = Math.max(shell?.clientWidth ?? window.innerWidth, 1)
-  const deltaX = (clientX - lastPointerX) * inputMultiplier
   const deltaY = (clientY - lastPointerY) * inputMultiplier
 
-  input.dragX += deltaX / width
-  input.dragY += deltaY / Math.max(wheelDistance, 1)
   wheelVelocity = 0
   virtualWheel = clamp(
     virtualWheel - (deltaY / Math.max(wheelDistance, 1)) * 4.2,
@@ -365,7 +316,6 @@ function applyDragDelta(
     maxWheel,
   )
   scheduleScrollDrivenWheel()
-  lastPointerX = clientX
   lastPointerY = clientY
 }
 
@@ -375,7 +325,7 @@ function handlePointerDown(event: PointerEvent) {
   if (!isShellVisible()) return
   if (!isInsideShell(event.clientX, event.clientY)) return
 
-  input.active = true
+  inputActive = true
   wheelVelocity = 0
   activePointerId = event.pointerId
   lastPointerX = event.clientX
@@ -383,8 +333,11 @@ function handlePointerDown(event: PointerEvent) {
   pointerDownClientX = event.clientX
   pointerDownClientY = event.clientY
   pointerDragDistance = 0
-  pointerDownStartedOnScreen = isPointerOverActiveScreen(event.clientX, event.clientY)
-  updatePointer(event.clientX, event.clientY)
+  pointerDownStartedOnScreen = isPointerOverActiveScreen(
+    event.clientX,
+    event.clientY,
+  )
+  syncPortalHoverActive(pointerDownStartedOnScreen)
   playPortalDragSfx({ unlockFromGesture: true })
 
   try {
@@ -397,7 +350,7 @@ function handlePointerDown(event: PointerEvent) {
 function handlePointerMove(event: PointerEvent) {
   if (event.pointerType === 'touch') return
   if (
-    input.active &&
+    inputActive &&
     activePointerId !== null &&
     event.pointerId !== activePointerId
   ) {
@@ -405,7 +358,7 @@ function handlePointerMove(event: PointerEvent) {
   }
 
   const height = Math.max(shell?.clientHeight ?? window.innerHeight, 1)
-  if (input.active) {
+  if (inputActive) {
     pointerDragDistance = Math.max(
       pointerDragDistance,
       Math.hypot(
@@ -425,8 +378,12 @@ function navigateActiveScreen() {
   navigateWithMegamealTransition({
     href: activeScreen.href,
     type: 'portal-zoom',
-    sourceRect: getPortalScreenTransitionRect(shell, portraitMobile),
-    previewSrc: activeScreen.webglStillSrc ?? activeScreen.stillSrc,
+    sourceRect: getPortalScreenTransitionRect(
+      shell,
+      activeScreenIndex - visualSelectedIndex,
+      portalView,
+    ),
+    previewSrc: activeScreen.previewStillSrc ?? activeScreen.stillSrc,
   })
 }
 
@@ -454,7 +411,7 @@ function handlePointerUp(event?: PointerEvent) {
     pointerDragDistance <= 8 &&
     isPointerOverActiveScreen(event.clientX, event.clientY)
 
-  input.active = false
+  inputActive = false
   activePointerId = null
   pointerDownStartedOnScreen = false
   pointerDragDistance = 0
@@ -501,15 +458,18 @@ function handleTouchStart(event: TouchEvent) {
 
   activeTouchId = touch.identifier
   activePointerId = null
-  input.active = true
+  inputActive = true
   wheelVelocity = 0
   lastPointerX = touch.clientX
   lastPointerY = touch.clientY
   pointerDownClientX = touch.clientX
   pointerDownClientY = touch.clientY
   pointerDragDistance = 0
-  pointerDownStartedOnScreen = isPointerOverActiveScreen(touch.clientX, touch.clientY)
-  updatePointer(touch.clientX, touch.clientY)
+  pointerDownStartedOnScreen = isPointerOverActiveScreen(
+    touch.clientX,
+    touch.clientY,
+  )
+  syncPortalHoverActive(pointerDownStartedOnScreen)
   playPortalDragSfx({ unlockFromGesture: true })
   bindActiveTouchListeners()
 }
@@ -546,7 +506,7 @@ function handleTouchEnd(event: TouchEvent) {
     pointerDragDistance <= 8 &&
     isPointerOverActiveScreen(touch.clientX, touch.clientY)
 
-  input.active = false
+  inputActive = false
   activeTouchId = null
   pointerDownStartedOnScreen = false
   pointerDragDistance = 0
@@ -618,12 +578,14 @@ function handlePortalAdvance(event: Event) {
     event instanceof CustomEvent
       ? (event.detail as PortalAdvanceDetail | null)
       : null
-  const direction = detail?.direction && Number.isFinite(detail.direction)
-    ? Math.sign(detail.direction)
-    : 1
-  const step = detail?.step && Number.isFinite(detail.step)
-    ? Math.abs(detail.step)
-    : keyboardWheelStep
+  const direction =
+    detail?.direction && Number.isFinite(detail.direction)
+      ? Math.sign(detail.direction)
+      : 1
+  const step =
+    detail?.step && Number.isFinite(detail.step)
+      ? Math.abs(detail.step)
+      : keyboardWheelStep
 
   if (smoothWheelStep(step * direction)) {
     event.preventDefault()
@@ -633,7 +595,6 @@ function handlePortalAdvance(event: Event) {
 function handleResize() {
   syncViewportMode()
   syncPortalVisibility()
-  syncCanvasDpr()
   syncPortalHoverActive(false)
   scheduleScrollDrivenWheel()
 }
@@ -644,20 +605,20 @@ function handleArtworkSettled() {
   artworkSettled = true
   playPortalSfx('portal-reveal')
   document.documentElement.dataset.megamealPortalIntroReady = 'true'
-  window.dispatchEvent(new CustomEvent<PortalIntroReadyDetail>(
-    homePortalEvents.portalIntroReady,
-    { detail: { phase: 'logo-settled' } },
-  ))
+  window.dispatchEvent(
+    new CustomEvent<PortalIntroReadyDetail>(homePortalEvents.portalIntroReady, {
+      detail: { phase: 'logo-settled' },
+    }),
+  )
 }
 
 onMount(() => {
+  motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const resetPortalView = () => {
+    if (motionPreference.matches) portalView = { x: 0, y: 0, yaw: 0 }
+  }
+  motionPreference.addEventListener('change', resetPortalView)
   syncViewportMode()
-  adaptiveDprController = createAdaptiveCanvasDprController({
-    getMaxDpr: getHomeMaxCanvasDpr,
-    initialDpr: 1.5,
-    setDpr: setCanvasDpr,
-  })
-  adaptiveDprController.start()
   updateScrollDrivenWheel()
   syncPortalVisibility()
   const portalVisibilityObserver =
@@ -678,6 +639,7 @@ onMount(() => {
   window.addEventListener('scroll', syncPortalVisibility, { passive: true })
 
   return () => {
+    motionPreference.removeEventListener('change', resetPortalView)
     portalVisibilityObserver?.disconnect()
     window.removeEventListener('pointerdown', handlePointerDown)
     window.removeEventListener('pointermove', handlePointerMove)
@@ -687,7 +649,10 @@ onMount(() => {
     unbindActiveTouchListeners()
     window.removeEventListener('wheel', handleWheel)
     window.removeEventListener('keydown', handleKeyboardScroll)
-    window.removeEventListener(homePortalEvents.portalAdvance, handlePortalAdvance)
+    window.removeEventListener(
+      homePortalEvents.portalAdvance,
+      handlePortalAdvance,
+    )
     window.removeEventListener('resize', handleResize)
     window.removeEventListener('scroll', syncPortalVisibility)
     if (scrollFrame) {
@@ -695,25 +660,6 @@ onMount(() => {
       scrollFrame = 0
       lastScrollFrameAt = 0
     }
-    adaptiveDprController?.stop()
-    adaptiveDprController = null
-    document.documentElement.classList.remove(standardBannerPhaseClass)
-    delete document.documentElement.dataset.megamealPortalIntroReady
-  }
-})
-
-onDestroy(() => {
-  input.active = false
-  activeTouchId = null
-  unbindActiveTouchListeners()
-  if (scrollFrame) {
-    window.cancelAnimationFrame(scrollFrame)
-    scrollFrame = 0
-    lastScrollFrameAt = 0
-  }
-  adaptiveDprController?.stop()
-  adaptiveDprController = null
-  if (typeof document !== 'undefined') {
     document.documentElement.classList.remove(standardBannerPhaseClass)
     delete document.documentElement.dataset.megamealPortalIntroReady
   }
@@ -726,18 +672,15 @@ onDestroy(() => {
   class:home-intro-environment--screen-hover={portalHoverActive}
   style={`--portal-reveal-progress: ${revealProgress}`}
 >
-	<HomeIntroSprites reveal={revealProgress} visible={logoEffectsVisible} onSettled={handleArtworkSettled} />
-	<Canvas {createRenderer} dpr={canvasDpr} renderMode="manual">
-		<HomeIntroEnvironmentScene
-			{input}
-			{titleImageSrc}
-			{sceneQuality}
-			{hoveredScreenIndex}
-			{portalVisible}
-			motionEnabled={portalEffectsVisible}
-		/>
-		<HomeIntroRenderLoop {input} portalVisible={portalEffectsVisible} />
-	</Canvas>
+	<HomeIntroSprites
+    reveal={revealProgress}
+    visible={portalEffectsVisible}
+    selectedIndex={visualSelectedIndex}
+    {activeScreenIndex}
+    view={portalView}
+    playPreview={portalHoverActive && !compactViewport}
+    onSettled={handleArtworkSettled}
+  />
 
 	<div class="home-intro-copy home-intro-copy--status" aria-live="polite">
 		<div class="home-intro-copy__label">{activeScreen.kicker}</div>
