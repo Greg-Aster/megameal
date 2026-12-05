@@ -122,6 +122,7 @@ let coreAlphas = new Float32Array(0)
 let haloAlphas = new Float32Array(0)
 let particleCapacity = 0
 let lastStaticUpdateSignature = ''
+let bakedAttributeSignature = ''
 const color = new Color()
 const haloColor = new Color()
 const particleCapacityStep = 128
@@ -136,6 +137,7 @@ function createParticleMaterial() {
     uniforms: {
       pointTexture: { value: starTexture },
       pixelRatio: { value: 1 },
+      globalAlpha: { value: 1 },
     },
     vertexShader: `
       uniform float pixelRatio;
@@ -155,12 +157,13 @@ function createParticleMaterial() {
     `,
     fragmentShader: `
       uniform sampler2D pointTexture;
+      uniform float globalAlpha;
       varying float vAlpha;
       varying vec3 vColor;
 
       void main() {
         vec4 sprite = texture2D(pointTexture, gl_PointCoord);
-        gl_FragColor = vec4(vColor, sprite.a * vAlpha);
+        gl_FragColor = vec4(vColor, sprite.a * vAlpha * globalAlpha);
       }
     `,
     transparent: true,
@@ -220,6 +223,7 @@ function syncGeometryAttributes() {
   haloGeometry.setAttribute('pointAlpha', new BufferAttribute(haloAlphas, 1))
   coreGeometry.setDrawRange(0, renderParticleCount)
   haloGeometry.setDrawRange(0, renderParticleCount)
+  bakedAttributeSignature = ''
 }
 
 $: syncGeometryAttributes()
@@ -257,8 +261,17 @@ useTask(() => {
   const inputActive = motionEnabled && input.active
   const verticalScroll = wheel * scrollStep
 
+  const nextGlobalAlpha = atmosphereReveal * opacityScale
   coreMaterial.uniforms.pixelRatio.value = pixelRatio
   haloMaterial.uniforms.pixelRatio.value = pixelRatio
+  coreMaterial.uniforms.globalAlpha.value = nextGlobalAlpha
+  haloMaterial.uniforms.globalAlpha.value = nextGlobalAlpha
+
+  const nextBakedSignature = `${renderParticleCount}|${particles.length}|${pointSizeScale}`
+  const rebakeStaticAttrs = nextBakedSignature !== bakedAttributeSignature
+  if (rebakeStaticAttrs) {
+    bakedAttributeSignature = nextBakedSignature
+  }
 
   for (let index = 0; index < renderParticleCount; index += 1) {
     const sourceIndex = index % particles.length
@@ -266,20 +279,11 @@ useTask(() => {
     const particle = particles[sourceIndex]
     const variantA = variantIndex === 0 ? 0.5 : hashUnit(sourceIndex + variantIndex * 113)
     const variantB = variantIndex === 0 ? 0.5 : hashUnit(sourceIndex + variantIndex * 197)
-    const variantC = variantIndex === 0 ? 0.5 : hashUnit(sourceIndex + variantIndex * 281)
-    const variantD = variantIndex === 0 ? particle.shape : hashUnit(sourceIndex + variantIndex * 337)
     const variantAngle = particle.phase + variantA * Math.PI * 2 + variantIndex * 1.618
     const variantDistance = variantIndex === 0
       ? 0
       : (0.24 + variantB * 1.28) * (0.72 + particle.radialT * 0.54)
-    const variantScale = variantIndex === 0 ? 1 : 0.82 + variantC * 0.32
-    const sizeVariance = variantIndex === 0
-      ? 0.7 + variantD * 0.62
-      : 0.46 + variantD * 1.18
     const spin = particle.angle + motionTime * particle.speed + inputDragX * 0.42
-    const pulse = Math.sin(time * 1.25 + index) * 0.22 + 0.78
-    const centerWeight = 1 - particle.radialT
-    const strayOpacity = 1 - particle.strayT * 0.42
     const clusterPulse = Math.sin(
       motionTime * 0.72 + particle.phase + particle.cluster,
     )
@@ -296,20 +300,6 @@ useTask(() => {
       Math.sin(motionTime * 0.42 + particle.phase) *
         particle.clusterStrength *
         0.08
-    const flare =
-      particle.shape > 0.78 ? 1.55 : particle.shape > 0.54 ? 1.18 : 0.92
-    const hue =
-      particle.hueOffset + Math.sin(time * 0.08 + index) * 0.025
-    const coreAlpha =
-      atmosphereReveal *
-      Math.min(1.0, 0.42 + centerWeight * 0.58 + pulse * 0.12) *
-      strayOpacity *
-      coreAlphaScale
-    const haloAlpha =
-      atmosphereReveal *
-      (0.18 + centerWeight * 0.36 + pulse * 0.06) *
-      strayOpacity *
-      haloAlphaScale
 
     const baseX =
       particle.anchorX +
@@ -335,42 +325,49 @@ useTask(() => {
         (0.05 + particle.clusterStrength * 0.11)
     positions[index * 3 + 2] = baseZ
 
-    color.setHSL(hue, 0.78, 0.46 + centerWeight * 0.16)
-    coreColors[index * 3] = color.r
-    coreColors[index * 3 + 1] = color.g
-    coreColors[index * 3 + 2] = color.b
+    if (rebakeStaticAttrs) {
+      const variantC = variantIndex === 0 ? 0.5 : hashUnit(sourceIndex + variantIndex * 281)
+      const variantD = variantIndex === 0 ? particle.shape : hashUnit(sourceIndex + variantIndex * 337)
+      const variantScale = variantIndex === 0 ? 1 : 0.82 + variantC * 0.32
+      const sizeVariance = variantIndex === 0
+        ? 0.7 + variantD * 0.62
+        : 0.46 + variantD * 1.18
+      const centerWeight = 1 - particle.radialT
+      const strayOpacity = 1 - particle.strayT * 0.42
+      const flare =
+        particle.shape > 0.78 ? 1.55 : particle.shape > 0.54 ? 1.18 : 0.92
 
-    haloColor.setHSL(particle.hueOffset + 0.04, 0.82, 0.32)
-    haloColors[index * 3] = haloColor.r
-    haloColors[index * 3 + 1] = haloColor.g
-    haloColors[index * 3 + 2] = haloColor.b
+      color.setHSL(particle.hueOffset, 0.78, 0.46 + centerWeight * 0.16)
+      coreColors[index * 3] = color.r
+      coreColors[index * 3 + 1] = color.g
+      coreColors[index * 3 + 2] = color.b
 
-    const spriteScale =
-      particle.size *
-      flare *
-      (1.18 + pulse * 0.46) *
-      variantScale *
-      sizeVariance
-    coreSizes[index] = spriteScale * particlePointSizeScale * pointSizeScale
-    haloSizes[index] = coreSizes[index] * haloPointSizeScale
-    coreAlphas[index] = coreAlpha * opacityScale
-    haloAlphas[index] = haloAlpha * opacityScale
+      haloColor.setHSL(particle.hueOffset + 0.04, 0.82, 0.32)
+      haloColors[index * 3] = haloColor.r
+      haloColors[index * 3 + 1] = haloColor.g
+      haloColors[index * 3 + 2] = haloColor.b
+
+      const spriteScale =
+        particle.size * flare * 1.52 * variantScale * sizeVariance
+      coreSizes[index] = spriteScale * particlePointSizeScale * pointSizeScale
+      haloSizes[index] = coreSizes[index] * haloPointSizeScale
+      coreAlphas[index] =
+        Math.min(1.0, 0.48 + centerWeight * 0.54) * strayOpacity * coreAlphaScale
+      haloAlphas[index] =
+        (0.2 + centerWeight * 0.36) * strayOpacity * haloAlphaScale
+    }
   }
 
   const positionAttribute = coreGeometry.getAttribute('position')
-  const coreColorAttribute = coreGeometry.getAttribute('pointColor')
-  const haloColorAttribute = haloGeometry.getAttribute('pointColor')
-  const coreSizeAttribute = coreGeometry.getAttribute('pointSize')
-  const haloSizeAttribute = haloGeometry.getAttribute('pointSize')
-  const coreAlphaAttribute = coreGeometry.getAttribute('pointAlpha')
-  const haloAlphaAttribute = haloGeometry.getAttribute('pointAlpha')
   positionAttribute.needsUpdate = true
-  coreColorAttribute.needsUpdate = true
-  haloColorAttribute.needsUpdate = true
-  coreSizeAttribute.needsUpdate = true
-  haloSizeAttribute.needsUpdate = true
-  coreAlphaAttribute.needsUpdate = true
-  haloAlphaAttribute.needsUpdate = true
+  if (rebakeStaticAttrs) {
+    coreGeometry.getAttribute('pointColor').needsUpdate = true
+    haloGeometry.getAttribute('pointColor').needsUpdate = true
+    coreGeometry.getAttribute('pointSize').needsUpdate = true
+    haloGeometry.getAttribute('pointSize').needsUpdate = true
+    coreGeometry.getAttribute('pointAlpha').needsUpdate = true
+    haloGeometry.getAttribute('pointAlpha').needsUpdate = true
+  }
 }, { stage: motionStage, autoInvalidate: false })
 
 onDestroy(() => {

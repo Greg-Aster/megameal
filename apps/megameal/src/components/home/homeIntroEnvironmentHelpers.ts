@@ -44,7 +44,7 @@ export function getHomeMaxCanvasDpr(): number {
 
   const { compactViewport, devicePixelRatio, lowMemoryDevice, reducedData } =
     getRichMediaCapabilities()
-  const dprCap = lowMemoryDevice || reducedData ? 1 : compactViewport ? 1.5 : 2
+  const dprCap = lowMemoryDevice || reducedData ? 1 : compactViewport ? 1.25 : 1.5
 
   return Math.min(devicePixelRatio, dprCap)
 }

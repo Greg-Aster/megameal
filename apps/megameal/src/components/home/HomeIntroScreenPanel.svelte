@@ -8,8 +8,8 @@ import {
   FrontSide,
   type Group,
   type Mesh,
-  type MeshBasicMaterial,
   NormalBlending,
+  type ShaderMaterial,
   type Texture,
   TextureLoader,
   type WebGLRenderer,
@@ -35,14 +35,15 @@ import {
   SCREEN_TEXT_SURFACE_Z,
   SCREEN_TEXT_WIDTH,
   SCREEN_VIDEO_PLAYBACK_RATE,
-  bindScreenContentGlitchMask,
   buildScreenContentRenderKey,
+  createScreenContentGlassMaterial,
   getTextureTint,
   loadConfiguredKtx2Texture,
   loadConfiguredTexture,
   resolveThrelteRenderer,
   stepScreenHoverMotion,
 } from './homeIntroScreenPanelHelpers'
+import { homeIntroReflectionOnlyUserDataKey } from './homeIntroReflectionOnly'
 import {
   createScreenInfoTickerTextureController,
   createScreenTextTexture,
@@ -82,7 +83,11 @@ let videoTexture: Texture | null = null
 let panelRoot: Group | null = null
 let screenModel: THREE.Object3D | null = null
 let screenContentMesh: Mesh | null = null
-let screenContentMaterial: THREE.MeshBasicMaterial | null = null
+const screenContentMaterial: ShaderMaterial = createScreenContentGlassMaterial(
+  null,
+  SCREEN_MEDIA_WIDTH,
+  SCREEN_MEDIA_HEIGHT,
+)
 let screenContentRenderer: HomeIntroScreenContentRenderer | null = null
 let screenContentRendererLayout: 'landscape' | 'portrait' | null = null
 let screenContentRendered = false
@@ -236,6 +241,7 @@ function cleanupPanel() {
   disposeScreenTextTexture()
   disposeScreenInfoTexture()
   disposeScreenContentRenderer()
+  screenContentMaterial.dispose()
 }
 
 onMount(() => {
@@ -306,7 +312,9 @@ function ensureScreenContentRenderer() {
   disposeScreenContentRenderer()
   screenContentRendererLayout = screenLayout
   screenContentRenderer = new HomeIntroScreenContentRenderer(
-    portraitLayout ? { renderWidth: 720, renderHeight: 1024 } : {},
+    portraitLayout
+      ? { renderWidth: 384, renderHeight: 512 }
+      : { renderWidth: 512, renderHeight: 288 },
   )
   screenContentTexture = screenContentRenderer.texture
 
@@ -364,12 +372,15 @@ $: if (mounted && (kicker || title || stat || ctaLabel || portraitLayout)) {
 
 $: mediaTint = getTextureTint(mediaOpacity)
 $: titleMediaTint = getTextureTint(titleMediaOpacity)
-$: if (screenContentMesh && screenContentMaterial) {
-  bindScreenContentGlitchMask(
-    screenContentMesh,
-    screenContentMaterial as MeshBasicMaterial,
-    Boolean(screenModel),
+$: {
+  screenContentMaterial.uniforms.uMap.value = screenContentTexture
+  screenContentMaterial.uniforms.uPlaneSize.value.set(
+    mediaPlaneWidth,
+    mediaPlaneHeight,
   )
+}
+$: if (screenContentMesh) {
+  screenContentMesh.userData[homeIntroReflectionOnlyUserDataKey] = Boolean(screenModel)
 }
 
 function updateScreenMotion(delta: number) {
@@ -420,46 +431,23 @@ useTask(updateScreenMotion, { stage: motionStage, autoInvalidate: false })
 	{:else}
 		<T.Mesh position={[0, 0, SCREEN_MODEL_Z]} renderOrder={12}>
 			<T.PlaneGeometry args={[framePlaneWidth, framePlaneHeight]} />
-			<T.MeshPhysicalMaterial
-				color="#f8fafc"
+			<T.MeshBasicMaterial
+				color={primary ? "#0e7490" : "#312e81"}
 				side={DoubleSide}
 				transparent={true}
-				opacity={primary ? 0.16 : 0.11}
-				roughness={0.26}
-				metalness={0.04}
-				transmission={0.92}
-				thickness={1.45}
-				clearcoat={1}
-				clearcoatRoughness={0.12}
-				ior={1.7}
-				reflectivity={0.62}
-				iridescence={primary ? 0.36 : 0.24}
-				iridescenceIOR={1.42}
-				iridescenceThicknessRange={[120, 420]}
-				attenuationColor={primary ? "#67e8f9" : "#a78bfa"}
-				attenuationDistance={primary ? 2.1 : 1.55}
-				emissive={primary ? "#0e7490" : "#1e1b4b"}
-				emissiveIntensity={primary ? 0.025 : 0.014}
+				opacity={primary ? 0.22 : 0.14}
 				depthWrite={false}
 			/>
 		</T.Mesh>
 	{/if}
 
 	{#if screenContentTexture}
-		<T.Mesh bind:ref={screenContentMesh} position={[0, primary ? 0.02 : 0, SCREEN_MEDIA_SURFACE_Z]} renderOrder={80}>
-			<T.PlaneGeometry args={[primary && !portraitLayout ? SCREEN_MEDIA_WIDTH : mediaPlaneWidth, primary && !portraitLayout ? SCREEN_MEDIA_HEIGHT : mediaPlaneHeight]} />
-			<T.MeshBasicMaterial
-				bind:ref={screenContentMaterial}
-				map={screenContentTexture}
-				side={FrontSide}
-				blending={NormalBlending}
-				transparent={true}
-				depthTest={true}
-				depthWrite={false}
-			/>
+		<T.Mesh bind:ref={screenContentMesh} position={[0, 0, SCREEN_MEDIA_SURFACE_Z]} renderOrder={20}>
+			<T.PlaneGeometry args={[mediaPlaneWidth, mediaPlaneHeight]} />
+			<T is={screenContentMaterial} />
 		</T.Mesh>
 	{:else}
-		<T.Mesh position={[0, 0.02, SCREEN_MEDIA_SURFACE_Z]} renderOrder={80}>
+		<T.Mesh position={[0, 0, SCREEN_MEDIA_SURFACE_Z]} renderOrder={20}>
 			<T.PlaneGeometry args={[portraitLayout ? SCREEN_FALLBACK_HEIGHT : SCREEN_FALLBACK_WIDTH, portraitLayout ? SCREEN_FALLBACK_WIDTH : SCREEN_FALLBACK_HEIGHT]} />
 			<T.MeshBasicMaterial
 				color={primary ? "#67e8f9" : "#8b5cf6"}
@@ -474,14 +462,14 @@ useTask(updateScreenMotion, { stage: motionStage, autoInvalidate: false })
 	{/if}
 
 	{#if screenTextTexture}
-		<T.Mesh position={[0, 0.01, SCREEN_TEXT_SURFACE_Z]} renderOrder={90}>
+		<T.Mesh position={[0, 0.01, SCREEN_TEXT_SURFACE_Z]} renderOrder={92}>
 			<T.PlaneGeometry args={[textPlaneWidth, textPlaneHeight]} />
 			<T.MeshBasicMaterial map={screenTextTexture} side={FrontSide} transparent={true} opacity={textOpacity} blending={NormalBlending} depthTest={true} depthWrite={false} />
 		</T.Mesh>
 	{/if}
 
 	{#if screenInfoTexture}
-		<T.Mesh position={[0, 0.018, SCREEN_TEXT_SURFACE_Z + 0.006]} renderOrder={91}>
+		<T.Mesh position={[0, 0.018, SCREEN_TEXT_SURFACE_Z + 0.006]} renderOrder={93}>
 			<T.PlaneGeometry args={[textPlaneWidth, textPlaneHeight]} />
 			<T.MeshBasicMaterial map={screenInfoTexture} side={FrontSide} transparent={true} opacity={infoTextOpacity} blending={NormalBlending} depthTest={true} depthWrite={false} />
 		</T.Mesh>

@@ -144,11 +144,8 @@ export function createHomeIntroScreenVideoPlayback() {
         return getState()
       }
 
-      if (shouldLoadMedia && (active || hovered)) {
-        ensureLoaded({ src, playbackRate, isMounted, onReady })
-      }
-
       if (shouldLoadMedia && hovered) {
+        ensureLoaded({ src, playbackRate, isMounted, onReady })
         play(playbackRate)
       } else {
         pause()

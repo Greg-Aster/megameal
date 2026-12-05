@@ -368,12 +368,56 @@ export function initPortalSponsoredBloom(options: SponsoredBloomOptions): void {
 
     rememberPlacement(placement)
 
+    const normX = clamp((placement.centerX / viewportWidth - 0.5) * 2, -1, 1)
+    const normY = clamp((placement.centerY / viewportHeight - 0.5) * 2, -1, 1)
+    const yawSpread = compact ? 7.5 : 15.5
+    const pitchSpread = compact ? 5.5 : 11
+
     return {
       left: (placement.leftPx / viewportWidth) * 100,
       top: (placement.topPx / viewportHeight) * 100,
       widthRem: placement.widthRem,
-      rotate: randomBetween(-4.8, 4.8),
+      rotate: randomBetween(-3.8, 3.8),
+      rotX: normY * pitchSpread + randomBetween(-2.6, 2.6),
+      rotY: -normX * yawSpread + randomBetween(-3.2, 3.2),
+      depthZ: randomBetween(compact ? -22 : -58, compact ? 16 : 36),
     }
+  }
+
+  const applyFloatMotionVars = (card: HTMLElement, compact: boolean) => {
+    const scale = compact ? 0.6 : 1
+    card.style.setProperty(
+      '--bloom-float-duration',
+      `${randomBetween(9, 15.5).toFixed(2)}s`,
+    )
+    card.style.setProperty(
+      '--bloom-float-delay',
+      `${randomBetween(-14, 0).toFixed(2)}s`,
+    )
+    card.style.setProperty(
+      '--bloom-float-x',
+      `${(randomBetween(-7, 7) * scale).toFixed(1)}px`,
+    )
+    card.style.setProperty(
+      '--bloom-float-y',
+      `${(randomBetween(-14, -7) * scale).toFixed(1)}px`,
+    )
+    card.style.setProperty(
+      '--bloom-float-z',
+      `${(randomBetween(10, 26) * scale).toFixed(1)}px`,
+    )
+    card.style.setProperty(
+      '--bloom-float-rx',
+      `${(randomBetween(2.2, 4.4) * scale).toFixed(2)}deg`,
+    )
+    card.style.setProperty(
+      '--bloom-float-ry',
+      `${(randomBetween(2.8, 5.2) * scale).toFixed(2)}deg`,
+    )
+    card.style.setProperty(
+      '--bloom-float-rz',
+      `${(randomBetween(-1.5, 1.5) * scale).toFixed(2)}deg`,
+    )
   }
 
   const createCard = (
@@ -382,6 +426,7 @@ export function initPortalSponsoredBloom(options: SponsoredBloomOptions): void {
   ) => {
     const card = document.createElement('article')
     const hasMedia = Boolean(fact.image || fact.video)
+    const compact = window.matchMedia('(max-width: 640px)').matches
     card.className =
       'portal-sponsored-bloom__card facts-widget-container facts-widget-portal'
     card.dataset.factTheme = fact.theme || 'default'
@@ -397,14 +442,22 @@ export function initPortalSponsoredBloom(options: SponsoredBloomOptions): void {
 
     if (cardOptions.primary) {
       card.classList.add('portal-sponsored-bloom__card--primary')
+      card.style.setProperty('--bloom-rot-x', compact ? '2.5deg' : '5deg')
+      card.style.setProperty('--bloom-rot-y', compact ? '-3deg' : '-10deg')
+      card.style.setProperty('--bloom-z', compact ? '8px' : '20px')
+      card.style.setProperty('--bloom-rotate', compact ? '0deg' : '-1deg')
     } else {
       const placement = createPlacement(cardOptions.order ?? 0)
       card.style.setProperty('--bloom-left', `${placement.left}%`)
       card.style.setProperty('--bloom-top', `${placement.top}%`)
       card.style.setProperty('--bloom-width', `${placement.widthRem}rem`)
-      card.style.setProperty('--bloom-rotate', `${placement.rotate}deg`)
+      card.style.setProperty('--bloom-rotate', `${placement.rotate.toFixed(2)}deg`)
+      card.style.setProperty('--bloom-rot-x', `${placement.rotX.toFixed(2)}deg`)
+      card.style.setProperty('--bloom-rot-y', `${placement.rotY.toFixed(2)}deg`)
+      card.style.setProperty('--bloom-z', `${placement.depthZ.toFixed(1)}px`)
       card.style.setProperty('--bloom-order', String(cardOptions.order ?? 0))
     }
+    applyFloatMotionVars(card, compact)
 
     const shell = document.createElement('div')
     shell.className = 'facts-widget-shell'
@@ -660,8 +713,43 @@ export function initPortalSponsoredBloom(options: SponsoredBloomOptions): void {
     }
   }
 
+  let hoveredCard: HTMLElement | null = null
+
+  const resetCardTilt = (card: HTMLElement | null) => {
+    if (!card) return
+    card.style.removeProperty('--bloom-hover-rx')
+    card.style.removeProperty('--bloom-hover-ry')
+  }
+
+  const handleCardTilt = (event: PointerEvent) => {
+    if (event.pointerType === 'touch' || prefersReducedMotion.matches) return
+    const card =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>('.portal-sponsored-bloom__card')
+        : null
+    if (hoveredCard && hoveredCard !== card) {
+      resetCardTilt(hoveredCard)
+    }
+    hoveredCard = card
+    if (!card) return
+
+    const rect = card.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+    const relX = clamp((event.clientX - rect.left) / rect.width, 0, 1)
+    const relY = clamp((event.clientY - rect.top) / rect.height, 0, 1)
+    card.style.setProperty('--bloom-hover-ry', `${((relX - 0.5) * 12).toFixed(2)}deg`)
+    card.style.setProperty('--bloom-hover-rx', `${((0.5 - relY) * 10).toFixed(2)}deg`)
+  }
+
+  const handleCardLeave = () => {
+    resetCardTilt(hoveredCard)
+    hoveredCard = null
+  }
+
   win[cleanupKey] = stopBloom
   root.addEventListener('click', handleCookieChoice, { signal })
+  root.addEventListener('pointermove', handleCardTilt, { passive: true, signal })
+  root.addEventListener('pointerleave', handleCardLeave, { passive: true, signal })
   window.addEventListener('wheel', handleMovement, {
     capture: true,
     passive: true,

@@ -27,7 +27,7 @@ export let motionStage: Stage
 const threlte = useThrelte()
 const loader = new TextureLoader()
 const frontSide = FrontSide
-const reflectionTarget = new WebGLCubeRenderTarget(256, {
+const reflectionTarget = new WebGLCubeRenderTarget(64, {
   generateMipmaps: true,
   minFilter: LinearMipmapLinearFilter,
   magFilter: LinearFilter,

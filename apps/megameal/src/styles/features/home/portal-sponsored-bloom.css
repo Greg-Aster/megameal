@@ -23,6 +23,8 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  perspective: 1150px;
+  perspective-origin: 50% 48%;
 }
 
 .portal-sponsored-bloom__card {
@@ -30,17 +32,40 @@
   --bloom-top: 12%;
   --bloom-width: 15rem;
   --bloom-rotate: 0deg;
+  --bloom-rot-x: 0deg;
+  --bloom-rot-y: 0deg;
+  --bloom-z: 0px;
   --bloom-order: 0;
+  --bloom-float-duration: 12s;
+  --bloom-float-delay: 0s;
+  --bloom-float-x: 4px;
+  --bloom-float-y: -11px;
+  --bloom-float-z: 18px;
+  --bloom-float-rx: 3deg;
+  --bloom-float-ry: 3.6deg;
+  --bloom-float-rz: 0.9deg;
+  --bloom-hover-rx: 0deg;
+  --bloom-hover-ry: 0deg;
   position: absolute;
   top: var(--bloom-top);
   left: var(--bloom-left);
   width: min(var(--bloom-width), calc(100vw - 1rem));
   max-height: min(46vh, 24rem);
   pointer-events: auto;
-  transform: translateY(0.9rem) scale(0.92) rotate(var(--bloom-rotate));
+  transform-style: preserve-3d;
+  transform: translate3d(0, 1.35rem, calc(var(--bloom-z) - 135px))
+    scale(0.84)
+    rotateX(calc(var(--bloom-rot-x) + 12deg))
+    rotateY(calc(var(--bloom-rot-y) * 1.45))
+    rotateZ(var(--bloom-rotate));
   opacity: 0;
-  animation: portal-sponsored-bloom-in 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  animation: portal-sponsored-bloom-in 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   animation-delay: calc(min(var(--bloom-order), 8) * 32ms);
+}
+
+.portal-sponsored-bloom__card:hover {
+  z-index: 6;
 }
 
 .portal-sponsored-bloom[data-state='stopping'] .portal-sponsored-bloom__card {
@@ -48,15 +73,96 @@
 }
 
 .portal-sponsored-bloom__card .facts-widget-shell {
-  animation: portal-sponsored-bloom-drift 15s ease-in-out infinite;
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+  animation: portal-sponsored-bloom-drift var(--bloom-float-duration) ease-in-out
+    var(--bloom-float-delay) infinite;
+}
+
+/* Extruded 3D solid slate back-plate giving clean physical slab thickness
+   without filter:blur() (which flattens preserve-3d and paints over the card) */
+.portal-sponsored-bloom__card .facts-widget-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 1.05rem;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #060b14;
+  box-shadow: 0 22px 38px rgba(0, 0, 0, 0.48);
+  transform: translateZ(-12px);
+  pointer-events: none;
 }
 
 .portal-sponsored-bloom__card .facts-widget-frame {
+  --megameal-surface-bg: linear-gradient(180deg, #172236, #101828);
+  --megameal-surface-filter: none;
+  --megameal-surface-sheen: none;
+  position: relative;
+  z-index: 2;
   max-height: inherit;
   gap: 0.72rem;
   overflow: hidden;
   padding: 0.82rem 0.88rem;
   border-radius: 1rem;
+  border-color: rgba(148, 163, 184, 0.34);
+  background: var(--megameal-surface-bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 8px 18px rgba(0, 0, 0, 0.32);
+  transform: translateZ(1px) rotateX(var(--bloom-hover-rx))
+    rotateY(var(--bloom-hover-ry));
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s ease,
+    box-shadow 0.28s ease;
+}
+
+/* Disable translucent surface sheen overlays so cards stay self-lit and even */
+.portal-sponsored-bloom__card .facts-widget-frame::before {
+  content: none;
+}
+
+.portal-sponsored-bloom__card[data-fact-theme='recovery'] .facts-widget-frame {
+  --megameal-surface-bg: linear-gradient(180deg, #3a182d, #240f1d);
+}
+
+.portal-sponsored-bloom__card[data-fact-theme='harvest'] .facts-widget-frame {
+  --megameal-surface-bg: linear-gradient(180deg, #3d1c12, #26100b);
+}
+
+.portal-sponsored-bloom__card[data-fact-theme='morale'] .facts-widget-frame {
+  --megameal-surface-bg: linear-gradient(180deg, #132d47, #0c1d30);
+}
+
+.portal-sponsored-bloom__card[data-fact-theme='archive'] .facts-widget-frame,
+.portal-sponsored-bloom__card[data-fact-theme='storymode'] .facts-widget-frame {
+  --megameal-surface-bg: linear-gradient(180deg, #2b1a45, #1b102e);
+}
+
+.portal-sponsored-bloom__card[data-fact-theme='chronology'] .facts-widget-frame,
+.portal-sponsored-bloom__card[data-fact-theme='observatory'] .facts-widget-frame {
+  --megameal-surface-bg: linear-gradient(180deg, #142748, #0d1a33);
+}
+
+.portal-sponsored-bloom__card[data-fact-theme='comfort'] .facts-widget-frame {
+  --megameal-surface-bg: linear-gradient(180deg, #3e1f30, #281320);
+}
+
+.portal-sponsored-bloom__card[data-fact-theme='culinary'] .facts-widget-frame,
+.portal-sponsored-bloom__card[data-fact-theme='loyalty'] .facts-widget-frame {
+  --megameal-surface-bg: linear-gradient(180deg, #3a2a12, #24190a);
+}
+
+.portal-sponsored-bloom__card:hover .facts-widget-frame {
+  border-color: rgba(125, 211, 252, 0.52);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 18px 34px rgba(0, 0, 0, 0.45);
+  transform: translateZ(18px) rotateX(var(--bloom-hover-rx))
+    rotateY(var(--bloom-hover-ry));
 }
 
 .portal-sponsored-bloom__card .facts-widget-header {
@@ -184,18 +290,40 @@
 @keyframes portal-sponsored-bloom-in {
   to {
     opacity: 1;
-    transform: translateY(0) scale(1) rotate(var(--bloom-rotate));
+    transform: translate3d(0, 0, var(--bloom-z))
+      scale(1)
+      rotateX(var(--bloom-rot-x))
+      rotateY(var(--bloom-rot-y))
+      rotateZ(var(--bloom-rotate));
   }
 }
 
 @keyframes portal-sponsored-bloom-drift {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
   }
 
-  50% {
-    transform: translateY(-4px);
+  33% {
+    transform: translate3d(
+        var(--bloom-float-x),
+        var(--bloom-float-y),
+        var(--bloom-float-z)
+      )
+      rotateX(var(--bloom-float-rx))
+      rotateY(var(--bloom-float-ry))
+      rotateZ(var(--bloom-float-rz));
+  }
+
+  68% {
+    transform: translate3d(
+        calc(var(--bloom-float-x) * -0.75),
+        calc(var(--bloom-float-y) * 0.55),
+        calc(var(--bloom-float-z) * -0.45)
+      )
+      rotateX(calc(var(--bloom-float-rx) * -0.7))
+      rotateY(calc(var(--bloom-float-ry) * -0.8))
+      rotateZ(calc(var(--bloom-float-rz) * -0.65));
   }
 }
 
@@ -211,6 +339,10 @@
 
   .portal-sponsored-bloom__card .facts-widget-shell {
     max-height: inherit;
+  }
+
+  .portal-sponsored-bloom__card .facts-widget-shell::before {
+    transform: translateZ(-7px);
   }
 
   .portal-sponsored-bloom__card:not(.portal-sponsored-bloom__card--primary) .facts-widget-shell,
@@ -417,6 +549,9 @@
 
   .portal-sponsored-bloom__card {
     opacity: 1;
-    transform: rotate(var(--bloom-rotate));
+    transform: translate3d(0, 0, var(--bloom-z))
+      rotateX(var(--bloom-rot-x))
+      rotateY(var(--bloom-rot-y))
+      rotateZ(var(--bloom-rotate));
   }
 }

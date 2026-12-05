@@ -1,5 +1,5 @@
 import { configureGeneratedCanvasTexture } from '@/utils/threeTextureUtils'
-import { CanvasTexture } from 'three'
+import { CanvasTexture, ClampToEdgeWrapping, RepeatWrapping } from 'three'
 
 type ScreenTextTextureOptions = {
   kicker?: string
@@ -333,18 +333,18 @@ export function createScreenTextTexture({
 }
 
 export function createScreenInfoTickerTextureController(
-  frameInterval = 1 / 24,
+  _frameInterval = 1 / 24,
 ) {
   let canvas: HTMLCanvasElement | null = null
   let context: CanvasRenderingContext2D | null = null
   let texture: CanvasTexture | null = null
-  let lastUpdateAt = 0
+  let renderedContentKey = ''
 
   function ensureTexture() {
     if (texture || typeof document === 'undefined') return
 
     canvas = document.createElement('canvas')
-    canvas.width = 1024
+    canvas.width = 512
     canvas.height = 512
     context = canvas.getContext('2d', {
       alpha: true,
@@ -358,6 +358,8 @@ export function createScreenInfoTickerTextureController(
 
     context.imageSmoothingEnabled = false
     texture = configureGeneratedCanvasTexture(new CanvasTexture(canvas))
+    texture.wrapS = ClampToEdgeWrapping
+    texture.wrapT = RepeatWrapping
   }
 
   function drawTerminalLine(
@@ -368,26 +370,18 @@ export function createScreenInfoTickerTextureController(
   ) {
     if (!context) return
 
-    context.save()
     context.globalAlpha = retroComputerTextOpacity
-    context.shadowColor = 'rgba(34, 211, 238, 0.4)'
-    context.shadowBlur = 8
-    drawRetroComputerText(context, value, x, y, color)
-    context.shadowBlur = 0
-    context.restore()
+    drawRetroComputerText(context, value, x, y, color, 1)
   }
 
-  function update({
+  function renderStaticTicker({
     ctaLabel = '',
     description = '',
     kicker = '',
     stat = '',
-    time,
     title = '',
-  }: ScreenInfoTickerOptions) {
-    ensureTexture()
-    if (!canvas || !context || !texture) return texture
-    if (time - lastUpdateAt < frameInterval) return texture
+  }: Omit<ScreenInfoTickerOptions, 'time'>) {
+    if (!canvas || !context || !texture) return
 
     const ctx = context
     const { width, height } = canvas
@@ -400,15 +394,14 @@ export function createScreenInfoTickerTextureController(
       'Supplemental section information is available from this portal destination.'
 
     ctx.clearRect(0, 0, width, height)
-
     ctx.textBaseline = 'top'
-    drawTerminalLine(`// ${header}`, 48, 54, 'rgba(103, 232, 249, 0.92)')
 
-    const briefLines = wrapRetroComputerText(brief.toUpperCase(), 850).slice(
+    const briefLines = wrapRetroComputerText(brief.toUpperCase(), 420, 1).slice(
       0,
       5,
     )
     const terminalLines = [
+      `// ${header}`,
       `> CONNECT ${sectionTitle}`,
       `> LOAD SECTION_BRIEF`,
       `  STATUS: ${status}`,
@@ -418,45 +411,44 @@ export function createScreenInfoTickerTextureController(
       '> AWAITING USER INPUT_',
     ]
 
-    const terminalTop = 104
-    const lineHeight = 46
-    const terminalHeight = 344
-    const feedSpan = terminalLines.length * lineHeight
-    const scrollOffset = (time * 42) % feedSpan
-
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(48, terminalTop, 928, terminalHeight)
-    ctx.clip()
-    for (
-      let blockY = terminalTop - scrollOffset;
-      blockY < terminalTop + terminalHeight;
-      blockY += feedSpan
-    ) {
-      terminalLines.forEach((line, index) => {
-        const lineY = blockY + index * lineHeight
-        if (
-          lineY < terminalTop - lineHeight ||
-          lineY > terminalTop + terminalHeight
-        ) {
-          return
-        }
-
-        const isCommand = line.startsWith('>')
-        const isMeta =
-          line.trim().startsWith('STATUS') || line.trim().startsWith('ROUTE')
-        const color = isCommand
+    const lineHeight = Math.floor(height / Math.max(terminalLines.length, 1))
+    terminalLines.forEach((line, index) => {
+      const lineY = Math.round(index * lineHeight + 10)
+      const isHeader = line.startsWith('//')
+      const isCommand = line.startsWith('>')
+      const isMeta =
+        line.trim().startsWith('STATUS') || line.trim().startsWith('ROUTE')
+      const color =
+        isHeader || isCommand
           ? 'rgba(103, 232, 249, 0.92)'
           : isMeta
-            ? 'rgba(251, 191, 36, 0.82)'
+            ? 'rgba(251, 191, 36, 0.84)'
             : 'rgba(224, 242, 254, 0.88)'
-        drawTerminalLine(line, 56, lineY, color)
-      })
-    }
-    ctx.restore()
+      drawTerminalLine(line, 28, lineY, color)
+    })
 
+    // Upload once when content changes; scrolling happens purely on the GPU via offset.y
     texture.needsUpdate = true
-    lastUpdateAt = time
+  }
+
+  function update({
+    ctaLabel = '',
+    description = '',
+    kicker = '',
+    stat = '',
+    time,
+    title = '',
+  }: ScreenInfoTickerOptions) {
+    ensureTexture()
+    if (!canvas || !context || !texture) return texture
+
+    const nextKey = `${kicker}|${title}|${stat}|${ctaLabel}|${description}`
+    if (nextKey !== renderedContentKey) {
+      renderedContentKey = nextKey
+      renderStaticTicker({ ctaLabel, description, kicker, stat, title })
+    }
+
+    texture.offset.y = -((time * 0.08) % 1)
     return texture
   }
 
@@ -465,7 +457,7 @@ export function createScreenInfoTickerTextureController(
     texture = null
     canvas = null
     context = null
-    lastUpdateAt = 0
+    renderedContentKey = ''
   }
 
   return {
