@@ -1,114 +1,87 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import layout from '../src/components/home/homeIntroSpriteLayout.json' with { type: 'json' }
 
 const asset = path => fileURLToPath(new URL('../public/' + path, import.meta.url))
 const original = JSON.parse(await readFile(asset('assets/sprites/sprite-rest-atlas.json'), 'utf8'))
-const { columns, rows, frames, logoWidth: width, logoHeight: height, particleSize: tile } = layout
-if (original.frameFiles.length !== frames) {
-  throw new Error('The portal sheet layout must match the original logo frame count.')
-}
-
-const decode = bytes => sharp(bytes, { failOn: 'none' }).removeAlpha().raw().toBuffer()
-
-function corruptScan(jpeg, frame) {
-  const marker = jpeg.indexOf(Buffer.from([0xff, 0xda]))
-  if (marker < 0) throw new Error('JPEG scan marker is missing')
-  const start = marker + 2 + jpeg.readUInt16BE(marker + 2)
-  const end = jpeg.lastIndexOf(Buffer.from([0xff, 0xd9]))
-  if (start >= end) throw new Error('JPEG scan is empty')
-
-  // Alter the entropy payload directly. Avoid both marker bytes and edits
-  // that would create an unescaped marker.
-  const mask = 1 << (frame % 7)
-  const fraction = 0.22 + ((frame * 37) % 61) / 100
-  const offset = start + Math.floor((end - start) * fraction)
-  const index = jpeg.findIndex((byte, i) =>
-    i >= offset && i < end - 1 && byte !== 0xff && (byte ^ mask) !== 0xff && jpeg[i - 1] !== 0xff,
-  )
-  if (index < 0) throw new Error('No editable JPEG data in frame ' + frame)
-  const damaged = Buffer.from(jpeg)
-  damaged[index] ^= mask
-  return damaged
-}
-
+const { frames, logoWidth: width, logoHeight: height, particleSize: size, colors } = layout
+const planes = Math.log2(colors)
+const tileBytes = size * planes
+const tilesAcross = width / size
+const tilesDown = height / size
 const { x: left, y: top, width: cropWidth, height: cropHeight } = original.sourceCrop
-const logoFrames = []
-const particleFrames = []
 
-for (const [frame, file] of original.frameFiles.entries()) {
-  const jpeg = await sharp(asset('assets/sprites/sprite-rest/' + file))
+if (original.frameFiles.length !== frames) {
+  throw new Error('The CHR pack must contain all original portal logo frames.')
+}
+
+async function encodeFrame(file) {
+  const rgba = await sharp(asset('assets/sprites/sprite-rest/' + file))
     .extract({ left, top, width: cropWidth, height: cropHeight })
     .resize(width, height, { fit: 'contain', background: '#000' })
-    .flatten({ background: '#000' })
-    .jpeg({ quality: 76 })
+    .ensureAlpha()
+    .raw()
     .toBuffer()
 
-  const [clean, damaged] = await Promise.all([decode(jpeg), decode(corruptScan(jpeg, frame))])
-  if (damaged.length !== clean.length || damaged.equals(clean)) {
-    throw new Error('Decoder produced no corruption in ' + file)
+  for (let i = 0; i < rgba.length; i += 4) {
+    rgba[i + 3] = Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) > 16 ? 255 : 0
   }
 
-  const artwork = Buffer.alloc(width * height * 4)
-  const scores = new Uint32Array((width / tile) * (height / tile))
-  const difference = new Uint8Array(width * height)
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const pixel = y * width + x
-      const rgb = pixel * 3
-      const brightness = Math.max(damaged[rgb], damaged[rgb + 1], damaged[rgb + 2])
-      const delta = Math.max(
-        Math.abs(damaged[rgb] - clean[rgb]),
-        Math.abs(damaged[rgb + 1] - clean[rgb + 1]),
-        Math.abs(damaged[rgb + 2] - clean[rgb + 2]),
-      )
-      difference[pixel] = delta
-      damaged.copy(artwork, pixel * 4, rgb, rgb + 3)
-      // Key out the original black matte while retaining colored scan damage.
-      artwork[pixel * 4 + 3] = Math.min(255, Math.max(0, brightness - 16) * 4)
-      const cell = Math.floor(y / tile) * (width / tile) + Math.floor(x / tile)
-      scores[cell] += delta * brightness
+  const indexedPng = await sharp(rgba, { raw: { width, height, channels: 4 } })
+    .png({ palette: true, colours: colors, dither: 0 })
+    .toBuffer()
+  const quantized = await sharp(indexedPng).ensureAlpha().raw().toBuffer()
+  const palette = Buffer.alloc(colors * 4)
+  const slots = new Map()
+  const indices = new Uint8Array(width * height)
+  for (let i = 0; i < indices.length; i++) {
+    const offset = i * 4
+    if (quantized[offset + 3] < 128) continue
+    const rgb = quantized.readUIntBE(offset, 3)
+    if (!slots.has(rgb)) {
+      const slot = slots.size + 1
+      if (slot >= colors) throw new Error(`Palette overflow in ${file}`)
+      palette.writeUIntBE(rgb, slot * 4, 3)
+      palette[slot * 4 + 3] = 255
+      slots.set(rgb, slot)
+    }
+    indices[i] = slots.get(rgb)
+  }
+
+  const tiles = Buffer.alloc(tilesAcross * tilesDown * tileBytes)
+  const visibleTiles = []
+  for (let ty = 0; ty < tilesDown; ty++) {
+    for (let tx = 0; tx < tilesAcross; tx++) {
+      const address = (ty * tilesAcross + tx) * tileBytes
+      let score = 0
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const index = indices[(ty * size + y) * width + tx * size + x]
+          if (index) {
+            const p = index * 4
+            score += Math.max(palette[p], palette[p + 1], palette[p + 2])
+          }
+          for (let plane = 0; plane < planes; plane++) {
+            tiles[address + plane * size + y] |= ((index >> plane) & 1) << (7 - x)
+          }
+        }
+      }
+      if (score) visibleTiles.push({ address, score })
     }
   }
 
-  const cell = scores.indexOf(Math.max(...scores))
-  const originX = (cell % (width / tile)) * tile
-  const originY = Math.floor(cell / (width / tile)) * tile
-  const fragment = Buffer.alloc(tile * tile * 4)
-  let peak = 0
-  for (let y = 0; y < tile; y++) {
-    for (let x = 0; x < tile; x++) {
-      const pixel = (originY + y) * width + originX + x
-      const rgb = pixel * 3
-      const target = (y * tile + x) * 4
-      damaged.copy(fragment, target, rgb, rgb + 3)
-      fragment[target + 3] = difference[pixel]
-      peak = Math.max(peak, difference[pixel])
-    }
-  }
-  if (!peak) throw new Error('No changed pixels available for particle ' + file)
-  for (let i = 3; i < fragment.length; i += 4) {
-    fragment[i] = Math.round(fragment[i] * 255 / peak)
-  }
+  visibleTiles.sort((a, b) => b.score - a.score)
+  if (visibleTiles.length < frames) throw new Error(`Too few visible tiles in ${file}`)
+  const fragments = Array.from({ length: frames }, (_, i) => {
+    const pick = Math.floor(i * visibleTiles.length / frames)
+    const { address } = visibleTiles[pick]
+    return tiles.subarray(address, address + tileBytes)
+  })
 
-  logoFrames.push(artwork)
-  particleFrames.push(fragment)
+  return Buffer.concat([palette, tiles, ...fragments])
 }
 
-async function writeSheet(images, width, height, name, quality) {
-  const layers = images.map((input, frame) => ({
-    input,
-    raw: { width, height, channels: 4 },
-    left: (frame % columns) * width,
-    top: Math.floor(frame / columns) * height,
-  }))
-  await sharp({
-    create: { width: width * columns, height: height * rows, channels: 4, background: '#0000' },
-  }).composite(layers).webp({ quality }).toFile(asset('assets/sprites/' + name))
-}
-
-await Promise.all([
-  writeSheet(logoFrames, width, height, 'portal-logo.webp', 73),
-  writeSheet(particleFrames, tile, tile, 'portal-particles.webp', 88),
-])
+const pack = Buffer.concat(await Promise.all(original.frameFiles.map(encodeFrame)))
+await writeFile(asset('assets/sprites/portal-sprites.chrpack'), gzipSync(pack, { level: 9 }))

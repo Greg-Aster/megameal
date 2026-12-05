@@ -1,6 +1,11 @@
 <script lang="ts">
 import { onMount } from 'svelte'
 import { url } from '../../utils/url-utils'
+import { createPortalChr } from './homeIntroChr'
+import {
+  defaultPortalChrFaultSettings,
+  portalChrFaultSettings,
+} from './homeIntroChrSettings'
 import { homeIntroActiveRenderFps } from './homeIntroMotionCadence'
 import layout from './homeIntroSpriteLayout.json'
 
@@ -11,6 +16,7 @@ export let onSettled: () => void
 const fallDuration = 2.05
 const playbackRate = 0.25
 const spriteFps = 12
+const faultFps = 12
 const maxStageEdge = 512
 const frameInterval = 1000 / homeIntroActiveRenderFps
 const rings = [
@@ -38,10 +44,8 @@ const rings = [
 
 let canvas: HTMLCanvasElement
 let context: CanvasRenderingContext2D | null = null
-let logo: HTMLImageElement
-let fragments: HTMLImageElement
-let logoReady = false
-let fragmentsReady = false
+let chr: ReturnType<typeof createPortalChr> | undefined
+let faultSettings = defaultPortalChrFaultSettings
 let reduced = false
 let settled = false
 let stageWidth = 1
@@ -58,7 +62,7 @@ function settle() {
 
 function drawSprite(
   ctx: CanvasRenderingContext2D,
-  sheet: HTMLImageElement,
+  sheet: CanvasImageSource,
   index: number,
   cellWidth: number,
   cellHeight: number,
@@ -104,7 +108,7 @@ function positionFragments(
 }
 
 function paintFragments(ctx: CanvasRenderingContext2D, foreground: boolean) {
-  if (!fragmentsReady) return
+  if (!chr) return
   ctx.globalAlpha = foreground ? 1 : 0.58
   for (const ring of rings) {
     for (const piece of ring.fragments) {
@@ -112,7 +116,7 @@ function paintFragments(ctx: CanvasRenderingContext2D, foreground: boolean) {
       const size = piece.size * (1 + piece.depth * 0.28)
       drawSprite(
         ctx,
-        fragments,
+        chr.fragments,
         piece.frame,
         layout.particleSize,
         layout.particleSize,
@@ -127,7 +131,7 @@ function paintFragments(ctx: CanvasRenderingContext2D, foreground: boolean) {
 }
 
 function paint(now: number) {
-  if (!context || !logoReady) return
+  if (!context || !chr) return
   const width = stageWidth
   const height = stageHeight
   const elapsed = reduced
@@ -147,13 +151,18 @@ function paint(now: number) {
   const y = startY + (landingY - startY) * fall ** 2 - bounce * height * 0.07
   const sprite = reduced ? 0 : Math.floor(elapsed * spriteFps) % layout.frames
 
+  const faultTick = reduced
+    ? null
+    : Math.floor(((now - started) * faultFps) / 1000)
+  chr.render(sprite, faultTick, faultSettings)
+
   context.clearRect(0, 0, width, height)
   positionFragments(x, landingY + (y - landingY) * 0.3, span, elapsed)
   paintFragments(context, false)
   drawSprite(
     context,
-    logo,
-    sprite,
+    chr.logo,
+    0,
     layout.logoWidth,
     layout.logoHeight,
     x,
@@ -167,7 +176,7 @@ function paint(now: number) {
 
 function tick(now: number) {
   frame = 0
-  if (!visible || !logoReady) return
+  if (!visible || !chr) return
   if (now - lastPaint >= frameInterval - 1 || reduced) {
     paint(now)
     lastPaint = now
@@ -180,13 +189,34 @@ function syncPainting(show: boolean, progress: number) {
   if (!show || progress >= 1) {
     cancelAnimationFrame(frame)
     frame = 0
-    if (logoReady) settle()
-  } else if (logoReady && !frame) {
+    if (chr) settle()
+  } else if (chr && !frame) {
     frame = requestAnimationFrame(tick)
   }
 }
 
 $: syncPainting(visible, reveal)
+
+async function loadChr(signal: AbortSignal) {
+  try {
+    const response = await fetch(url('/assets/sprites/portal-sprites.chrpack'), {
+      signal,
+    })
+    if (!response.ok || !response.body) {
+      throw new Error(`Portal CHR pack returned HTTP ${response.status}.`)
+    }
+    const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
+    const pack = await new Response(stream).arrayBuffer()
+    if (signal.aborted) return
+    chr = createPortalChr(pack)
+    started = performance.now()
+    syncPainting(visible, reveal)
+  } catch (error) {
+    if (signal.aborted) return
+    console.error('The homepage portal CHR pack could not be loaded.', error)
+    settle()
+  }
+}
 
 onMount(() => {
   context = canvas.getContext('2d', { alpha: true })
@@ -224,49 +254,14 @@ onMount(() => {
 
   const lifecycle = new AbortController()
   const { signal } = lifecycle
-  logo = new Image()
-  fragments = new Image()
-  logo.addEventListener(
-    'load',
-    () => {
-      logoReady = true
-      started = performance.now()
-      syncPainting(visible, reveal)
-    },
-    { signal },
-  )
-  logo.addEventListener(
-    'error',
-    () => {
-      console.error(
-        'The homepage portal logo sprite sheet could not be loaded.',
-      )
-      settle()
-    },
-    { signal },
-  )
-  fragments.addEventListener(
-    'load',
-    () => {
-      fragmentsReady = true
-      syncPainting(visible, reveal)
-    },
-    { signal },
-  )
-  fragments.addEventListener(
-    'error',
-    () => {
-      console.error(
-        'The homepage portal particle sprite sheet could not be loaded.',
-      )
-    },
-    { signal },
-  )
-  logo.src = url('/assets/sprites/portal-logo.webp')
-  fragments.src = url('/assets/sprites/portal-particles.webp')
-
+  const unsubscribeFaults = portalChrFaultSettings.subscribe(settings => {
+    faultSettings = settings
+    syncPainting(visible, reveal)
+  })
+  void loadChr(signal)
   return () => {
     lifecycle.abort()
+    unsubscribeFaults()
     resize.disconnect()
     motion.removeEventListener('change', updateMotion)
     cancelAnimationFrame(frame)

@@ -3,7 +3,7 @@ import { Icon } from 'astro-icon/components'
 import { navBarConfig, siteConfig } from '../config/config'
 import { LinkPresets } from '../constants/link-presets'
 import { LinkPreset, type NavBarLink } from '../types/config'
-import { url } from '../utils/url-utils'
+import { pathsEqual, url } from '../utils/url-utils'
 import LightDarkSwitch from './LightDarkSwitch.svelte'
 import Search from './Search.svelte'
 import SiteAudioControl from './client/SiteAudioControl.svelte'
@@ -12,6 +12,7 @@ import DisplaySettings from './widget/DisplaySettings.svelte'
 import NavMenuPanel from './widget/NavMenuPanel.astro'
 
 const className = Astro.props.class
+const showPortalCorruption = pathsEqual(Astro.url.pathname, url('/'))
 
 const links: NavBarLink[] = navBarConfig.links.map(
   (item: NavBarLink | LinkPreset): NavBarLink => {
@@ -113,7 +114,10 @@ import '../styles/features/extracted/navbar.css'
             </div>
             <SiteAudioControl client:only="svelte" />
             {!siteConfig.themeColor.fixed && (
-                    <button aria-label="Display Settings" data-sfx-hover="hover-soft" data-sfx-click="panel-open" class="nav-action-button btn-plain scale-animation rounded-lg active:scale-90 !hidden md:!inline-flex" id="display-settings-switch">
+                    <button type="button" aria-label="Display Settings" aria-controls="display-setting" data-sfx-hover="hover-soft" data-sfx-click="panel-open" class:list={[
+                        'nav-action-button btn-plain scale-animation rounded-lg active:scale-90',
+                        { '!hidden md:!inline-flex': !showPortalCorruption },
+                    ]} id="display-settings-switch">
                         <Icon name="material-symbols:palette-outline" class="nav-action-icon"></Icon>
                     </button>
             )}
@@ -142,7 +146,7 @@ import '../styles/features/extracted/navbar.css'
                 )}
             </div>
         </NavMenuPanel>
-        <DisplaySettings client:only="svelte"></DisplaySettings>
+        <DisplaySettings client:only="svelte" showPortalCorruption={showPortalCorruption} />
     </div>
 </div>
 

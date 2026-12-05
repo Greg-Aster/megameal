@@ -52,10 +52,15 @@ a settled frame for visitors who prefer reduced motion. The existing
 portal-ready event follows the fall. The carousel uses its own Three.js render
 loop.
 
-Run `pnpm --dir apps/megameal generate:portal-sprites` to regenerate the WebP
-sheets. The generator takes the 23 original logo frames, edits their JPEG scan
-bytes, decodes the damaged frames, and crops particle swatches from the changed
-pixels.
+Run `pnpm --dir apps/megameal generate:portal-sprites` to regenerate the
+gzip-compressed `portal-sprites.chrpack` asset. The generator encodes the 23
+original logo frames and particle tiles as four bitplanes per 8 × 8 tile,
+with a 16-entry palette per frame. The browser copies the selected frame into
+writable tile memory and applies address shorts and bitplane flips at 12 Hz
+before decoding the pixels. The homepage palette menu adjusts the affected
+tile rows live and can restore the original settings. Reduced motion starts
+with a clean, settled frame and redraws it once in response to each control
+change.
 
 ### PortalHeroBackgroundSlide
 
