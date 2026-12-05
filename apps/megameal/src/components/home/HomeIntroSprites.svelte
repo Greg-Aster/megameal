@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount } from 'svelte'
+import { url } from '../../utils/url-utils'
 import { homeIntroActiveRenderFps } from './homeIntroMotionCadence'
 import layout from './homeIntroSpriteLayout.json'
 
@@ -261,8 +262,8 @@ onMount(() => {
     },
     { signal },
   )
-  logo.src = '/assets/sprites/portal-logo.webp'
-  fragments.src = '/assets/sprites/portal-particles.webp'
+  logo.src = url('/assets/sprites/portal-logo.webp')
+  fragments.src = url('/assets/sprites/portal-particles.webp')
 
   return () => {
     lifecycle.abort()

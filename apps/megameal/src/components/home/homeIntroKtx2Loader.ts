@@ -1,5 +1,6 @@
 import type { WebGLRenderer } from 'three'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
+import { url } from '../../utils/url-utils'
 
 let sharedLoader: KTX2Loader | null = null
 let sharedRenderer: WebGLRenderer | null = null
@@ -25,7 +26,7 @@ export function getHomeIntroKtx2Loader(
   if (typeof window === 'undefined' || !renderer) return null
 
   sharedLoader ??= new KTX2Loader()
-    .setTranscoderPath('/assets/vendor/basis/')
+    .setTranscoderPath(url('/assets/vendor/basis/'))
     .setWorkerLimit(1)
 
   if (sharedRenderer !== renderer) {

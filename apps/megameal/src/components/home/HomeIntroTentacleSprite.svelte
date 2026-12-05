@@ -11,6 +11,7 @@ import {
   TextureLoader,
   Vector3,
 } from 'three'
+import { url } from '../../utils/url-utils'
 
 type TentacleTile = {
   index: number
@@ -37,8 +38,8 @@ export let targetHeight = 5.75
 export let orbitPhase = 0
 export let motionStage: Stage
 
-const manifestSrc = '/assets/sprites/tentacle/tiles/manifest.json'
-const tileBaseSrc = '/assets/sprites/tentacle/tiles'
+const manifestSrc = url('/assets/sprites/tentacle/tiles/manifest.json')
+const tileBaseSrc = url('/assets/sprites/tentacle/tiles')
 const textureLoader = new TextureLoader()
 const tentacleDepthRenderOrder = 10
 const doubleSide = DoubleSide

@@ -87,7 +87,7 @@ const protectedContracts = [
     [
       ['/assets/banner/tunnel.webm', 'background video path'],
       ['data-portal-source={portalIntroBackgroundVideo}', 'deferred background source'],
-      ['src="/assets/banner/tunnel-poster.webp"', 'first-paint tunnel still'],
+      ["src={url('/assets/banner/tunnel-poster.webp')}", 'base-aware first-paint tunnel still'],
       ['muted', 'muted playback policy'],
       ['playsinline', 'inline playback policy'],
       ['preload="none"', 'no initial tunnel preload'],

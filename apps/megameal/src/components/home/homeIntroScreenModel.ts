@@ -10,8 +10,9 @@ import {
 } from 'three'
 import type * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { url } from '../../utils/url-utils'
 
-const screenModelSrc = '/assets/3D/screen.glb'
+const screenModelSrc = url('/assets/3D/screen.glb')
 const screenDepthSurfaceOffsetZ = -0.025
 const screenDepthCornerRadius = 0.22
 const screenDepthRenderOrder = 7

@@ -1,4 +1,6 @@
-export const homeIntroScreens = [
+import { createAssetUrlNormalizer } from '@merkin/blog-core/utils/mainGridLayoutHelpers'
+
+const screens = [
   {
     sceneId: 'home-intro',
     kicker: 'Commercial Portal Online',
@@ -106,6 +108,19 @@ export const homeIntroScreens = [
     videoSrc: '/assets/banner/universbg0001-0121.webm',
   },
 ] as const
+
+const resolveUrl = createAssetUrlNormalizer(import.meta.env.BASE_URL)
+
+export const homeIntroScreens = screens.map(screen => ({
+  ...screen,
+  href: resolveUrl(screen.href),
+  videoSrc: resolveUrl(screen.videoSrc),
+  stillSrc: 'stillSrc' in screen ? resolveUrl(screen.stillSrc) : undefined,
+  webglStillSrc:
+    'webglStillSrc' in screen ? resolveUrl(screen.webglStillSrc) : undefined,
+  ktx2StillSrc:
+    'ktx2StillSrc' in screen ? resolveUrl(screen.ktx2StillSrc) : undefined,
+}))
 
 export const homeIntroWheelToScreenRatio = 1.08
 export const homeIntroIntroOffsetScreens = 2.85

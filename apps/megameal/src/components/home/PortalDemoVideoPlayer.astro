@@ -1,4 +1,6 @@
 ---
+import { url } from '../../utils/url-utils'
+
 const demoVideos = [
   {
     src: '/assets/portal-demo/democlip1.webm',
@@ -36,7 +38,7 @@ const demoVideos = [
     src: '/assets/portal-demo/slave.webm',
     poster: '/assets/portal-demo/slave.webp',
   },
-] as const
+].map(clip => ({ src: url(clip.src), poster: url(clip.poster) }))
 ---
 
 <section
@@ -53,7 +55,7 @@ const demoVideos = [
   ></video>
   <img
     class="portal-demo-player__overlay absolute inset-0 h-full w-full object-fill"
-    src="/assets/portal-demo/portal-overlay.webp"
+    src={url('/assets/portal-demo/portal-overlay.webp')}
     alt=""
     decoding="async"
     draggable="false"

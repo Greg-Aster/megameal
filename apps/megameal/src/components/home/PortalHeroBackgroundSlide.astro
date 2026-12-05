@@ -1,11 +1,13 @@
 ---
-const portalIntroBackgroundVideo = '/assets/banner/tunnel.webm'
+import { url } from '../../utils/url-utils'
+
+const portalIntroBackgroundVideo = url('/assets/banner/tunnel.webm')
 ---
 
 <div class="megameal-portal-background-slide" aria-hidden="true">
   <img
     class="megameal-portal-background-slide__still"
-    src="/assets/banner/tunnel-poster.webp"
+    src={url('/assets/banner/tunnel-poster.webp')}
     alt=""
     width="768"
     height="512"
