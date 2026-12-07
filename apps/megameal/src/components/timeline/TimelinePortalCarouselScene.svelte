@@ -1,116 +1,142 @@
 <script lang="ts">
-import { T, useTask, useThrelte } from '@threlte/core'
 import { createEventDispatcher, onMount } from 'svelte'
-import type * as THREE from 'three'
-import { AdditiveBlending, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
-import HomeIntroParticleField from '../home/HomeIntroParticleField.svelte'
-import { hashHomeIntroUnit } from '../home/homeIntroSceneMath'
-import TimelineTemporalEffects from './TimelineTemporalEffects.svelte'
-import type { TimelineAutopilotPhase } from './timelinePortalFlight'
+import {
+  type PortalChrFaultSettings,
+  defaultPortalChrFaultSettings,
+  portalChrFaultSettings,
+} from '../home/homeIntroChrSettings'
+import {
+  type CockpitLayoutMode,
+  type TimelineCockpitChr,
+  createTimelineCockpitChr,
+} from './timelineCockpitChr'
+import { buildTimelineCourseLayout } from './timelineCourseObjects'
+import { createTimelineParticles } from './timelineParticles'
 import type {
   TimelineCarouselInput,
   TimelineCarouselScreen,
 } from './timelinePortalCarouselModel'
 import { getEraMarkerColor } from './timelinePortalCarouselModel'
-import { createTimelineParticles } from './timelineParticles'
+import type { TimelineAutopilotPhase } from './timelinePortalFlight'
 import type { TimelineStarScreenPosition } from './timelinePortalPresentation'
-import { getTimelineOrbitTexture } from './timelineStarTextures'
 import {
-  getTimelineStarHash as getStarHash,
-  getTimelineStarHitScale,
-  getTimelineStarVisual,
-} from './timelineStarVisuals'
-
-type TimelineViewMode = 'travel' | 'map'
+  TIMELINE_SCENE_CONSTANTS,
+  type TimelineProjectedWorld,
+  type TimelineViewMode,
+  clampSceneValue,
+  computeStarHitSize,
+  computeTimelineStarTarget,
+  createTimelineProjector,
+  getTimelineMapCameraFrame,
+  getTimelineMapCameraPosition,
+  paintChrBodySprite,
+  paintSpacetimeTreeEdges,
+  paintSuperFxCourseAndBodies,
+  paintTimelineParticles,
+} from './timelineSceneRenderer'
+import {
+  type ShipControlInput,
+  type TimelineShipState,
+  stepCourseInteractions,
+  stepTimelineShipFlight,
+} from './timelineShipFlight'
+import {
+  TIMELINE_BRANCH_COLORS,
+  type TimelineSpacetimeGraph,
+} from './timelineSpacetimeGraph'
+import { type TimelineChrBank, createTimelineChrBank } from './timelineStarChr'
+import {
+  type Vec3,
+  createTimelineTemporalState,
+  paintTimelineTemporalEffects,
+  stepTimelineTemporalState,
+  syncTimelineTemporalTriggers,
+} from './timelineTemporalEffects'
 
 export let input: TimelineCarouselInput
 export let screens: TimelineCarouselScreen[] = []
+export let graph: TimelineSpacetimeGraph
+export let ship: TimelineShipState
+export let shipControl: ShipControlInput
 export let selectedScreenIndex = -1
 export let hoveredScreenIndex = -1
 export let viewMode: TimelineViewMode = 'travel'
 export let ambientOrbitEnabled = true
+export let autopilotEnabled = false
+export let autopilotTargetIndex = -1
 export let visitedScreenIndexes: number[] = []
 export let travelEffectStrength = 0
 export let autopilotPhase: TimelineAutopilotPhase = 'manual'
+export let showCockpitChrome = true
 
 const dispatch = createEventDispatcher<{
   starpositions: { positions: TimelineStarScreenPosition[] }
+  shipstate: {
+    nearestNodeIndex: number
+    activeBranchId: string
+    lockedRetrocausalNodeIndex: number | null
+    speed: number
+    yaw: number
+  }
 }>()
 
-let camera: THREE.PerspectiveCamera | THREE.OrthographicCamera | null = null
-let travelCamera: THREE.PerspectiveCamera | null = null
-let mapCamera: THREE.OrthographicCamera | null = null
-let world: THREE.Group | null = null
-let starRail: THREE.Group | null = null
-let starColumn: THREE.Group | null = null
+// Higher internal resolution so doubled 64x64 CHR sprites render crisply
+const maxStageEdge = 960
+const faultFps = 4
+const frameInterval = 1000 / 30
+
+const particles = createTimelineParticles(520, 2.18)
+const temporalState = createTimelineTemporalState()
+$: courseLayout = buildTimelineCourseLayout(graph)
+
+let canvas: HTMLCanvasElement | null = null
+let context: CanvasRenderingContext2D | null = null
+let chrBank: TimelineChrBank | null = null
+let cockpitChr: TimelineCockpitChr | null = null
+let faultSettings: PortalChrFaultSettings = defaultPortalChrFaultSettings
+let stageWidth = 1
+let stageHeight = 1
 let portraitMobile = false
+let layoutMode: CockpitLayoutMode = 'desktop'
 let viewportAspect = 16 / 9
-let activeStarIntensities: number[] = []
-let timelineStarTargets: ReturnType<typeof getTimelineStarTarget>[] = []
-let timelineStarVisuals: ReturnType<typeof getTimelineStarVisual>[] = []
-let sceneFrameSignature = ''
-let sceneFramePending = true, ambientMapOrbitTime = 0
+let ambientMapOrbitTime = 0
 let currentTravelEffectStrength = 0
-
-const screenOrbitRadiusX = 5.65
-const screenOrbitRadiusY = 3.85
-const screenOrbitCenterZ = -2.42
-const screenStepZ = 1.28
-const starAngleVariance = 0.92
-const starRadiusVariance = 0.48
-const starVerticalVariance = 0.72
-const starDepthVariance = 0.42
-const effectScrollStepY = screenStepZ * 2.35
-const particleScrollSpan = 48
-const mapTimelineDepthScale = 8.5
-const mapDesktopTimelineDepthScale = 15.5
-const mapStarXScale = 10
-const mapEraLaneSpread = 150
-const mapDesktopLaneSpread = 320
-const mapPortraitVerticalOffset = 165
-const mapOrbitMaxYaw = 0.62
-const mapOrbitMaxPitch = 0.38
-const additiveBlending = AdditiveBlending
-const timelineOrbitTexture = getTimelineOrbitTexture()
-const projectedStarPosition = new Vector3()
+let animationTime = 0
 let lastProjectedStarPositionSignature = ''
-const { camera: defaultCamera, invalidate, size: canvasSize } = useThrelte()
+let lastShipSyncSignature = ''
+let frameHandle = 0
+let lastFrameAt = 0
+let lastPaintAt = -Infinity
+let sceneFramePending = true
 
-$: sceneScale = portraitMobile ? 0.78 : 1
-$: camera = viewMode === 'map' ? mapCamera : travelCamera
-$: cameraPosition = portraitMobile
-  ? ([0, 0.2, 8.85] as [number, number, number])
-  : ([0, 0.08, 6.8] as [number, number, number])
-$: cameraFov = portraitMobile ? 48 : 44
-$: railPosition = portraitMobile
-  ? ([0, 0.08, -0.58] as [number, number, number])
-  : ([0, 0, -0.34] as [number, number, number])
-$: mapCameraFrame = getTimelineMapCameraFrame()
-$: mapCameraPosition = getTimelineMapCameraPosition()
-$: activeCameraPosition = input ? getCameraTimelinePosition(input.wheel) : cameraPosition
-$: starColumnPosition = portraitMobile
-  ? ([0, 0.02, -1.1] as [number, number, number])
-  : ([0, 0, -1.18] as [number, number, number])
+$: sceneScale = portraitMobile ? 0.86 : 1
+$: cameraFov = portraitMobile ? 54 : 50
+$: railPosition = [0, 0, 0] as Vec3
 $: starColumnScale = portraitMobile
-  ? ([2.16, 2.22, 1.38] as [number, number, number])
-  : ([2.08, 2.52, 1.54] as [number, number, number])
-$: timelineStarIndexes = screens.map((_, index) => index)
+  ? ([2.16, 2.22, 1.38] as Vec3)
+  : ([2.08, 2.52, 1.54] as Vec3)
 $: visitedScreenIndexSet = new Set(visitedScreenIndexes)
-$: activeStarIntensities = screens.map((_, index) =>
+$: activeStarIntensities = graph.nodes.map((_, index) =>
   index === selectedScreenIndex || index === hoveredScreenIndex ? 1 : 0,
 )
-$: timelineStarTargets = timelineStarIndexes.map(index =>
+$: timelineStarTargets = graph.nodes.map((_, index) =>
   getTimelineStarTarget(index, input.wheel, viewMode, portraitMobile),
 )
-$: timelineStarVisuals = screens.map((screen, index) =>
-  getTimelineStarVisual(
-    index,
-    screen,
-    activeStarIntensities[index] ?? 0,
-    visitedScreenIndexSet.has(index),
-    0,
-  ),
-)
+$: activeNode =
+  graph.nodes[selectedScreenIndex] ??
+  graph.nodes[ship.nearestNodeIndex] ??
+  graph.nodes[0]
+$: activeEraAccent = getEraMarkerColor(activeNode?.eraKey ?? 'unknown')
+$: if (
+  syncTimelineTemporalTriggers(
+    temporalState,
+    autopilotPhase,
+    activeEraAccent,
+    ambientOrbitEnabled,
+  )
+) {
+  scheduleSceneFrame()
+}
 $: sceneFrameSignature = [
   input.wheel,
   input.panX,
@@ -121,176 +147,17 @@ $: sceneFrameSignature = [
   input.active,
   viewMode,
   ambientOrbitEnabled,
+  autopilotEnabled,
+  autopilotTargetIndex,
   travelEffectStrength,
+  selectedScreenIndex,
+  hoveredScreenIndex,
   visitedScreenIndexes.join(','),
   portraitMobile,
   viewportAspect,
-  screens.length,
+  graph.nodes.length,
 ].join('|')
-$: if (sceneFrameSignature && camera) {
-  defaultCamera.set(camera)
-  scheduleSceneFrame()
-}
-
-function syncViewportMode(width: number, height: number) {
-  if (width <= 0 || height <= 0) return
-  portraitMobile =
-    typeof window !== 'undefined'
-      ? window.innerWidth <= 760 && window.innerHeight > window.innerWidth
-      : width <= 760 && height > width
-  viewportAspect = Math.max(0.4, width / height)
-}
-
-const particles = createTimelineParticles()
-
-function clampScreenIndex(value: number) {
-  return Math.min(Math.max(screens.length - 1, 0), Math.max(0, value))
-}
-
-function getTimelineStepZ() {
-  return screenStepZ * (portraitMobile ? 0.82 : 1)
-}
-
-function getCameraTimelinePosition(selectedIndex: number) {
-  const visualSelectedIndex = clampScreenIndex(selectedIndex)
-  const panScaleX = portraitMobile ? 1.3 : 1.85
-  const panScaleY = portraitMobile ? 1.05 : 1.45
-  const panX = Number.isFinite(input?.panX) ? input.panX : 0
-  const panY = Number.isFinite(input?.panY) ? input.panY : 0
-
-  return [
-    railPosition[0] + cameraPosition[0] + panX * panScaleX,
-    railPosition[1] + cameraPosition[1] + panY * panScaleY,
-    cameraPosition[2] - visualSelectedIndex * getTimelineStepZ(),
-  ] as [number, number, number]
-}
-
-function clampValue(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max)
-}
-
-function getMapZoom() {
-  return clampValue(Number.isFinite(input?.mapZoom) ? input.mapZoom : 1, 0.55, 2.8)
-}
-
-function getMapOrbitX() {
-  return clampValue(Number.isFinite(input?.mapOrbitX) ? input.mapOrbitX : 0, -1, 1)
-}
-
-function getMapOrbitY() {
-  return clampValue(Number.isFinite(input?.mapOrbitY) ? input.mapOrbitY : 0, -1, 1)
-}
-
-function getTimelineMapCameraFrame() {
-  const stepZ = getTimelineStepZ() * (portraitMobile ? mapTimelineDepthScale : mapDesktopTimelineDepthScale)
-  const timelineSpan = Math.max(1, screens.length - 1) * stepZ
-
-  if (!portraitMobile) {
-    const baseWidth = Math.max(timelineSpan + 190, 720)
-    const baseHeight = Math.max(baseWidth / Math.max(viewportAspect, 0.4), mapDesktopLaneSpread + 180, 360)
-    const height = baseHeight / getMapZoom()
-    const width = height * viewportAspect
-
-    return { width, height, centerX: 0, centerY: 0 }
-  }
-
-  const starFieldWidth = screenOrbitRadiusX * 5.4
-  const depthFrame = timelineSpan + 7.5
-  const widthFrame = starFieldWidth / Math.max(viewportAspect, 0.4)
-  const baseHeight = Math.max(18, depthFrame, widthFrame) * 1.26
-  const height = baseHeight / getMapZoom()
-  const width = height * viewportAspect
-
-  return {
-    width,
-    height,
-    centerX: 0,
-    centerY: screenOrbitCenterZ - timelineSpan / 2 + mapPortraitVerticalOffset,
-  }
-}
-
-function getTimelineMapCameraPosition(frame = mapCameraFrame) {
-  const panX = Number.isFinite(input?.panX) ? input.panX : 0
-  const panY = Number.isFinite(input?.panY) ? input.panY : 0
-  const panScale = 0.34
-
-  return [
-    frame.centerX + railPosition[0] + panX * frame.width * panScale,
-    frame.centerY + panY * frame.height * panScale,
-    620,
-  ] as [number, number, number]
-}
-
-function getScreenEraKey(index: number) {
-  return screens[index]?.eraKey ?? 'unknown'
-}
-
-function getEraMemberIndexes(eraKey: string) {
-  return screens.reduce<number[]>((indexes, screen, index) => {
-    if ((screen.eraKey || 'unknown') === eraKey) indexes.push(index)
-    return indexes
-  }, [])
-}
-
-function getEraMemberIndex(index: number) {
-  return getEraMemberIndexes(getScreenEraKey(index)).indexOf(index)
-}
-
-function getEraHash(eraKey: string, salt = 0) {
-  let hash = salt + 2166136261
-  for (let index = 0; index < eraKey.length; index += 1) {
-    hash ^= eraKey.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return Math.abs(hashHomeIntroUnit(hash))
-}
-
-function getTimelineStarAnchor(index: number) {
-  const eraKey = getScreenEraKey(index)
-  const eraMemberIndexes = getEraMemberIndexes(eraKey)
-  const eraMemberIndex = Math.max(0, getEraMemberIndex(index))
-  const eraMemberCount = Math.max(1, eraMemberIndexes.length)
-  const eraT = eraMemberCount <= 1 ? 0.5 : eraMemberIndex / (eraMemberCount - 1)
-  const eraAnchorAngle = getEraHash(eraKey, 503) * Math.PI * 2
-  const branch = eraMemberIndex % 3
-  const branchSpread = (branch - 1) * (0.42 + getEraHash(eraKey, 613) * 0.34)
-  const localArc = (eraT - 0.5) * (0.82 + getEraHash(eraKey, 719) * 0.82)
-  const angleJitter = (getStarHash(index, 503) - 0.5) * starAngleVariance * 2.1
-  const radiusJitterX = 0.74 + getStarHash(index, 907) * starRadiusVariance * 1.9
-  const radiusJitterY = 0.74 + getStarHash(index, 1291) * starRadiusVariance * 1.9
-  const verticalJitter = (getStarHash(index, 1777) - 0.5) * starVerticalVariance * 2.2
-  const depthJitter = (getStarHash(index, 2137) - 0.5) * starDepthVariance
-  const orbitAngle = eraAnchorAngle + branchSpread + localArc + angleJitter
-  const orbitRadiusX = screenOrbitRadiusX * (portraitMobile ? 0.52 : 1)
-  const orbitRadiusY = screenOrbitRadiusY * (portraitMobile ? 0.64 : 1)
-  const stepZ = getTimelineStepZ()
-  const constellationTilt = (eraT - 0.5) * (portraitMobile ? 0.74 : 1.05)
-  const orbitX =
-    Math.sin(orbitAngle) * orbitRadiusX * radiusJitterX +
-    Math.cos(eraAnchorAngle) * constellationTilt
-  const orbitY =
-    Math.cos(orbitAngle) * orbitRadiusY * radiusJitterY +
-    Math.sin(eraAnchorAngle) * constellationTilt +
-    verticalJitter
-  const fieldX =
-    (getStarHash(index, 2309) - 0.5) *
-    orbitRadiusX *
-    (portraitMobile ? 1.64 : 2.08)
-  const fieldY =
-    (getStarHash(index, 2671) - 0.5) *
-    orbitRadiusY *
-    (portraitMobile ? 1.58 : 2.02)
-  const x = orbitX * 0.46 + fieldX * 0.74
-  const y = orbitY * 0.42 + fieldY * 0.76
-  const z = screenOrbitCenterZ - (index + depthJitter) * stepZ
-
-  return {
-    x,
-    y,
-    z,
-    orbitAngle,
-  }
-}
+$: if (sceneFrameSignature) scheduleSceneFrame()
 
 function getTimelineStarTarget(
   index: number,
@@ -298,333 +165,436 @@ function getTimelineStarTarget(
   currentViewMode: TimelineViewMode,
   isPortraitMobile: boolean,
 ) {
-  const offset = index - visualSelectedIndex
-  const depth = Math.abs(offset)
-  const anchor = getTimelineStarAnchor(index)
-  if (currentViewMode === 'map') {
-    if (!isPortraitMobile) {
-      const desktopTimelineStep = getTimelineStepZ() * mapDesktopTimelineDepthScale
-      const timelineSpan = Math.max(1, screens.length - 1) * desktopTimelineStep
-      const eraLane = (getEraHash(getScreenEraKey(index), 887) - 0.5) * mapDesktopLaneSpread
-      const localJitterX = (getStarHash(index, 4567) - 0.5) * 28
-      const localJitterY = (getStarHash(index, 4889) - 0.5) * 38
-      const localDepth = (getStarHash(index, 6043) - 0.5) * 26
-
-      return {
-        x: -timelineSpan / 2 + index * desktopTimelineStep + anchor.x * 2.8 + localJitterX,
-        y: anchor.y * 17 + eraLane + localJitterY,
-        z: localDepth + anchor.x * 1.6,
-        pitch: 0,
-        yaw: 0,
-        roll: 0,
-        scale: 10.4,
-        depth,
-      }
-    }
-
-    const responsiveXScale = mapStarXScale * 0.68
-    const responsiveLaneSpread = mapEraLaneSpread * 0.58
-    const eraLane = (getEraHash(getScreenEraKey(index), 887) - 0.5) * responsiveLaneSpread
-    const localJitter = (getStarHash(index, 4567) - 0.5) * 12
-    const localDepth = (getStarHash(index, 6043) - 0.5) * 22
-
-    return {
-      x: anchor.x * responsiveXScale + anchor.y * 0.72 + eraLane + localJitter,
-      y: screenOrbitCenterZ - index * getTimelineStepZ() * mapTimelineDepthScale + mapPortraitVerticalOffset,
-      z: localDepth + anchor.x * 1.8,
-      pitch: 0,
-      yaw: 0,
-      roll: 0,
-      scale: isPortraitMobile ? 8.2 : 10.4,
-      depth,
-    }
-  }
-
-  const cameraTimelinePosition = getCameraTimelinePosition(visualSelectedIndex)
-  const cameraLocalX = cameraTimelinePosition[0] - railPosition[0]
-  const cameraLocalY = cameraTimelinePosition[1] - railPosition[1]
-  const cameraLocalZ = cameraTimelinePosition[2] - railPosition[2]
-  const deltaX = cameraLocalX - anchor.x
-  const deltaZ = cameraLocalZ - anchor.z
-  const distanceToCamera = Math.max(1, Math.hypot(deltaX, deltaZ))
-  const yaw = Math.atan2(deltaX, deltaZ) * 0.84
-  const pitch = Math.atan2(anchor.y - cameraLocalY, distanceToCamera) * 0.58
-  const depthScale =
-    currentViewMode === 'map' ? 1 : Math.max(0.56, 1 - depth * 0.045)
-
-  return {
-    x: anchor.x,
-    y: anchor.y,
-    z: anchor.z,
-    pitch,
-    yaw,
-    roll: Math.sin(anchor.orbitAngle) * 0.04,
-    scale: (isPortraitMobile ? 0.82 : 1) * depthScale,
-    depth,
-  }
+  return computeTimelineStarTarget(
+    graph,
+    index,
+    visualSelectedIndex,
+    currentViewMode,
+    isPortraitMobile,
+  )
 }
 
-function syncProjectedStarPositions() {
-  if (!camera || !starRail || typeof window === 'undefined') return
-
-  camera.updateMatrixWorld(true)
-  camera.updateProjectionMatrix()
-  world?.updateMatrixWorld(true)
-  starRail.updateMatrixWorld(true)
-
-  const positions = timelineStarIndexes
-    .map(index => {
-      const star = timelineStarTargets[index]
-      if (!star) return null
-
-      projectedStarPosition.set(star.x, star.y, star.z)
-      projectedStarPosition.applyMatrix4(starRail.matrixWorld)
-      projectedStarPosition.project(camera)
-
-      const visible =
-        projectedStarPosition.z > -1 &&
-        projectedStarPosition.z < 1 &&
-        Math.abs(projectedStarPosition.x) <= 1.26 &&
-        Math.abs(projectedStarPosition.y) <= 1.26
-      const projectable = projectedStarPosition.z > -1 && projectedStarPosition.z < 1
-      const targetSize = Math.max(
-        portraitMobile ? 42 : 46,
-        Math.min(
-          portraitMobile ? 82 : 90,
-          (portraitMobile ? 56 : 62) *
-            star.scale *
-            getTimelineStarHitScale(index, Boolean(screens[index]?.isKeyEvent)),
-        ),
-      )
-
-      return {
-        index,
-        x: (projectedStarPosition.x + 1) * 50,
-        y: (1 - projectedStarPosition.y) * 50,
-        size: projectable ? targetSize : 0,
-        visible,
-        eraKey: screens[index]?.eraKey ?? 'unknown',
-        isKeyEvent: Boolean(screens[index]?.isKeyEvent),
-      }
-    })
-    .filter((position): position is TimelineStarScreenPosition => position !== null)
-
-  const signature = positions
-    .map(position => `${position.index}:${position.x.toFixed(1)}:${position.y.toFixed(1)}:${position.size.toFixed(1)}:${position.visible ? 1 : 0}`)
-    .join('|')
-
-  if (signature === lastProjectedStarPositionSignature) return
-  lastProjectedStarPositionSignature = signature
-  dispatch('starpositions', { positions })
+function syncViewportMode(width: number, height: number) {
+  if (width <= 0 || height <= 0) return
+  const vw = typeof window !== 'undefined' ? window.innerWidth : width
+  const vh = typeof window !== 'undefined' ? window.innerHeight : height
+  portraitMobile = vw <= 760 && vh > vw
+  if (portraitMobile) {
+    layoutMode = 'mobile-portrait'
+  } else if (vw <= 960 && vh <= 560) {
+    layoutMode = 'mobile-landscape'
+  } else {
+    layoutMode = 'desktop'
+  }
+  viewportAspect = Math.max(0.4, width / height)
 }
-
-onMount(() => {
-  syncViewportMode(canvasSize.current.width, canvasSize.current.height)
-  const unsubscribeCanvasSize = canvasSize.subscribe(({ width, height }) => {
-    syncViewportMode(width, height)
-    scheduleSceneFrame()
-  })
-  let initialFrame = window.requestAnimationFrame(() => {
-    initialFrame = window.requestAnimationFrame(scheduleSceneFrame)
-  })
-
-  return () => {
-    window.cancelAnimationFrame(initialFrame)
-    unsubscribeCanvasSize()
-  }
-})
-
-useTask(delta => {
-  const ambientOrbitAvailable = viewMode === 'map' && ambientOrbitEnabled
-  const shouldAdvanceAmbientOrbit = ambientOrbitAvailable && !input.active
-  const targetTravelEffectStrength = viewMode === 'travel'
-    ? clampValue(travelEffectStrength, 0, 1)
-    : 0
-  const travelEffectSettling =
-    Math.abs(targetTravelEffectStrength - currentTravelEffectStrength) > 0.002
-  if (
-    (!sceneFramePending && !shouldAdvanceAmbientOrbit && !travelEffectSettling) ||
-    !camera ||
-    !starRail
-  ) return
-  if (shouldAdvanceAmbientOrbit) ambientMapOrbitTime += Math.min(delta, 0.05)
-  const travelEffectEase = 1 - Math.exp(-Math.min(delta, 0.05) * 5.4)
-  currentTravelEffectStrength +=
-    (targetTravelEffectStrength - currentTravelEffectStrength) * travelEffectEase
-  if (Math.abs(targetTravelEffectStrength - currentTravelEffectStrength) <= 0.002) {
-    currentTravelEffectStrength = targetTravelEffectStrength
-  }
-
-  const selectedIndex = Number.isFinite(input.wheel) ? input.wheel : 0
-  const targetCameraPosition = getCameraTimelinePosition(selectedIndex)
-
-  if (camera) {
-    if (viewMode === 'map') {
-      const currentMapCameraFrame = getTimelineMapCameraFrame()
-      const currentMapCameraPosition = getTimelineMapCameraPosition(currentMapCameraFrame)
-      camera.position.set(currentMapCameraPosition[0], currentMapCameraPosition[1], currentMapCameraPosition[2])
-      camera.rotation.set(0, 0, 0)
-      if (camera instanceof OrthographicCamera) {
-        camera.left = -currentMapCameraFrame.width / 2
-        camera.right = currentMapCameraFrame.width / 2
-        camera.top = currentMapCameraFrame.height / 2
-        camera.bottom = -currentMapCameraFrame.height / 2
-        camera.zoom = 1
-        camera.updateProjectionMatrix()
-      }
-    } else {
-      camera.position.set(targetCameraPosition[0], targetCameraPosition[1], targetCameraPosition[2])
-      camera.rotation.set(
-        0,
-        0,
-        -input.panX * 0.012 - currentTravelEffectStrength * 0.007,
-      )
-      if (camera instanceof PerspectiveCamera) {
-        const nextFov = cameraFov + currentTravelEffectStrength * 8
-        if (Math.abs(camera.fov - nextFov) > 0.01) {
-          camera.fov = nextFov
-          camera.updateProjectionMatrix()
-        }
-      }
-    }
-  }
-
-  if (world) {
-    world.rotation.set(0, 0, 0)
-    world.position.set(0, 0, 0)
-  }
-
-  if (starColumn) {
-    starColumn.position.set(...starColumnPosition)
-    starColumn.rotation.set(Math.PI / 2, 0, 0)
-    starColumn.scale.set(
-      starColumnScale[0] * (1 - currentTravelEffectStrength * 0.05),
-      starColumnScale[1] * (1 + currentTravelEffectStrength * 1.45),
-      starColumnScale[2] * (1 - currentTravelEffectStrength * 0.04),
-    )
-  }
-
-  if (starRail) {
-    const ambientPitch = ambientOrbitAvailable ? Math.sin(ambientMapOrbitTime * 0.09) * 0.035 : 0
-    const ambientYaw = ambientOrbitAvailable ? Math.sin(ambientMapOrbitTime * 0.12 + 0.55) * 0.22 : 0
-    const targetRailRotationX = viewMode === 'map' ? -getMapOrbitY() * mapOrbitMaxPitch + ambientPitch : 0
-    const targetRailRotationY = viewMode === 'map' ? getMapOrbitX() * mapOrbitMaxYaw + ambientYaw : 0
-
-    starRail.rotation.set(targetRailRotationX, targetRailRotationY, 0)
-    starRail.position.set(...railPosition)
-  }
-
-  syncProjectedStarPositions()
-  sceneFramePending = false
-  if (
-    shouldAdvanceAmbientOrbit ||
-    Math.abs(targetTravelEffectStrength - currentTravelEffectStrength) > 0.002
-  ) scheduleSceneFrame()
-}, { autoInvalidate: false })
 
 function scheduleSceneFrame() {
   sceneFramePending = true
-  invalidate()
+  if (typeof window !== 'undefined' && context && !frameHandle) {
+    frameHandle = window.requestAnimationFrame(tick)
+  }
 }
+
+function paintFrame(now: number) {
+  if (!context || !chrBank || !cockpitChr || stageWidth <= 1 || stageHeight <= 1) {
+    return
+  }
+
+  const delta = lastFrameAt ? Math.min(0.05, (now - lastFrameAt) / 1000) : 0.016
+  lastFrameAt = now
+
+  const ambientOrbitAvailable = viewMode === 'map' && ambientOrbitEnabled
+  const shouldAdvanceAmbientOrbit = ambientOrbitAvailable && !input.active
+  if (shouldAdvanceAmbientOrbit) ambientMapOrbitTime += delta
+  if (ambientOrbitEnabled) animationTime += delta
+
+  if (viewMode === 'travel') {
+    stepTimelineShipFlight({
+      ship,
+      graph,
+      control: shipControl,
+      delta,
+      autopilotActive: autopilotEnabled,
+      autopilotTargetIndex,
+      autopilotPhase,
+    })
+    stepCourseInteractions(
+      ship,
+      courseLayout,
+      animationTime,
+      delta,
+      autopilotEnabled,
+    )
+  }
+
+  const speedStrength = Math.min(1, Math.abs(ship.speed) / 42)
+  const targetTravelEffectStrength =
+    viewMode === 'travel'
+      ? clampSceneValue(
+          Math.max(
+            travelEffectStrength,
+            speedStrength * 0.72,
+            ship.ringBoostFlash * 0.85,
+            ship.retrocausalJumpFlash,
+          ),
+          0,
+          1,
+        )
+      : 0
+  currentTravelEffectStrength +=
+    (targetTravelEffectStrength - currentTravelEffectStrength) *
+    (1 - Math.exp(-delta * 5.4))
+  if (
+    Math.abs(targetTravelEffectStrength - currentTravelEffectStrength) <= 0.002
+  ) {
+    currentTravelEffectStrength = targetTravelEffectStrength
+  }
+
+  const temporalActive = stepTimelineTemporalState(
+    temporalState,
+    delta,
+    currentTravelEffectStrength,
+    viewMode,
+    ambientOrbitEnabled,
+  )
+
+  const nearestNode = graph.nodes[ship.nearestNodeIndex]
+  const localCorruption = clampSceneValue(
+    (nearestNode?.corruptionLevel ?? 0.2) * 0.6 +
+      currentTravelEffectStrength * 0.4 +
+      ship.shieldFlash * 0.75 +
+      ship.retrocausalJumpFlash * 0.6,
+    0,
+    1,
+  )
+  const faultTick = ambientOrbitEnabled
+    ? Math.floor(animationTime * faultFps)
+    : null
+  chrBank.updateVram(faultTick, faultSettings, localCorruption)
+  cockpitChr.updateChrome(faultTick, faultSettings, localCorruption)
+
+  const mapFrame = getTimelineMapCameraFrame(
+    input,
+    portraitMobile,
+    viewportAspect,
+  )
+  const mapCamPos = getTimelineMapCameraPosition(mapFrame, input)
+  const projectWorld = createTimelineProjector({
+    viewMode,
+    stageWidth,
+    stageHeight,
+    ship,
+    travelFov: cameraFov + currentTravelEffectStrength * 8,
+    mapCamPos,
+    mapFrame,
+  })
+
+  context.clearRect(0, 0, stageWidth, stageHeight)
+  context.imageSmoothingEnabled = false
+
+  paintTimelineParticles(context, chrBank, particles, {
+    viewMode,
+    ship,
+    columnScale: [
+      starColumnScale[0] * (1 - currentTravelEffectStrength * 0.05),
+      starColumnScale[1] * (1 + currentTravelEffectStrength * 1.45),
+      starColumnScale[2] * (1 - currentTravelEffectStrength * 0.04),
+    ],
+    travelEffectStrength: currentTravelEffectStrength,
+    projectWorld,
+  })
+
+  const ambientPitch = ambientOrbitAvailable
+    ? Math.sin(ambientMapOrbitTime * 0.09) * 0.035
+    : 0
+  const ambientYaw = ambientOrbitAvailable
+    ? Math.sin(ambientMapOrbitTime * 0.12 + 0.55) * 0.22
+    : 0
+  const mapOrbitX = clampSceneValue(
+    Number.isFinite(input?.mapOrbitX) ? input.mapOrbitX : 0,
+    -1,
+    1,
+  )
+  const mapOrbitY = clampSceneValue(
+    Number.isFinite(input?.mapOrbitY) ? input.mapOrbitY : 0,
+    -1,
+    1,
+  )
+  const railRotX =
+    viewMode === 'map'
+      ? -mapOrbitY * TIMELINE_SCENE_CONSTANTS.mapOrbitMaxPitch + ambientPitch
+      : 0
+  const railRotY =
+    viewMode === 'map'
+      ? mapOrbitX * TIMELINE_SCENE_CONSTANTS.mapOrbitMaxYaw + ambientYaw
+      : 0
+  const cosRailX = Math.cos(railRotX)
+  const sinRailX = Math.sin(railRotX)
+  const cosRailY = Math.cos(railRotY)
+  const sinRailY = Math.sin(railRotY)
+
+  const rotateMapPoint = (p: Vec3): Vec3 => {
+    if (viewMode !== 'map') return p
+    const y1 = p[1] * cosRailX - p[2] * sinRailX
+    const z1 = p[1] * sinRailX + p[2] * cosRailX
+    const x2 = p[0] * cosRailY + z1 * sinRailY
+    const z2 = -p[0] * sinRailY + z1 * cosRailY
+    return [x2, y1, z2]
+  }
+
+  const projectedByIndex = new Map<number, TimelineProjectedWorld>()
+  const projectedStars: Array<{
+    index: number
+    x: number
+    y: number
+    depthZ: number
+    unitPx: number
+  }> = []
+  const screenPositions: TimelineStarScreenPosition[] = []
+
+  for (let index = 0; index < graph.nodes.length; index++) {
+    const node = graph.nodes[index]
+    const star = timelineStarTargets[index]
+    if (!node || !star) continue
+    const worldPt = rotateMapPoint([star.x, star.y, star.z])
+    const projected = projectWorld(worldPt)
+    projectedByIndex.set(index, projected)
+
+    const inFrame =
+      projected.visible &&
+      Math.abs(projected.ndcX) <= 1.26 &&
+      Math.abs(projected.ndcY) <= 1.26
+
+    screenPositions.push({
+      index,
+      x: (projected.ndcX + 1) * 50,
+      y: (1 - projected.ndcY) * 50,
+      size: projected.visible
+        ? computeStarHitSize(index, star.scale, node.isKeyEvent, portraitMobile)
+        : 0,
+      visible: inFrame,
+      eraKey: node.eraKey,
+      isKeyEvent: node.isKeyEvent,
+    })
+
+    if (inFrame) {
+      projectedStars.push({
+        index,
+        x: projected.x,
+        y: projected.y,
+        depthZ: projected.depthZ,
+        unitPx: star.scale * projected.pixelsPerUnit,
+      })
+    }
+  }
+
+  // Project live ship position onto the 2D Tree-Root Overview map
+  const nearestTarget = timelineStarTargets[ship.nearestNodeIndex]
+  const mapShipPoint =
+    viewMode === 'map' && nearestTarget
+      ? projectWorld(
+          rotateMapPoint([nearestTarget.x, nearestTarget.y, nearestTarget.z]),
+        )
+      : null
+
+  // Draw glowing 3D spacetime root lanes & 2D tree-root curves + retrocausal arcs
+  paintSpacetimeTreeEdges(context, graph, projectedByIndex, {
+    viewMode,
+    activeBranchId: ship.activeBranchId,
+    animationTime,
+    ship,
+    mapShipPoint,
+  })
+
+  // Draw branch labels on 2D Tree-Root Overview
+  if (viewMode === 'map') {
+    context.save()
+    context.font = 'bold 8px monospace'
+    context.textAlign = 'center'
+    for (const label of graph.branchLabels) {
+      const rawPt: Vec3 = portraitMobile
+        ? [label.mapPos[1] * 1.15, -label.mapPos[0] * 0.85, label.mapPos[2]]
+        : label.mapPos
+      const pt = projectWorld(rotateMapPoint(rawPt))
+      if (!pt.visible) continue
+      context.fillStyle = label.color
+      context.globalAlpha = 0.88
+      context.fillText(label.label.toUpperCase(), Math.round(pt.x), Math.round(pt.y))
+    }
+    context.restore()
+  }
+
+  // Unified SNES Super FX 3D flat-shaded polygons + 64x64 CHR celestial landmarks
+  if (viewMode === 'travel') {
+    paintSuperFxCourseAndBodies(context, chrBank, courseLayout, projectedStars, {
+      graph,
+      screens,
+      activeStarIntensities,
+      visitedSet: visitedScreenIndexSet,
+      ship,
+      stageWidth,
+      stageHeight,
+      travelFov: cameraFov + currentTravelEffectStrength * 8,
+      animationTime,
+      corruptionIntensity: localCorruption,
+      faultTick,
+    })
+  } else {
+    projectedStars.sort((a, b) => b.depthZ - a.depthZ)
+    context.save()
+    context.globalCompositeOperation = 'lighter'
+    for (const { index, x, y, unitPx } of projectedStars) {
+      const node = graph.nodes[index]
+      if (!node) continue
+      paintChrBodySprite(
+        context,
+        chrBank,
+        node,
+        screens[index],
+        x,
+        y,
+        unitPx,
+        activeStarIntensities[index] ?? 0,
+        visitedScreenIndexSet.has(index),
+        animationTime,
+      )
+    }
+    context.restore()
+  }
+
+  // Temporal effects (warp rings, time echoes, arrival pulse, era rift, flares)
+  paintTimelineTemporalEffects(context, temporalState, {
+    cameraPosition: ship.pos,
+    target: timelineStarTargets[selectedScreenIndex] ?? null,
+    railPosition,
+    sceneScale,
+    autopilotPhase,
+    eraAccent: activeEraAccent,
+    viewMode,
+    motionEnabled: ambientOrbitEnabled,
+    portraitMobile,
+    projectWorld,
+  })
+
+  // Open-canopy SNES Star Fox / Wing Commander pixel-art CHR HUD (first-person mode)
+  if (viewMode === 'travel' && showCockpitChrome) {
+    cockpitChr.paintCockpitChrome(context, {
+      width: stageWidth,
+      height: stageHeight,
+      layoutMode,
+      ship,
+      graph,
+      courseObjects: courseLayout.objects,
+      isBoosting:
+        shipControl.boosting ||
+        travelEffectStrength > 0.75 ||
+        ship.ringBoostSpeed > 4,
+      autopilotEnabled,
+      corruptionIntensity: localCorruption,
+      eraAccent: TIMELINE_BRANCH_COLORS[ship.activeBranchId] ?? activeEraAccent,
+    })
+  }
+
+  const signature = screenPositions
+    .map(
+      p =>
+        `${p.index}:${p.x.toFixed(1)}:${p.y.toFixed(1)}:${p.size.toFixed(1)}:${p.visible ? 1 : 0}`,
+    )
+    .join('|')
+  if (signature !== lastProjectedStarPositionSignature) {
+    lastProjectedStarPositionSignature = signature
+    dispatch('starpositions', { positions: screenPositions })
+  }
+
+  const shipSyncSig = `${ship.nearestNodeIndex}|${ship.activeBranchId}|${ship.lockedRetrocausalNodeIndex ?? -1}|${Math.round(ship.speed)}|${Math.round(ship.yaw * 10)}`
+  if (shipSyncSig !== lastShipSyncSignature) {
+    lastShipSyncSignature = shipSyncSig
+    dispatch('shipstate', {
+      nearestNodeIndex: ship.nearestNodeIndex,
+      activeBranchId: ship.activeBranchId,
+      lockedRetrocausalNodeIndex: ship.lockedRetrocausalNodeIndex,
+      speed: ship.speed,
+      yaw: ship.yaw,
+    })
+  }
+
+  sceneFramePending =
+    ambientOrbitEnabled ||
+    shouldAdvanceAmbientOrbit ||
+    temporalActive ||
+    Math.abs(ship.speed) > 0.05 ||
+    ship.retrocausalJumpFlash > 0.01 ||
+    Math.abs(targetTravelEffectStrength - currentTravelEffectStrength) > 0.002
+}
+
+function tick(now: number) {
+  frameHandle = 0
+  if (!context || !chrBank) return
+  if (now - lastPaintAt >= frameInterval - 1 || !ambientOrbitEnabled) {
+    paintFrame(now)
+    lastPaintAt = now
+  }
+  if (sceneFramePending) frameHandle = window.requestAnimationFrame(tick)
+}
+
+onMount(() => {
+  if (!canvas) return
+  context = canvas.getContext('2d', { alpha: true })
+  if (!context) {
+    console.error('The timeline stage could not initialize Canvas 2D.')
+    return
+  }
+
+  chrBank = createTimelineChrBank()
+  cockpitChr = createTimelineCockpitChr()
+
+  const sizeCanvas = () => {
+    if (!canvas || !context) return
+    const { width, height } = canvas.getBoundingClientRect()
+    if (width <= 0 || height <= 0) return
+    syncViewportMode(width, height)
+    const scale = Math.min(1, maxStageEdge / Math.max(width, height, 1))
+    stageWidth = Math.max(1, Math.round(width * scale))
+    stageHeight = Math.max(1, Math.round(height * scale))
+    canvas.width = stageWidth
+    canvas.height = stageHeight
+    context.imageSmoothingEnabled = false
+    scheduleSceneFrame()
+  }
+
+  sizeCanvas()
+  const resizeObserver = new ResizeObserver(sizeCanvas)
+  resizeObserver.observe(canvas)
+
+  const unsubscribeFaults = portalChrFaultSettings.subscribe(settings => {
+    faultSettings = settings
+    scheduleSceneFrame()
+  })
+
+  return () => {
+    unsubscribeFaults()
+    resizeObserver.disconnect()
+    if (frameHandle) window.cancelAnimationFrame(frameHandle)
+    frameHandle = 0
+  }
+})
 </script>
 
-<T.OrthographicCamera
-  bind:ref={mapCamera}
-  manual={true}
-  position={mapCameraPosition}
-  rotation={[0, 0, 0]}
-  left={-mapCameraFrame.width / 2}
-  right={mapCameraFrame.width / 2}
-  top={mapCameraFrame.height / 2}
-  bottom={-mapCameraFrame.height / 2}
-  zoom={1}
-  near={0.1}
-  far={1600}
-/>
-<T.PerspectiveCamera
-  bind:ref={travelCamera}
-  position={activeCameraPosition}
-  fov={cameraFov}
-/>
+<canvas
+  bind:this={canvas}
+  class="timeline-chr-canvas"
+  aria-hidden="true"
+></canvas>
 
-<T.Group bind:ref={world} position={[0, 0, 0]} scale={[sceneScale, sceneScale, sceneScale]}>
-  <T.Group bind:ref={starRail} position={railPosition}>
-    {#each screens as screen, index}
-      {@const star = timelineStarTargets[index]}
-      {@const starVisual = timelineStarVisuals[index]}
-      {#if star && starVisual}
-      <T.Group position={[star.x, star.y, star.z]} scale={[star.scale, star.scale, star.scale]}>
-        {#if timelineOrbitTexture}
-          <T.Sprite scale={starVisual.orbitScale}>
-            <T.SpriteMaterial
-              map={timelineOrbitTexture}
-              color={starVisual.glowColor}
-              rotation={starVisual.orbitRotation}
-              opacity={starVisual.orbitOpacity}
-              transparent={true}
-              blending={additiveBlending}
-              depthWrite={false}
-            />
-          </T.Sprite>
-        {/if}
-        <T.Sprite scale={starVisual.coreScale}>
-          <T.SpriteMaterial
-            map={starVisual.texture}
-            color={starVisual.color}
-            rotation={starVisual.rotation}
-            transparent={true}
-            blending={additiveBlending}
-            depthWrite={false}
-          />
-        </T.Sprite>
-        <T.Sprite scale={starVisual.glowScale}>
-          <T.SpriteMaterial
-            map={starVisual.texture}
-            color={starVisual.glowColor}
-            rotation={starVisual.rotation}
-            transparent={true}
-            blending={additiveBlending}
-            depthWrite={false}
-          />
-        </T.Sprite>
-        <T.Sprite scale={starVisual.glintScale}>
-          <T.SpriteMaterial
-            map={starVisual.texture}
-            color="#ffffff"
-            rotation={starVisual.glintRotation}
-            transparent={true}
-            blending={additiveBlending}
-            depthWrite={false}
-          />
-        </T.Sprite>
-      </T.Group>
-      {/if}
-    {/each}
-  </T.Group>
-
-  <T.Group bind:ref={starColumn} position={starColumnPosition} scale={starColumnScale}>
-    <HomeIntroParticleField
-      {particles}
-      {input}
-      wheel={0}
-      scrollStep={effectScrollStepY}
-      scrollSpan={particleScrollSpan}
-      atmosphereReveal={1}
-      pointSizeScale={0.3}
-      motionEnabled={false}
-    />
-  </T.Group>
-</T.Group>
-
-<TimelineTemporalEffects
-  cameraPosition={activeCameraPosition}
-  target={timelineStarTargets[selectedScreenIndex] ?? null}
-  {railPosition}
-  {sceneScale}
-  effectStrength={travelEffectStrength}
-  {autopilotPhase}
-  eraAccent={getEraMarkerColor(screens[selectedScreenIndex]?.eraKey ?? 'unknown')}
-  viewMode={viewMode}
-  motionEnabled={ambientOrbitEnabled}
-  {portraitMobile}
-/>
+<style>
+  canvas.timeline-chr-canvas {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    image-rendering: pixelated;
+  }
+</style>

@@ -85,6 +85,7 @@ function paintMedia(
   y: number,
   width: number,
   height: number,
+  surfaceAspect: number,
 ) {
   if (!media) return
   const [sourceWidth, sourceHeight] =
@@ -95,9 +96,11 @@ function paintMedia(
         : [media.width, media.height]
   if (!sourceWidth || !sourceHeight) return
 
-  const scale = Math.max(width / sourceWidth, height / sourceHeight)
-  const cropWidth = width / scale
-  const cropHeight = height / scale
+  // Compute cover crop in the un-foreshortened screen plane so the media
+  // compresses horizontally in perspective along with the bezel sprite.
+  const scale = Math.max(surfaceAspect / sourceWidth, 1 / sourceHeight)
+  const cropWidth = surfaceAspect / scale
+  const cropHeight = 1 / scale
   ctx.imageSmoothingEnabled = true
   ctx.drawImage(
     media,
@@ -121,12 +124,13 @@ function paintScreen(
   rect: NonNullable<ReturnType<typeof getPortalScreenRect>>,
 ) {
   const { width: bezelWidth, height: bezelHeight, inset } = layout.screen
-  const insetX =
-    (rect.width * inset) / (rect.portrait ? bezelHeight : bezelWidth)
-  const insetY =
-    (rect.height * inset) / (rect.portrait ? bezelWidth : bezelHeight)
+  const frameWidth = rect.portrait ? bezelHeight : bezelWidth
+  const frameHeight = rect.portrait ? bezelWidth : bezelHeight
+  const insetX = (rect.width * inset) / frameWidth
+  const insetY = (rect.height * inset) / frameHeight
   const mediaWidth = rect.width - insetX * 2
   const mediaHeight = rect.height - insetY * 2
+  const surfaceAspect = (frameWidth - inset * 2) / (frameHeight - inset * 2)
   const hover =
     index === scene.activeScreenIndex && !rect.portrait ? scene.hoverBlend : 0
 
@@ -153,10 +157,19 @@ function paintScreen(
     insetY,
     mediaWidth,
     mediaHeight,
+    surfaceAspect,
   )
   if (scene.video && hover > 0) {
     ctx.globalAlpha = opacity * hover
-    paintMedia(ctx, scene.video, insetX, insetY, mediaWidth, mediaHeight)
+    paintMedia(
+      ctx,
+      scene.video,
+      insetX,
+      insetY,
+      mediaWidth,
+      mediaHeight,
+      surfaceAspect,
+    )
   }
 
   if (hover < 0.995) {

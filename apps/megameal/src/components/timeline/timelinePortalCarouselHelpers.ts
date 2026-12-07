@@ -1,4 +1,7 @@
-import { type TimelineCarouselInput, clamp } from './timelinePortalCarouselModel'
+import {
+  type TimelineCarouselInput,
+  clamp,
+} from './timelinePortalCarouselModel'
 import {
   applyTimelineCameraDrag,
   isPointInsideTimelineShell,
@@ -71,11 +74,11 @@ export function getTimelineViewModeInstructions(
   autopilotEnabled: boolean,
 ): string {
   if (isMapMode) {
-    return 'Select a star to inspect an article. Drag to rotate, scroll to zoom; use the arrow controls to pan.'
+    return '2D Tree-Root Overview. Click a node to inspect or jump; drag to orbit, scroll to zoom.'
   }
   return autopilotEnabled
-    ? 'Autopilot is roaming between records, holding for 20 seconds at each destination. Pause or boost from the flight controls below.'
-    : 'Manual flight. Scroll, drag, or use the slider; re-enable autopilot from the flight controls below.'
+    ? 'Autopilot cruising spacetime branches. Use WASD/Arrows or drag canopy to take 6DOF helm.'
+    : '6DOF Helm: W/S thrust, A/D turn, Q/E pitch, R/F strafe, Space brake, Shift boost, J jump rifts, M map.'
 }
 
 export interface TimelineGestureControllerOptions {
@@ -86,6 +89,12 @@ export interface TimelineGestureControllerOptions {
   pauseAutopilotPreserveBoost: () => void
   resetWheelVelocity: () => void
   applyPositionDelta: (deltaY: number, wheelDistance: number) => void
+  onTravelDrag?: (
+    deltaX: number,
+    deltaY: number,
+    width: number,
+    height: number,
+  ) => void
   clearSelectedStar: () => void
   onPanningChange: (panning: boolean) => void
 }
@@ -162,15 +171,20 @@ export function createTimelineGestureController(
     lastPanClientY = event.clientY
     updateTimelinePointer(options.input, shell, event.clientX, event.clientY)
     options.pauseAutopilotPreserveBoost()
-    applyTimelineCameraDrag(
-      options.input,
-      shell,
-      deltaX,
-      deltaY,
-      isMapMode,
-      isMapMode ? mapCameraPanLimit : travelCameraPanLimit,
-      mapOrbitLimit,
-    )
+    if (!isMapMode && options.onTravelDrag && shell) {
+      const bounds = shell.getBoundingClientRect()
+      options.onTravelDrag(deltaX, deltaY, bounds.width, bounds.height)
+    } else {
+      applyTimelineCameraDrag(
+        options.input,
+        shell,
+        deltaX,
+        deltaY,
+        isMapMode,
+        isMapMode ? mapCameraPanLimit : travelCameraPanLimit,
+        mapOrbitLimit,
+      )
+    }
   }
 
   function handleScenePointerUp(event: PointerEvent) {
@@ -210,7 +224,8 @@ export function createTimelineGestureController(
     const isMapMode = options.getIsMapMode()
     if (isMapMode && event.touches.length === 1) {
       const touch = event.touches[0]
-      if (!isPointInsideTimelineShell(shell, touch.clientX, touch.clientY)) return
+      if (!isPointInsideTimelineShell(shell, touch.clientX, touch.clientY))
+        return
 
       lastTouchCenterY = null
       lastTouchPanClientX = touch.clientX
@@ -333,7 +348,9 @@ export function bindTimelineWindowEvents(handlers: {
   onResize: () => void
 }): () => void {
   window.addEventListener('pointermove', handlers.onPointerMove)
-  window.addEventListener('touchstart', handlers.onTouchStart, { passive: false })
+  window.addEventListener('touchstart', handlers.onTouchStart, {
+    passive: false,
+  })
   window.addEventListener('touchmove', handlers.onTouchMove, { passive: false })
   window.addEventListener('touchend', handlers.onTouchEnd)
   window.addEventListener('touchcancel', handlers.onTouchEnd)

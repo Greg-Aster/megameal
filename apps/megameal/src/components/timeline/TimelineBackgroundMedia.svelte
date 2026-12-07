@@ -20,6 +20,8 @@ type TimelineBackgroundMediaPolicy =
 export let videoSrc = '/assets/banner/universbg0001-0121.webm'
 export let posterSrc = '/assets/banner/posters/universe-poster.webp'
 export let playbackRate = 0.25
+export let eraKey = 'ancient-epoch'
+export let tintColor = 'rgba(15, 23, 42, 0.22)'
 
 let container: HTMLDivElement | null = null
 let video: HTMLVideoElement | null = null
@@ -28,6 +30,28 @@ let mediaState: TimelineBackgroundMediaState = 'poster'
 let mediaPolicy: TimelineBackgroundMediaPolicy = 'pending'
 let failureMessage = ''
 let playbackTimeout = 0
+let loadedVideoSrc = ''
+let mounted = false
+
+$: if (mounted && videoSrc !== loadedVideoSrc) {
+  loadedVideoSrc = videoSrc
+  if (!videoSrc) {
+    clearPlaybackTimeout()
+    video?.pause()
+    showVideo = false
+    mediaState = 'poster'
+  } else if (mediaPolicy !== 'reduced-motion') {
+    if (!showVideo) {
+      void startVideo()
+    } else if (video) {
+      void reloadVideoForEra()
+    }
+  }
+}
+
+$: if (video && mediaState === 'playing') {
+  syncPlaybackRate()
+}
 
 function clearPlaybackTimeout() {
   if (!playbackTimeout) return
@@ -56,17 +80,39 @@ function markUnavailable() {
     'Timeline background motion could not start. The still background remains available.'
 }
 
+async function reloadVideoForEra() {
+  if (!video || mediaPolicy === 'reduced-motion') return
+  mediaState = 'loading'
+  video.pause()
+  await tick()
+  if (!video) return
+  video.load()
+  syncPlaybackRate()
+  clearPlaybackTimeout()
+  playbackTimeout = window.setTimeout(markUnavailable, 15_000)
+  try {
+    await video.play()
+    markPlaying()
+  } catch {
+    // Still poster stays visible gracefully if autoplay or swap is interrupted
+    mediaState = 'poster'
+  }
+}
+
 async function startVideo() {
   if (
+    !videoSrc ||
     mediaPolicy === 'reduced-motion' ||
     mediaState === 'loading' ||
     mediaState === 'playing'
-  )
+  ) {
     return
+  }
 
   failureMessage = ''
   mediaState = 'loading'
   showVideo = true
+  loadedVideoSrc = videoSrc
   await tick()
 
   if (!video) {
@@ -95,6 +141,8 @@ export function start() {
 }
 
 onMount(() => {
+  mounted = true
+  loadedVideoSrc = videoSrc
   const reducedMotionQuery = window.matchMedia(
     '(prefers-reduced-motion: reduce)',
   )
@@ -156,6 +204,7 @@ onMount(() => {
   applyPolicy()
 
   return () => {
+    mounted = false
     cancelAutomaticStart()
     observer.disconnect()
     reducedMotionQuery.removeEventListener('change', applyPolicy)
@@ -169,23 +218,25 @@ onMount(() => {
 <div
   bind:this={container}
   class="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-  data-timeline-background-video="universe"
+  data-timeline-background-video={eraKey}
   data-timeline-background-media-state={mediaState}
   data-timeline-background-media-policy={mediaPolicy}
   aria-hidden="true"
 >
-  <img
-    class="h-full w-full object-cover brightness-[0.88] saturate-[1.12]"
-    src={posterSrc}
-    alt=""
-    loading="eager"
-    fetchpriority="high"
-    decoding="async"
-  />
+  {#key posterSrc}
+    <img
+      class="h-full w-full object-cover brightness-[0.82] saturate-[1.15] transition-opacity duration-700"
+      src={posterSrc}
+      alt=""
+      loading="eager"
+      fetchpriority="high"
+      decoding="async"
+    />
+  {/key}
   {#if showVideo}
     <video
       bind:this={video}
-      class={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${mediaState === 'playing' ? 'opacity-100' : 'opacity-0'} brightness-[0.88] saturate-[1.12]`}
+      class={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${mediaState === 'playing' ? 'opacity-100' : 'opacity-0'} brightness-[0.82] saturate-[1.15]`}
       muted
       loop
       playsinline
@@ -197,7 +248,10 @@ onMount(() => {
       <source src={videoSrc} type="video/webm" on:error={markUnavailable} />
     </video>
   {/if}
-  <div class="absolute inset-0 bg-slate-950/20"></div>
+  <div
+    class="absolute inset-0 transition-colors duration-700"
+    style={`background-color: ${tintColor}`}
+  ></div>
 </div>
 
 {#if mediaState === 'unavailable'}

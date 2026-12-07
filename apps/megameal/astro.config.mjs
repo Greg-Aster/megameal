@@ -167,7 +167,13 @@ export default defineConfig({
     // Pre-bundling these DOM-conditional lazy imports prevents an on-intent dev-server restart;
     // production stylesheet and runtime admission remains DOM-conditional in BaseLayout.astro.
     optimizeDeps: {
-      include: ['overlayscrollbars', 'photoswipe', 'photoswipe/lightbox'],
+      include: [
+        'overlayscrollbars',
+        'photoswipe',
+        'photoswipe/lightbox',
+        'three',
+        'three/examples/jsm/loaders/GLTFLoader.js',
+      ],
     },
     server: {
       cors: {

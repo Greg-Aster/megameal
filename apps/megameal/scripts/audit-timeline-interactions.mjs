@@ -12,7 +12,16 @@ function readSource(relativePath) {
 const carousel = readSource('src/components/timeline/TimelinePortalCarousel.svelte')
 const scene = readSource('src/components/timeline/TimelinePortalCarouselScene.svelte')
 const flightHud = readSource('src/components/timeline/TimelineFlightHud.svelte')
-const temporalEffects = readSource('src/components/timeline/TimelineTemporalEffects.svelte')
+const temporalEffects = readSource('src/components/timeline/timelineTemporalEffects.ts')
+const starChr = readSource('src/components/timeline/timelineStarChr.ts')
+const starVisuals = readSource('src/components/timeline/timelineStarVisuals.ts')
+const spacetimeGraph = readSource('src/components/timeline/timelineSpacetimeGraph.ts')
+const shipFlight = readSource('src/components/timeline/timelineShipFlight.ts')
+const cockpitChr = readSource('src/components/timeline/timelineCockpitChr.ts')
+const superFx3d = readSource('src/components/timeline/timelineSuperFx3d.ts')
+const courseObjects = readSource('src/components/timeline/timelineCourseObjects.ts')
+const eraMedia = readSource('src/components/timeline/timelineEraMedia.ts')
+const backgroundMedia = readSource('src/components/timeline/TimelineBackgroundMedia.svelte')
 const flight = readSource('src/components/timeline/timelinePortalFlight.ts')
 const presentation = readSource('src/components/timeline/timelinePortalPresentation.ts')
 const progress = readSource('src/components/timeline/timelinePortalProgress.ts')
@@ -116,22 +125,53 @@ if (
 }
 
 if (
-  !scene.includes('TimelineTemporalEffects') ||
-  !scene.includes('motionEnabled={ambientOrbitEnabled}') ||
-  !temporalEffects.includes('<T.RingGeometry') ||
+  !scene.includes('paintTimelineTemporalEffects') ||
+  !scene.includes('motionEnabled: ambientOrbitEnabled') ||
+  !temporalEffects.includes('strokeRetroRing(') ||
   !temporalEffects.includes('getWarpRing(') ||
-  !temporalEffects.includes('getArrivalPulse()') ||
+  !temporalEffects.includes('getArrivalPulse(') ||
   !temporalEffects.includes('getEraRift(') ||
   !temporalEffects.includes('getTimeEcho(') ||
   !temporalEffects.includes('getBackgroundFlare(') ||
   !temporalEffects.includes("autopilotPhase === 'dwell'") ||
-  !temporalEffects.includes('eraAccent !== observedEraAccent') ||
+  !temporalEffects.includes('eraAccent !== state.observedEraAccent') ||
   temporalEffects.includes('requestAnimationFrame') ||
   temporalEffects.includes('setTimeout') ||
   !flightHud.includes('data-timeline-temporal-lens') ||
   !flightStyles.includes('@keyframes timeline-temporal-lens-drift')
 ) {
   failures.push('time travel feedback must remain one render-only layer driven by canonical flight and era state')
+}
+
+for (const [label, source] of [
+  ['TimelinePortalCarousel.svelte', carousel],
+  ['TimelinePortalCarouselScene.svelte', scene],
+  ['timelineTemporalEffects.ts', temporalEffects],
+  ['timelineStarChr.ts', starChr],
+  ['timelineStarVisuals.ts', starVisuals],
+  ['timelinePortalPresentation.ts', presentation],
+  ['timelineSpacetimeGraph.ts', spacetimeGraph],
+  ['timelineShipFlight.ts', shipFlight],
+  ['timelineCockpitChr.ts', cockpitChr],
+  ['timelineSuperFx3d.ts', superFx3d],
+  ['timelineCourseObjects.ts', courseObjects],
+  ['timelineEraMedia.ts', eraMedia],
+]) {
+  if (source.includes('@threlte/core') || source.includes("from 'three'")) {
+    failures.push(`${label} must not import Threlte or Three.js`)
+  }
+}
+
+if (
+  !spacetimeGraph.includes('buildTimelineSpacetimeGraph') ||
+  !spacetimeGraph.includes('PRUNED_NODE_SPECS') ||
+  !shipFlight.includes('stepTimelineShipFlight') ||
+  !shipFlight.includes('startShipIdleAutopilotMonitor') ||
+  !cockpitChr.includes('paintCockpitChrome') ||
+  !eraMedia.includes('getTimelineEraMedia') ||
+  !backgroundMedia.includes('reloadVideoForEra')
+) {
+  failures.push('timeline must maintain its branching spacetime graph, free-turning ship flight, CHR cockpit chrome, and era-reactive background media')
 }
 
 if (
@@ -164,13 +204,13 @@ if (
 }
 
 if (
-  !scene.includes('defaultCamera.set(camera)') ||
-  !scene.includes('size: canvasSize') ||
-  !scene.includes('manual={true}') ||
-  !scene.includes("viewMode === 'map' ? mapCamera : travelCamera") ||
+  !scene.includes('createTimelineChrBank') ||
+  !scene.includes('portalChrFaultSettings') ||
+  !scene.includes("viewMode === 'map'") ||
+  !scene.includes('ResizeObserver(sizeCanvas)') ||
   !scene.includes('getTimelineStarTarget(index, input.wheel, viewMode, portraitMobile)')
 ) {
-  failures.push('the scene must own camera switching, canvas framing, and responsive target updates')
+  failures.push('the scene must own CHR rendering, camera switching, canvas framing, and responsive target updates')
 }
 
 if (

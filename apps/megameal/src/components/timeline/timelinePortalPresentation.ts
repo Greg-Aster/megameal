@@ -1,4 +1,3 @@
-import { ACESFilmicToneMapping, SRGBColorSpace, WebGLRenderer } from 'three'
 import type {
   TimelineCarouselInput,
   TimelineCarouselScreen,
@@ -30,20 +29,6 @@ type TimelineStarControl = TimelineStarScreenPosition & {
   screen: TimelineCarouselScreen
 }
 
-export function createTimelineRenderer(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({
-    canvas,
-    alpha: true,
-    antialias: true,
-    powerPreference: 'high-performance',
-  })
-  renderer.outputColorSpace = SRGBColorSpace
-  renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.08
-  renderer.setClearColor(0x000000, 0)
-  return renderer
-}
-
 export function getDesktopSelectedCardStyle(
   selectedPosition: TimelineStarScreenPosition | null,
   cardWidth: number,
@@ -67,16 +52,6 @@ export function getDesktopSelectedCardStyle(
     `--timeline-selected-offset-x: ${offsetX}`,
     `--timeline-selected-offset-y: ${offsetY}`,
   ].join('; ')
-}
-
-export function getTimelineMaxCanvasDpr() {
-  if (typeof window === 'undefined') return 1
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 1
-
-  const compactViewport = window.innerWidth <= 760 || window.innerHeight <= 640
-  const dprCap = compactViewport ? 1.5 : 2
-
-  return Math.min(Math.max(1, window.devicePixelRatio || 1), dprCap)
 }
 
 export function getTimelineStarControlStyle(

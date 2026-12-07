@@ -1,20 +1,27 @@
-import { Color } from 'three'
 import { hashHomeIntroUnit } from '../home/homeIntroSceneMath'
 import type { TimelineCarouselScreen } from './timelinePortalCarouselModel'
 import {
   type TimelineStarTextureVariant,
-  getTimelineStarTexture,
   timelineStarTextureVariantCount,
-} from './timelineStarTextures'
+} from './timelineStarChr'
 
 const starColor = '#67c7d6'
 const activeStarColor = '#dffbff'
 const starGlowColor = '#0891b2'
 const visitedStarColor = '#5eead4'
 const visitedStarGlowColor = '#22d3ee'
-const mixedStarColor = new Color()
-const mixedStarBaseColor = new Color()
-const mixedStarActiveColor = new Color(activeStarColor)
+
+function parseHexColor(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '')
+  const value = Number.parseInt(clean.slice(0, 6), 16)
+  return [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff]
+}
+
+function toHexByte(value: number) {
+  return Math.max(0, Math.min(255, Math.round(value)))
+    .toString(16)
+    .padStart(2, '0')
+}
 
 export function getTimelineStarHash(index: number, salt: number) {
   return Math.abs(hashHomeIntroUnit(index + salt))
@@ -153,11 +160,9 @@ function mixStarColor(baseColor: string, activeAmount: number) {
   if (activeAmount <= 0.01) return baseColor
   if (activeAmount >= 0.99) return activeStarColor
 
-  mixedStarBaseColor.set(baseColor)
-  mixedStarColor
-    .copy(mixedStarBaseColor)
-    .lerp(mixedStarActiveColor, activeAmount)
-  return `#${mixedStarColor.getHexString()}`
+  const [br, bg, bb] = parseHexColor(baseColor)
+  const [ar, ag, ab] = parseHexColor(activeStarColor)
+  return `#${toHexByte(br + (ar - br) * activeAmount)}${toHexByte(bg + (ag - bg) * activeAmount)}${toHexByte(bb + (ab - bb) * activeAmount)}`
 }
 
 function getTimelineStarSize(index: number, isKeyEvent: boolean) {
@@ -200,7 +205,7 @@ export function getTimelineStarVisual(
   return {
     color: mixStarColor(baseColor, activeAmount),
     glowColor: mixStarColor(baseGlowColor, activeAmount),
-    texture: getTimelineStarTexture(variant),
+    variant,
     coreScale: [
       0.58 * size * activeScale * keyScale * visitedScale * pulse,
       0.58 * size * activeScale * keyScale * visitedScale * pulse,
