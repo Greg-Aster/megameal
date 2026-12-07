@@ -54,7 +54,10 @@ import {
   startShipIdleAutopilotMonitor,
   triggerRetrocausalJump,
 } from './timelineShipFlight'
-import { buildTimelineSpacetimeGraph } from './timelineSpacetimeGraph'
+import {
+  type TimelineRealmId,
+  buildTimelineSpacetimeGraph,
+} from './timelineSpacetimeGraph'
 
 export let events: TimelinePortalEvent[] = []
 export let eraConfig: TimelinePortalEraConfig = {}
@@ -84,6 +87,7 @@ let hasInitializedBeginningPosition = false
 let hasMounted = false
 let prefersReducedMotion = false
 let runtimeActive = true
+let currentRealmId: TimelineRealmId = 'primordial-seam'
 let lockedRetrocausalNodeIndex: number | null = null
 let selectedRedactedIndex = -1
 const {
@@ -160,17 +164,12 @@ $: autopilotEnabled = $timelineFlight.autopilotEnabled
 $: autopilotPhase = $timelineFlight.autopilotPhase
 $: isAutopilotTraveling = autopilotEnabled && autopilotPhase === 'travel'
 $: travelEffectStrength = isBoosting ? 1 : isAutopilotTraveling ? 0.58 : 0
-$: activeRetrocausalNode =
-  lockedRetrocausalNodeIndex !== null
-    ? spacetimeGraph.nodes[lockedRetrocausalNodeIndex] ?? null
-    : selectedScreenIndex >= 0 &&
-        spacetimeGraph.nodes[selectedScreenIndex]?.retrocausalTargetIndex !== null
-      ? spacetimeGraph.nodes[selectedScreenIndex] ?? null
-      : null
-$: selectedRedactedNode =
-  selectedRedactedIndex >= 0
-    ? spacetimeGraph.nodes[selectedRedactedIndex] ?? null
+$: activeRetrocausalNode = lockedRetrocausalNodeIndex !== null
+  ? spacetimeGraph.nodes[lockedRetrocausalNodeIndex] ?? null
+  : selectedScreenIndex >= 0 && spacetimeGraph.nodes[selectedScreenIndex]?.retrocausalTargetIndex !== null
+    ? spacetimeGraph.nodes[selectedScreenIndex] ?? null
     : null
+$: selectedRedactedNode = selectedRedactedIndex >= 0 ? spacetimeGraph.nodes[selectedRedactedIndex] ?? null : null
 $: visitedSlugSet = new Set($timelineFlight.visitedSlugs)
 $: visitedScreenIndexes = sortedEvents.reduce<number[]>((indexes, event, index) => {
   if (visitedSlugSet.has(event.slug)) indexes.push(index)
@@ -396,16 +395,11 @@ function handleStarPositions(event: TimelineStarPositionEvent) {
 }
 
 function syncSelectedGuideLineAnchor() {
-  selectedCardAnchor = getTimelineSelectedCardAnchor(
-    shell,
-    displayedScreenIndex,
-    projectedStarPositions,
-  )
+  selectedCardAnchor = getTimelineSelectedCardAnchor(shell, displayedScreenIndex, projectedStarPositions)
 }
 
 function scheduleSelectedGuideLineSync() {
   if (!hasMounted || selectedGuideLineFrame) return
-
   selectedGuideLineFrame = window.requestAnimationFrame(() => {
     selectedGuideLineFrame = 0
     syncSelectedGuideLineAnchor()
@@ -420,9 +414,7 @@ function selectAutopilotTarget(index: number) {
 
 function getAutopilotTargetScreenPosition(index: number) {
   const target = projectedStarPositions.find(position => position.index === index)
-  return target
-    ? { x: target.x, y: target.y, projectable: target.size > 0 }
-    : null
+  return target ? { x: target.x, y: target.y, projectable: target.size > 0 } : null
 }
 
 function selectStar(index: number) {
@@ -455,16 +447,9 @@ function jumpRetrocausalRift() {
   }
 }
 
-function handleShipState(
-  event: CustomEvent<{
-    nearestNodeIndex: number
-    activeBranchId: string
-    lockedRetrocausalNodeIndex: number | null
-    speed: number
-    yaw: number
-  }>,
-) {
+function handleShipState(event: CustomEvent<{ nearestNodeIndex: number; activeBranchId: string; lockedRetrocausalNodeIndex: number | null; speed: number; yaw: number }>) {
   lockedRetrocausalNodeIndex = event.detail.lockedRetrocausalNodeIndex
+  currentRealmId = ship.currentRealmId
   if (!autopilotEnabled && viewMode === 'travel') {
     const idx = clamp(event.detail.nearestNodeIndex, 0, maxWheel)
     if (Math.abs(virtualWheel - idx) >= 0.5) {
@@ -522,11 +507,23 @@ function clearHoveredStar(index: number) {
   if (hoveredStarIndex === index) hoveredStarIndex = -1
 }
 
+function selectStage(realmId: TimelineRealmId) {
+  const firstNode = spacetimeGraph.nodes.find(n => n.realmId === realmId && !n.isRedacted)
+  if (!firstNode) return
+  pauseAutopilot({ preserveBoost: true })
+  placeShipAtNode(ship, spacetimeGraph, firstNode.index, true)
+  currentRealmId = realmId
+  virtualWheel = clamp(firstNode.index, 0, maxWheel)
+  updateScrollDrivenWheel()
+  selectedRedactedIndex = -1
+}
+
 function setTimelinePosition(value: number) {
   pauseAutopilot({ preserveBoost: true })
   virtualWheel = clamp(value, 0, maxWheel)
   updateScrollDrivenWheel()
   placeShipAtNode(ship, spacetimeGraph, Math.round(virtualWheel), true)
+  currentRealmId = ship.currentRealmId
 }
 
 onMount(() => {
@@ -683,7 +680,7 @@ onDestroy(() => {
     aria-hidden="true"
   ></div>
 
-  <TimelineConstellationOverlay lines={constellationLines} guideLine={selectedGuideLine} isOverview={isMapMode} />
+  <TimelineConstellationOverlay lines={isMapMode ? constellationLines : []} guideLine={selectedGuideLine} isOverview={isMapMode} />
 
   <div
     class="pointer-events-none absolute left-4 top-4 z-[6] hidden max-w-sm rounded-lg border border-cyan-100/15 bg-slate-950/70 px-4 py-3 font-mono text-slate-100 shadow-[0_0_1.4rem_rgba(8,145,178,0.14)] backdrop-blur-md md:block"
@@ -727,6 +724,7 @@ onDestroy(() => {
   <TimelineCockpitControls
     {isMapMode}
     {isBannerPresentation}
+    {currentRealmId}
     retrocausalNode={activeRetrocausalNode}
     {selectedRedactedNode}
     {isBoosting}
@@ -734,10 +732,11 @@ onDestroy(() => {
       pauseAutopilot({ preserveBoost: true })
       shipHelm.setTouchSteer(e.detail.x, e.detail.y, shipControl)
     }}
-    on:throttle={(e) => {
+    on:action={(e) => {
       pauseAutopilot({ preserveBoost: true })
-      shipHelm.setTouchThrottle(e.detail.value, shipControl)
+      shipControl.braking = e.detail.active
     }}
+    on:selectstage={(e) => selectStage(e.detail.realmId)}
     on:boost={(e) => timelineFlight.setBoostKeyHeld(e.detail.active)}
     on:jump={jumpRetrocausalRift}
     on:dismissredacted={() => { selectedRedactedIndex = -1 }}

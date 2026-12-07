@@ -19,10 +19,10 @@ export const TIMELINE_CAROUSEL_CONSTANTS = {
   keyboardWheelStep: 0.82,
   pageWheelStep: 1.64,
   clickAwayDragThreshold: 7,
-  cameraPanStep: 0.2,
+  cameraPanStep: 0.24,
   travelCameraPanLimit: 6.2,
-  mapCameraPanLimit: 1.18,
-  mapZoomMin: 0.55,
+  mapCameraPanLimit: 3.2,
+  mapZoomMin: 0.26,
   mapZoomMax: 2.8,
   mapZoomStep: 1.16,
   mapOrbitLimit: 1,
@@ -74,11 +74,11 @@ export function getTimelineViewModeInstructions(
   autopilotEnabled: boolean,
 ): string {
   if (isMapMode) {
-    return '2D Tree-Root Overview. Click a node to inspect or jump; drag to orbit, scroll to zoom.'
+    return 'Deep-Space Star Chart. Pan & zoom across the uncharted void; click any signal to jump.'
   }
   return autopilotEnabled
-    ? 'Autopilot cruising spacetime branches. Use WASD/Arrows or drag canopy to take 6DOF helm.'
-    : '6DOF Helm: W/S thrust, A/D turn, Q/E pitch, R/F strafe, Space brake, Shift boost, J jump rifts, M map.'
+    ? 'Autopilot drifting through vast space. Use WASD/Arrows or drag to explore freely.'
+    : 'Explore the void: WASD/Arrows or drag to drift, Shift boost, Space pause in silence, M star chart.'
 }
 
 export interface TimelineGestureControllerOptions {

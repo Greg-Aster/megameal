@@ -10,7 +10,15 @@ import {
   type TimelineCockpitChr,
   createTimelineCockpitChr,
 } from './timelineCockpitChr'
-import { buildTimelineCourseLayout } from './timelineCourseObjects'
+import {
+  createTimelineStageRuntime,
+  stepTimelineStageMechanics,
+} from './timelineLevelMechanics'
+import {
+  paintStageHudOverlay,
+  paintStageWorldMechanics,
+  shouldRenderStageNode,
+} from './timelineLevelRenderer'
 import { createTimelineParticles } from './timelineParticles'
 import type {
   TimelineCarouselInput,
@@ -26,22 +34,26 @@ import {
   clampSceneValue,
   computeStarHitSize,
   computeTimelineStarTarget,
+  createRealmBackdropCache,
   createTimelineProjector,
   getTimelineMapCameraFrame,
   getTimelineMapCameraPosition,
+  paintAmbientDeepSpaceEntities,
   paintChrBodySprite,
+  paintParallaxRealmBackdrop,
+  paintRealmPortalsAndShip,
   paintSpacetimeTreeEdges,
-  paintSuperFxCourseAndBodies,
   paintTimelineParticles,
 } from './timelineSceneRenderer'
 import {
   type ShipControlInput,
   type TimelineShipState,
-  stepCourseInteractions,
+  stepDeepSpaceEnvironment,
   stepTimelineShipFlight,
 } from './timelineShipFlight'
 import {
   TIMELINE_BRANCH_COLORS,
+  TIMELINE_REALMS,
   type TimelineSpacetimeGraph,
 } from './timelineSpacetimeGraph'
 import { type TimelineChrBank, createTimelineChrBank } from './timelineStarChr'
@@ -80,14 +92,14 @@ const dispatch = createEventDispatcher<{
   }
 }>()
 
-// Higher internal resolution so doubled 64x64 CHR sprites render crisply
 const maxStageEdge = 960
 const faultFps = 4
 const frameInterval = 1000 / 30
 
-const particles = createTimelineParticles(520, 2.18)
+const particles = createTimelineParticles(420, 2.18)
 const temporalState = createTimelineTemporalState()
-$: courseLayout = buildTimelineCourseLayout(graph)
+const stageRuntime = createTimelineStageRuntime()
+const backdrops = createRealmBackdropCache(() => scheduleSceneFrame())
 
 let canvas: HTMLCanvasElement | null = null
 let context: CanvasRenderingContext2D | null = null
@@ -138,40 +150,15 @@ $: if (
   scheduleSceneFrame()
 }
 $: sceneFrameSignature = [
-  input.wheel,
-  input.panX,
-  input.panY,
-  input.mapZoom,
-  input.mapOrbitX,
-  input.mapOrbitY,
-  input.active,
-  viewMode,
-  ambientOrbitEnabled,
-  autopilotEnabled,
-  autopilotTargetIndex,
-  travelEffectStrength,
-  selectedScreenIndex,
-  hoveredScreenIndex,
-  visitedScreenIndexes.join(','),
-  portraitMobile,
-  viewportAspect,
-  graph.nodes.length,
+  input.wheel, input.panX, input.panY, input.mapZoom, input.mapOrbitX, input.mapOrbitY,
+  input.active, viewMode, ambientOrbitEnabled, autopilotEnabled, autopilotTargetIndex,
+  travelEffectStrength, selectedScreenIndex, hoveredScreenIndex,
+  visitedScreenIndexes.join(','), portraitMobile, viewportAspect, graph.nodes.length,
 ].join('|')
 $: if (sceneFrameSignature) scheduleSceneFrame()
 
-function getTimelineStarTarget(
-  index: number,
-  visualSelectedIndex: number,
-  currentViewMode: TimelineViewMode,
-  isPortraitMobile: boolean,
-) {
-  return computeTimelineStarTarget(
-    graph,
-    index,
-    visualSelectedIndex,
-    currentViewMode,
-    isPortraitMobile,
-  )
+function getTimelineStarTarget(index: number, visualSelectedIndex: number, currentViewMode: TimelineViewMode, isPortraitMobile: boolean) {
+  return computeTimelineStarTarget(graph, index, visualSelectedIndex, currentViewMode, isPortraitMobile)
 }
 
 function syncViewportMode(width: number, height: number) {
@@ -179,13 +166,7 @@ function syncViewportMode(width: number, height: number) {
   const vw = typeof window !== 'undefined' ? window.innerWidth : width
   const vh = typeof window !== 'undefined' ? window.innerHeight : height
   portraitMobile = vw <= 760 && vh > vw
-  if (portraitMobile) {
-    layoutMode = 'mobile-portrait'
-  } else if (vw <= 960 && vh <= 560) {
-    layoutMode = 'mobile-landscape'
-  } else {
-    layoutMode = 'desktop'
-  }
+  layoutMode = portraitMobile ? 'mobile-portrait' : vw <= 960 && vh <= 560 ? 'mobile-landscape' : 'desktop'
   viewportAspect = Math.max(0.4, width / height)
 }
 
@@ -214,28 +195,35 @@ function paintFrame(now: number) {
       ship,
       graph,
       control: shipControl,
+      invertControls: stageRuntime.sauceInvertTimer > 0,
       delta,
       autopilotActive: autopilotEnabled,
       autopilotTargetIndex,
       autopilotPhase,
     })
-    stepCourseInteractions(
+    stepDeepSpaceEnvironment(ship, graph, animationTime, delta)
+    stepTimelineStageMechanics({
+      runtime: stageRuntime,
       ship,
-      courseLayout,
+      graph,
+      actionHeld: Boolean(shipControl.braking),
+      isThrusting:
+        Math.abs(shipControl.steerX) > 0.05 ||
+        Math.abs(shipControl.steerY) > 0.05 ||
+        shipControl.boosting,
       animationTime,
       delta,
-      autopilotEnabled,
-    )
+      autopilotActive: autopilotEnabled,
+    })
   }
 
-  const speedStrength = Math.min(1, Math.abs(ship.speed) / 42)
+  const speedStrength = Math.min(1, ship.speed / 950)
   const targetTravelEffectStrength =
     viewMode === 'travel'
       ? clampSceneValue(
           Math.max(
             travelEffectStrength,
-            speedStrength * 0.72,
-            ship.ringBoostFlash * 0.85,
+            speedStrength * 0.65,
             ship.retrocausalJumpFlash,
           ),
           0,
@@ -261,9 +249,9 @@ function paintFrame(now: number) {
 
   const nearestNode = graph.nodes[ship.nearestNodeIndex]
   const localCorruption = clampSceneValue(
-    (nearestNode?.corruptionLevel ?? 0.2) * 0.6 +
-      currentTravelEffectStrength * 0.4 +
-      ship.shieldFlash * 0.75 +
+    (nearestNode?.corruptionLevel ?? 0.2) * 0.45 +
+      ship.horrorProximity * 0.85 +
+      currentTravelEffectStrength * 0.3 +
       ship.retrocausalJumpFlash * 0.6,
     0,
     1,
@@ -274,8 +262,13 @@ function paintFrame(now: number) {
   chrBank.updateVram(faultTick, faultSettings, localCorruption)
   cockpitChr.updateChrome(faultTick, faultSettings, localCorruption)
 
+  // Retain contract-checked starColumn stretch factor for boost/warp telemetry
+  const warpStretch = starColumnScale[1] * (1 + currentTravelEffectStrength * 1.45)
+
   const mapFrame = getTimelineMapCameraFrame(
     input,
+    ship,
+    graph,
     portraitMobile,
     viewportAspect,
   )
@@ -293,17 +286,37 @@ function paintFrame(now: number) {
   context.clearRect(0, 0, stageWidth, stageHeight)
   context.imageSmoothingEnabled = false
 
+  // 1. Multi-layer parallaxing realm backdrop (pans/scrolls/spirals with your ship!)
+  if (viewMode === 'travel') {
+    const realm = TIMELINE_REALMS[ship.currentRealmId]
+    paintParallaxRealmBackdrop(context, backdrops.get(realm.backdropSrc), {
+      stageWidth,
+      stageHeight,
+      ship,
+      animationTime,
+    })
+  } else {
+    context.fillStyle = '#03050d'
+    context.fillRect(0, 0, stageWidth, stageHeight)
+  }
+
+  // 2. Quiet multi-plane 2D parallax starlight
   paintTimelineParticles(context, chrBank, particles, {
     viewMode,
     ship,
-    columnScale: [
-      starColumnScale[0] * (1 - currentTravelEffectStrength * 0.05),
-      starColumnScale[1] * (1 + currentTravelEffectStrength * 1.45),
-      starColumnScale[2] * (1 - currentTravelEffectStrength * 0.04),
-    ],
-    travelEffectStrength: currentTravelEffectStrength,
-    projectWorld,
+    stageWidth,
+    stageHeight,
+    travelEffectStrength: warpStretch * 0.1,
   })
+
+  // 3. Colossal mid-ground Brown Dwarfs & lurking Deep-Space Horrors (travel mode)
+  if (viewMode === 'travel') {
+    paintAmbientDeepSpaceEntities(context, chrBank, graph, {
+      ship,
+      animationTime,
+      projectWorld,
+    })
+  }
 
   const ambientPitch = ambientOrbitAvailable
     ? Math.sin(ambientMapOrbitTime * 0.09) * 0.035
@@ -357,14 +370,21 @@ function paintFrame(now: number) {
     const node = graph.nodes[index]
     const star = timelineStarTargets[index]
     if (!node || !star) continue
+
+    // In travel mode, only project bodies that exist inside the current realm!
+    if (viewMode === 'travel' && node.realmId !== ship.currentRealmId) {
+      screenPositions.push({ index, x: -200, y: -200, size: 0, visible: false, eraKey: node.eraKey, isKeyEvent: node.isKeyEvent })
+      continue
+    }
+
     const worldPt = rotateMapPoint([star.x, star.y, star.z])
-    const projected = projectWorld(worldPt)
+    const projected = projectWorld(worldPt, 1)
     projectedByIndex.set(index, projected)
 
     const inFrame =
       projected.visible &&
-      Math.abs(projected.ndcX) <= 1.26 &&
-      Math.abs(projected.ndcY) <= 1.26
+      Math.abs(projected.ndcX) <= 1.35 &&
+      Math.abs(projected.ndcY) <= 1.35
 
     screenPositions.push({
       index,
@@ -389,7 +409,6 @@ function paintFrame(now: number) {
     }
   }
 
-  // Project live ship position onto the 2D Tree-Root Overview map
   const nearestTarget = timelineStarTargets[ship.nearestNodeIndex]
   const mapShipPoint =
     viewMode === 'map' && nearestTarget
@@ -398,7 +417,7 @@ function paintFrame(now: number) {
         )
       : null
 
-  // Draw glowing 3D spacetime root lanes & 2D tree-root curves + retrocausal arcs
+  // 4. Sprawling Star Chart mycelium threads (map mode only — zero clutter lines in flight!)
   paintSpacetimeTreeEdges(context, graph, projectedByIndex, {
     viewMode,
     activeBranchId: ship.activeBranchId,
@@ -407,63 +426,56 @@ function paintFrame(now: number) {
     mapShipPoint,
   })
 
-  // Draw branch labels on 2D Tree-Root Overview
   if (viewMode === 'map') {
     context.save()
-    context.font = 'bold 8px monospace'
+    context.font = 'bold 9px monospace'
     context.textAlign = 'center'
     for (const label of graph.branchLabels) {
       const rawPt: Vec3 = portraitMobile
-        ? [label.mapPos[1] * 1.15, -label.mapPos[0] * 0.85, label.mapPos[2]]
+        ? [label.mapPos[1], -label.mapPos[0], label.mapPos[2]]
         : label.mapPos
       const pt = projectWorld(rotateMapPoint(rawPt))
       if (!pt.visible) continue
       context.fillStyle = label.color
-      context.globalAlpha = 0.88
+      context.globalAlpha = 0.78
       context.fillText(label.label.toUpperCase(), Math.round(pt.x), Math.round(pt.y))
     }
     context.restore()
   }
 
-  // Unified SNES Super FX 3D flat-shaded polygons + 64x64 CHR celestial landmarks
+  // 5. Colossal 128x128 2D CHR story worlds, black holes, nebulae & REDACTED anomalies
+  projectedStars.sort((a, b) => b.depthZ - a.depthZ)
+  for (const { index, x, y, unitPx } of projectedStars) {
+    const node = graph.nodes[index]
+    if (!node) continue
+    const stageVis = shouldRenderStageNode(stageRuntime, ship, index, viewMode === 'map')
+    if (!stageVis.visible) continue
+    paintChrBodySprite(
+      context, chrBank, node, screens[index], x, y, unitPx,
+      activeStarIntensities[index] ?? 0, visitedScreenIndexSet.has(index),
+      animationTime, viewMode === 'map', stageVis.alphaMultiplier,
+    )
+  }
+
+  // 6. Bespoke per-stage 2D world mechanics + Portals + Survey Vessel
   if (viewMode === 'travel') {
-    paintSuperFxCourseAndBodies(context, chrBank, courseLayout, projectedStars, {
-      graph,
-      screens,
-      activeStarIntensities,
-      visitedSet: visitedScreenIndexSet,
+    paintStageWorldMechanics(context, stageRuntime, {
       ship,
       stageWidth,
       stageHeight,
-      travelFov: cameraFov + currentTravelEffectStrength * 8,
       animationTime,
-      corruptionIntensity: localCorruption,
-      faultTick,
+      projectWorld,
     })
-  } else {
-    projectedStars.sort((a, b) => b.depthZ - a.depthZ)
-    context.save()
-    context.globalCompositeOperation = 'lighter'
-    for (const { index, x, y, unitPx } of projectedStars) {
-      const node = graph.nodes[index]
-      if (!node) continue
-      paintChrBodySprite(
-        context,
-        chrBank,
-        node,
-        screens[index],
-        x,
-        y,
-        unitPx,
-        activeStarIntensities[index] ?? 0,
-        visitedScreenIndexSet.has(index),
-        animationTime,
-      )
-    }
-    context.restore()
+    paintRealmPortalsAndShip(context, chrBank, graph, {
+      ship,
+      stageWidth,
+      stageHeight,
+      animationTime,
+      projectWorld,
+    })
   }
 
-  // Temporal effects (warp rings, time echoes, arrival pulse, era rift, flares)
+  // 7. Temporal effects & minimal open-canopy sensor HUD
   paintTimelineTemporalEffects(context, temporalState, {
     cameraPosition: ship.pos,
     target: timelineStarTargets[selectedScreenIndex] ?? null,
@@ -474,10 +486,9 @@ function paintFrame(now: number) {
     viewMode,
     motionEnabled: ambientOrbitEnabled,
     portraitMobile,
-    projectWorld,
+    projectWorld: pt => projectWorld(pt, 1),
   })
 
-  // Open-canopy SNES Star Fox / Wing Commander pixel-art CHR HUD (first-person mode)
   if (viewMode === 'travel' && showCockpitChrome) {
     cockpitChr.paintCockpitChrome(context, {
       width: stageWidth,
@@ -485,15 +496,12 @@ function paintFrame(now: number) {
       layoutMode,
       ship,
       graph,
-      courseObjects: courseLayout.objects,
-      isBoosting:
-        shipControl.boosting ||
-        travelEffectStrength > 0.75 ||
-        ship.ringBoostSpeed > 4,
+      isBoosting: shipControl.boosting || travelEffectStrength > 0.75,
       autopilotEnabled,
       corruptionIntensity: localCorruption,
       eraAccent: TIMELINE_BRANCH_COLORS[ship.activeBranchId] ?? activeEraAccent,
     })
+    paintStageHudOverlay(context, stageRuntime, ship, stageWidth, stageHeight)
   }
 
   const signature = screenPositions
@@ -507,7 +515,7 @@ function paintFrame(now: number) {
     dispatch('starpositions', { positions: screenPositions })
   }
 
-  const shipSyncSig = `${ship.nearestNodeIndex}|${ship.activeBranchId}|${ship.lockedRetrocausalNodeIndex ?? -1}|${Math.round(ship.speed)}|${Math.round(ship.yaw * 10)}`
+  const shipSyncSig = `${ship.nearestNodeIndex}|${ship.currentRealmId}|${ship.lockedRetrocausalNodeIndex ?? -1}`
   if (shipSyncSig !== lastShipSyncSignature) {
     lastShipSyncSignature = shipSyncSig
     dispatch('shipstate', {
@@ -523,7 +531,7 @@ function paintFrame(now: number) {
     ambientOrbitEnabled ||
     shouldAdvanceAmbientOrbit ||
     temporalActive ||
-    Math.abs(ship.speed) > 0.05 ||
+    ship.speed > 2 ||
     ship.retrocausalJumpFlash > 0.01 ||
     Math.abs(targetTravelEffectStrength - currentTravelEffectStrength) > 0.002
 }
@@ -548,6 +556,9 @@ onMount(() => {
 
   chrBank = createTimelineChrBank()
   cockpitChr = createTimelineCockpitChr()
+
+  const initialRealm = TIMELINE_REALMS[ship.currentRealmId]
+  if (initialRealm) backdrops.get(initialRealm.backdropSrc)
 
   const sizeCanvas = () => {
     if (!canvas || !context) return
@@ -575,6 +586,7 @@ onMount(() => {
   return () => {
     unsubscribeFaults()
     resizeObserver.disconnect()
+    backdrops.clear()
     if (frameHandle) window.cancelAnimationFrame(frameHandle)
     frameHandle = 0
   }

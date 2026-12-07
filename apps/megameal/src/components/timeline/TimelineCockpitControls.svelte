@@ -1,16 +1,22 @@
 <script lang="ts">
 import { createEventDispatcher } from 'svelte'
-import type { TimelineSpacetimeNode } from './timelineSpacetimeGraph'
+import { STAGE_METADATA, STAGE_ORDER } from './timelineLevelMechanics'
+import type {
+  TimelineRealmId,
+  TimelineSpacetimeNode,
+} from './timelineSpacetimeGraph'
 
 export let isMapMode = false
 export let isBannerPresentation = false
+export let currentRealmId: TimelineRealmId = 'primordial-seam'
 export let retrocausalNode: TimelineSpacetimeNode | null = null
 export let selectedRedactedNode: TimelineSpacetimeNode | null = null
 export let isBoosting = false
 
 const dispatch = createEventDispatcher<{
   steer: { x: number; y: number }
-  throttle: { value: number }
+  action: { active: boolean }
+  selectstage: { realmId: TimelineRealmId }
   jump: undefined
   boost: { active: boolean }
   dismissredacted: undefined
@@ -20,7 +26,9 @@ let stickEl: HTMLDivElement | null = null
 let stickPointerId: number | null = null
 let stickX = 0
 let stickY = 0
-let throttleVal = 0
+let actionActive = false
+
+$: currentMeta = STAGE_METADATA[currentRealmId]
 
 function updateStickFromPointer(clientX: number, clientY: number) {
   if (!stickEl) return
@@ -65,14 +73,48 @@ function handleStickUp(event: PointerEvent) {
   dispatch('steer', { x: 0, y: 0 })
 }
 
-function setThrottle(value: number) {
-  throttleVal = value
-  dispatch('throttle', { value })
+function setAction(active: boolean) {
+  actionActive = active
+  dispatch('action', { active })
 }
 </script>
 
 {#if !isBannerPresentation}
-  <!-- Retrocausal Jump Rift CTA when approaching or locked onto a time-loop node -->
+  <!-- 7-Stage Selector Strip (lets players jump between genuinely distinct game levels!) -->
+  {#if !isMapMode}
+    <nav
+      aria-label="Timeline game stages"
+      class="pointer-events-auto absolute left-3 top-3 z-[7] flex max-w-[calc(100%-8rem)] flex-col gap-1.5 md:left-4 md:top-32"
+      data-timeline-interactive
+      data-timeline-stage-select
+    >
+      <div class="flex flex-wrap items-center gap-1 rounded border border-cyan-200/20 bg-slate-950/80 p-1 font-mono backdrop-blur">
+        {#each STAGE_ORDER as realmId}
+          {@const meta = STAGE_METADATA[realmId]}
+          {@const active = realmId === currentRealmId}
+          <button
+            type="button"
+            class={`rounded px-2 py-1 text-[0.58rem] font-black uppercase tracking-[0.12em] transition ${
+              active
+                ? 'border border-cyan-300/70 bg-cyan-400/25 text-cyan-100 shadow-[0_0_0.6rem_rgba(34,211,238,0.3)]'
+                : 'border border-transparent text-slate-400 hover:border-cyan-200/25 hover:text-slate-100'
+            }`}
+            title={`${meta.code}: ${meta.title}`}
+            aria-current={active ? 'step' : undefined}
+            on:click={() => dispatch('selectstage', { realmId })}
+          >
+            {meta.code.replace('STAGE ', '')}
+          </button>
+        {/each}
+      </div>
+      <div class="hidden max-w-xs rounded border border-cyan-100/15 bg-slate-950/75 px-2.5 py-1.5 font-mono text-[0.62rem] leading-snug text-slate-300 backdrop-blur md:block">
+        <span class="font-bold text-amber-200">{currentMeta.code}: {currentMeta.title}</span>
+        <span class="mt-0.5 block text-slate-300/90">{currentMeta.rule}</span>
+      </div>
+    </nav>
+  {/if}
+
+  <!-- Retrocausal Jump Rift CTA when approaching a time-loop node -->
   {#if !isMapMode && retrocausalNode && retrocausalNode.retrocausalTargetIndex !== null}
     <div
       class="pointer-events-auto absolute left-1/2 top-14 z-[7] -translate-x-1/2"
@@ -117,19 +159,18 @@ function setThrottle(value: number) {
     </aside>
   {/if}
 
-  <!-- Mobile Portrait & Mobile Landscape Touch Cockpit Controls -->
+  <!-- Mobile Portrait & Mobile Landscape Touch Controls -->
   {#if !isMapMode}
     <div
       class="cockpit-touch-rig pointer-events-none absolute inset-x-0 bottom-28 z-[7] flex items-end justify-between px-3 md:hidden"
       data-timeline-interactive
       data-timeline-cockpit-stick
     >
-      <!-- Left: Virtual Starfighter Flight Stick (Yaw & Pitch) -->
       <div
         bind:this={stickEl}
         class="pointer-events-auto relative flex h-24 w-24 touch-none select-none items-center justify-center rounded-full border-2 border-cyan-300/50 bg-slate-950/75 shadow-[0_0_1rem_rgba(34,211,238,0.22)]"
         role="application"
-        aria-label="Spaceship steering stick"
+        aria-label="Spaceship drift stick"
         on:pointerdown={handleStickDown}
         on:pointermove={handleStickMove}
         on:pointerup={handleStickUp}
@@ -142,66 +183,39 @@ function setThrottle(value: number) {
           style={`transform: translate(${Math.round(stickX * 26)}px, ${Math.round(-stickY * 26)}px)`}
         ></div>
         <span class="pointer-events-none absolute bottom-1 font-mono text-[0.52rem] font-bold uppercase tracking-widest text-cyan-200/80">
-          STEER
+          DRIFT
         </span>
       </div>
 
-      <!-- Right: Throttle / Reverse / Warp Boost Touch Triggers -->
-      <div class="pointer-events-auto flex flex-col gap-1.5 font-mono text-[0.62rem] font-black uppercase tracking-[0.14em]">
+      <!-- Right: Stage-Specific Action + Warp Boost -->
+      <div class="pointer-events-auto flex flex-col gap-1.5 font-mono text-[0.58rem] font-black uppercase tracking-[0.12em]">
         <button
           type="button"
-          class={`h-11 w-20 touch-none select-none rounded border transition ${
-            throttleVal > 0
+          class={`h-11 w-24 touch-none select-none rounded border px-1.5 transition ${
+            actionActive
               ? 'border-cyan-200 bg-cyan-500/35 text-white'
               : 'border-cyan-300/45 bg-slate-950/80 text-cyan-100'
           }`}
-          on:pointerdown|preventDefault|stopPropagation={() => setThrottle(1)}
-          on:pointerup|stopPropagation={() => setThrottle(0)}
-          on:pointercancel|stopPropagation={() => setThrottle(0)}
-          on:pointerleave|stopPropagation={() => setThrottle(0)}
+          on:pointerdown|preventDefault|stopPropagation={() => setAction(true)}
+          on:pointerup|stopPropagation={() => setAction(false)}
+          on:pointercancel|stopPropagation={() => setAction(false)}
+          on:pointerleave|stopPropagation={() => setAction(false)}
         >
-          THRUST ▲
+          {currentMeta.actionLabel}
         </button>
-        <div class="flex gap-1.5">
-          <button
-            type="button"
-            class={`h-10 w-10 touch-none select-none rounded border transition ${
-              throttleVal < 0
-                ? 'border-amber-200 bg-amber-500/35 text-white'
-                : 'border-cyan-300/35 bg-slate-950/80 text-slate-200'
-            }`}
-            aria-label="Reverse thrust"
-            on:pointerdown|preventDefault|stopPropagation={() => setThrottle(-0.7)}
-            on:pointerup|stopPropagation={() => setThrottle(0)}
-            on:pointercancel|stopPropagation={() => setThrottle(0)}
-            on:pointerleave|stopPropagation={() => setThrottle(0)}
-          >
-            ▼
-          </button>
-          <button
-            type="button"
-            class={`h-10 w-10 touch-none select-none rounded border transition ${
-              isBoosting
-                ? 'border-amber-300 bg-amber-400/40 text-amber-50'
-                : 'border-amber-300/45 bg-slate-950/80 text-amber-200'
-            }`}
-            aria-label="Warp boost"
-            on:pointerdown|preventDefault|stopPropagation={() => {
-              dispatch('boost', { active: true })
-              setThrottle(1)
-            }}
-            on:pointerup|stopPropagation={() => {
-              dispatch('boost', { active: false })
-              setThrottle(0)
-            }}
-            on:pointercancel|stopPropagation={() => {
-              dispatch('boost', { active: false })
-              setThrottle(0)
-            }}
-          >
-            ⚡
-          </button>
-        </div>
+        <button
+          type="button"
+          class={`h-10 w-24 touch-none select-none rounded border transition ${
+            isBoosting
+              ? 'border-amber-300 bg-amber-400/40 text-amber-50'
+              : 'border-amber-300/45 bg-slate-950/80 text-amber-200'
+          }`}
+          on:pointerdown|preventDefault|stopPropagation={() => dispatch('boost', { active: true })}
+          on:pointerup|stopPropagation={() => dispatch('boost', { active: false })}
+          on:pointercancel|stopPropagation={() => dispatch('boost', { active: false })}
+        >
+          ⚡ BOOST
+        </button>
       </div>
     </div>
   {/if}

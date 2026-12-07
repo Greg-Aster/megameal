@@ -18,8 +18,8 @@ const starVisuals = readSource('src/components/timeline/timelineStarVisuals.ts')
 const spacetimeGraph = readSource('src/components/timeline/timelineSpacetimeGraph.ts')
 const shipFlight = readSource('src/components/timeline/timelineShipFlight.ts')
 const cockpitChr = readSource('src/components/timeline/timelineCockpitChr.ts')
-const superFx3d = readSource('src/components/timeline/timelineSuperFx3d.ts')
-const courseObjects = readSource('src/components/timeline/timelineCourseObjects.ts')
+const levelMechanics = readSource('src/components/timeline/timelineLevelMechanics.ts')
+const levelRenderer = readSource('src/components/timeline/timelineLevelRenderer.ts')
 const eraMedia = readSource('src/components/timeline/timelineEraMedia.ts')
 const backgroundMedia = readSource('src/components/timeline/TimelineBackgroundMedia.svelte')
 const flight = readSource('src/components/timeline/timelinePortalFlight.ts')
@@ -153,8 +153,8 @@ for (const [label, source] of [
   ['timelineSpacetimeGraph.ts', spacetimeGraph],
   ['timelineShipFlight.ts', shipFlight],
   ['timelineCockpitChr.ts', cockpitChr],
-  ['timelineSuperFx3d.ts', superFx3d],
-  ['timelineCourseObjects.ts', courseObjects],
+  ['timelineLevelMechanics.ts', levelMechanics],
+  ['timelineLevelRenderer.ts', levelRenderer],
   ['timelineEraMedia.ts', eraMedia],
 ]) {
   if (source.includes('@threlte/core') || source.includes("from 'three'")) {

@@ -7,15 +7,31 @@ export type TimelineBranchId =
   | 'singularity'
   | 'pruned'
 
+export type TimelineSceneMode = 'fault-line' | 'sidescroller' | 'spiral-vortex'
+
+export type TimelineRealmId =
+  | 'primordial-seam'
+  | 'orbital-graveyard'
+  | 'diaspora-vortex'
+  | 'quarnivor-wastes'
+  | 'alpha-omega-rift'
+  | 'neon-abyss'
+  | 'terminal-void'
+
 export type TimelineBodyType =
   | 'singularity'
   | 'planet'
+  | 'planet-giant'
+  | 'brown-dwarf'
   | 'nebula'
   | 'black-hole'
   | 'citadel'
   | 'derelict'
   | 'beacon'
   | 'redacted'
+  | 'leviathan'
+  | 'void-tentacle'
+  | 'spiral-rift'
 
 export type TimelineEdgeKind =
   | 'causal'
@@ -23,6 +39,49 @@ export type TimelineEdgeKind =
   | 'retrocausal'
   | 'loop'
   | 'pruned'
+
+export type TimelineRealmSpec = {
+  id: TimelineRealmId
+  name: string
+  subtitle: string
+  sceneMode: TimelineSceneMode
+  eraKey: string
+  branchId: TimelineBranchId
+  backdropSrc: string
+  boundsX: number
+  boundsY: number
+  boundsZ: number
+}
+
+export type TimelineAmbientEntity = {
+  id: string
+  realmId: TimelineRealmId
+  kind:
+    | 'brown-dwarf'
+    | 'planet-giant'
+    | 'leviathan'
+    | 'void-tentacle'
+    | 'nebula'
+  pos: [number, number, number]
+  parallax: number
+  baseSize: number
+  coreColor: string
+  glowColor: string
+  driftSpeed: number
+  phase: number
+  corruptionAura: number
+}
+
+export type TimelineRealmPortal = {
+  id: string
+  fromRealmId: TimelineRealmId
+  toRealmId: TimelineRealmId
+  targetNodeIndex: number
+  label: string
+  isRetrocausal: boolean
+  pos: [number, number, number]
+  color: string
+}
 
 export type TimelineSpacetimeEdge = {
   id: string
@@ -39,12 +98,16 @@ export type TimelineSpacetimeNode = {
   title: string
   year: number
   eraKey: string
+  realmId: TimelineRealmId
   branchId: TimelineBranchId
   bodyType: TimelineBodyType
+  displayRadius: number
   isKeyEvent: boolean
   isRedacted: boolean
   redactedHint?: string
+  /** Position inside its vast 2D/2.5D realm */
   worldPos: [number, number, number]
+  /** Position on the sprawling, asymmetric deep-space star chart */
   mapPos: [number, number, number]
   corruptionLevel: number
   retrocausalTargetIndex: number | null
@@ -52,8 +115,11 @@ export type TimelineSpacetimeNode = {
 }
 
 export type TimelineSpacetimeGraph = {
+  realms: Record<TimelineRealmId, TimelineRealmSpec>
   nodes: TimelineSpacetimeNode[]
   edges: TimelineSpacetimeEdge[]
+  ambientEntities: TimelineAmbientEntity[]
+  portals: TimelineRealmPortal[]
   publishedCount: number
   branchLabels: Array<{
     branchId: TimelineBranchId
@@ -73,11 +139,100 @@ export const TIMELINE_BRANCH_COLORS: Record<TimelineBranchId, string> = {
 }
 
 export const TIMELINE_BRANCH_NAMES: Record<TimelineBranchId, string> = {
-  trunk: 'Prime Trunk',
-  quarnivor: 'Quarnivor Root',
-  corporate: 'Corporate Root',
-  singularity: 'Singularity Root',
-  pruned: 'Pruned Branch',
+  trunk: 'Deep Origin',
+  quarnivor: 'Quarnivor Void',
+  corporate: 'Orion Spur',
+  singularity: 'Rift Sector',
+  pruned: 'Uncharted Abyss',
+}
+
+export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
+  'primordial-seam': {
+    id: 'primordial-seam',
+    name: 'The First Distinction',
+    subtitle: 'Fault-line drift — thin horizon of light between empty voids',
+    sceneMode: 'fault-line',
+    eraKey: 'ancient-epoch',
+    branchId: 'trunk',
+    backdropSrc: '/assets/banner/posters/universe-poster.webp',
+    boundsX: 22000,
+    boundsY: 6400,
+    boundsZ: 1000,
+  },
+  'orbital-graveyard': {
+    id: 'orbital-graveyard',
+    name: 'Prime Orbital Expanse',
+    subtitle: '2D orbital skim — dead data-rings above a silent world',
+    sceneMode: 'sidescroller',
+    eraKey: 'awakening-era',
+    branchId: 'trunk',
+    backdropSrc: '/posts/timeline/awakening-era.png',
+    boundsX: 26000,
+    boundsY: 6200,
+    boundsZ: 1000,
+  },
+  'diaspora-vortex': {
+    id: 'diaspora-vortex',
+    name: 'The Great Scattering',
+    subtitle: 'Interstellar gravity slingshot — ride giant Brown-Dwarf wells',
+    sceneMode: 'sidescroller',
+    eraKey: 'awakening-era',
+    branchId: 'trunk',
+    backdropSrc: '/posts/timeline/end-of-time.png',
+    boundsX: 24000,
+    boundsY: 8800,
+    boundsZ: 1000,
+  },
+  'quarnivor-wastes': {
+    id: 'quarnivor-wastes',
+    name: 'Irradiated Quarnivor',
+    subtitle: '2D wasteland drift — toxic clouds & colossal lurking horrors',
+    sceneMode: 'sidescroller',
+    eraKey: 'conflict-epoch',
+    branchId: 'quarnivor',
+    backdropSrc: '/posts/timeline/conflict-era.png',
+    boundsX: 24000,
+    boundsY: 6800,
+    boundsZ: 1000,
+  },
+  'alpha-omega-rift': {
+    id: 'alpha-omega-rift',
+    name: 'Colliding Timestreams',
+    subtitle:
+      'Universe collision seam — twin suns, time loops & pruned shadows',
+    sceneMode: 'fault-line',
+    eraKey: 'singularity-conflict',
+    branchId: 'singularity',
+    backdropSrc: '/posts/timeline/singularity-conflict.png',
+    boundsX: 26000,
+    boundsY: 7600,
+    boundsZ: 1000,
+  },
+  'neon-abyss': {
+    id: 'neon-abyss',
+    name: 'Orion Corporate Gulf',
+    subtitle: '2D dark-skyline drift — distant citadels across black rain',
+    sceneMode: 'sidescroller',
+    eraKey: 'golden-age',
+    branchId: 'corporate',
+    backdropSrc: '/assets/banner/posters/golden-era-poster.webp',
+    boundsX: 24000,
+    boundsY: 6400,
+    boundsZ: 1000,
+  },
+  'terminal-void': {
+    id: 'terminal-void',
+    name: 'The Infinite Hunger',
+    subtitle:
+      'Pitch-black sonar abyss — ping to reveal stars & waking Swarm gods',
+    sceneMode: 'fault-line',
+    eraKey: 'final-epoch',
+    branchId: 'singularity',
+    backdropSrc: '/posts/timeline/end-of-time.png',
+    boundsX: 22000,
+    boundsY: 8200,
+    boundsZ: 1000,
+  },
 }
 
 type PrunedNodeSpec = {
@@ -85,9 +240,10 @@ type PrunedNodeSpec = {
   title: string
   year: number
   eraKey: string
+  realmId: TimelineRealmId
   parentSlug: string
-  offset3d: [number, number, number]
-  offsetMap: [number, number, number]
+  worldPos: [number, number, number]
+  mapOffset: [number, number, number]
   hint: string
 }
 
@@ -97,40 +253,44 @@ const PRUNED_NODE_SPECS: readonly PrunedNodeSpec[] = [
     title: 'REDACTED // CELSIUS BRANCH',
     year: 28042,
     eraKey: 'singularity-conflict',
+    realmId: 'alpha-omega-rift',
     parentSlug: 'timelines/the-miranda-incident',
-    offset3d: [-155, 78, -110],
-    offsetMap: [-42, 86, 18],
-    hint: 'TEMPORAL SECURITY 773-B: Alternate Celsius timeline where Miranda was not iron-bombed. Pruned.',
+    worldPos: [-7400, 2650, 0],
+    mapOffset: [-480, 620, 0],
+    hint: 'TEMPORAL SECURITY 773-B: Alternate Celsius timeline where Miranda survived. Stranded deep above the collision seam.',
   },
   {
     id: 'redacted/bibimbap-loop-271',
     title: 'REDACTED // LOOP #271',
     year: 28042,
     eraKey: 'singularity-conflict',
+    realmId: 'alpha-omega-rift',
     parentSlug: 'timelines/the-miranda-incident',
-    offset3d: [148, 86, -95],
-    offsetMap: [46, 94, -14],
-    hint: 'RW-78 MEMORY CRYSTAL: 1,342 causal iterations trapped in Bibimbap Saloon. Directive 42 active.',
+    worldPos: [8200, -2850, 0],
+    mapOffset: [540, 720, 0],
+    hint: 'RW-78 MEMORY CRYSTAL: 1,342 causal iterations adrift in the sub-seam abyss. Directive 42 active.',
   },
   {
     id: 'redacted/ouroboros-sump',
     title: 'REDACTED // OUROBOROS SUMP',
     year: 33500,
     eraKey: 'golden-age',
+    realmId: 'neon-abyss',
     parentSlug: 'timelines/corporate-empire',
-    offset3d: [168, -72, -120],
-    offsetMap: [48, -84, 16],
-    hint: 'SECTOR 12 OFF-MAP: Closed timelike culinary loop. Reservation booked in your own future.',
+    worldPos: [9100, -2450, 0],
+    mapOffset: [680, -590, 0],
+    hint: 'SECTOR 12 SUB-ABYSS: Off-map culinary bootstrap loop hidden far beneath the corporate skyline.',
   },
   {
     id: 'redacted/purple-force-rift',
     title: 'REDACTED // PURPLE FORCE',
     year: 28144,
     eraKey: 'conflict-epoch',
+    realmId: 'quarnivor-wastes',
     parentSlug: 'timelines/snuggaliod-emergence',
-    offset3d: [-152, -78, -135],
-    offsetMap: [38, -90, -16],
-    hint: 'EXTRADIMENSIONAL ECHO: Phase-shifting anomaly bridging Quarnivor ruins and Miranda.',
+    worldPos: [-8600, -2600, 0],
+    mapOffset: [-520, -680, 0],
+    hint: 'EXTRADIMENSIONAL ECHO: Colossal mascot horror resonating between dead Quarnivor and Miranda.',
   },
 ]
 
@@ -143,20 +303,30 @@ function hashString(value: string, salt = 0): number {
   return (hash % 10000) / 10000
 }
 
-export function classifyEventBranch(
+export function classifyEventRealm(
   event: TimelinePortalEvent,
-): TimelineBranchId {
+): TimelineRealmId {
   const era = event.era ?? 'unknown'
   const slug = event.slug
-
   if (
-    era === 'ancient-epoch' ||
-    era === 'awakening-era' ||
-    slug === 'timeline' ||
-    slug === 'explainer' ||
-    slug === 'timelines/scattering-and-silence'
+    slug === 'timelines/scattering-and-silence' ||
+    slug === 'null-cube-canteen'
   ) {
-    return 'trunk'
+    return 'diaspora-vortex'
+  }
+  if (
+    slug === 'timelines/end-of-time' ||
+    slug === 'timelines/metadata-sentience' ||
+    era === 'final-epoch' ||
+    era === 'transcendent-age'
+  ) {
+    return 'terminal-void'
+  }
+  if (era === 'ancient-epoch' || slug === 'timeline' || slug === 'explainer') {
+    return 'primordial-seam'
+  }
+  if (era === 'awakening-era') {
+    return 'orbital-graveyard'
   }
   if (
     era === 'conflict-epoch' ||
@@ -164,7 +334,7 @@ export function classifyEventBranch(
     slug.includes('spork') ||
     slug.includes('qarnivor')
   ) {
-    return 'quarnivor'
+    return 'quarnivor-wastes'
   }
   if (
     era === 'golden-age' ||
@@ -177,38 +347,50 @@ export function classifyEventBranch(
     slug.includes('corporate') ||
     slug.includes('mega-meal-explained')
   ) {
-    return 'corporate'
+    return 'neon-abyss'
   }
-  return 'singularity'
+  return 'alpha-omega-rift'
 }
 
-export function classifyEventBodyType(
+export function classifyEventBranch(
   event: TimelinePortalEvent,
-): TimelineBodyType {
+): TimelineBranchId {
+  const realmId = classifyEventRealm(event)
+  return TIMELINE_REALMS[realmId].branchId
+}
+
+export function classifyEventBodyType(event: TimelinePortalEvent): {
+  bodyType: TimelineBodyType
+  displayRadius: number
+} {
   const slug = event.slug
   const type = event.contentType ?? ''
   if (slug === 'timeline' || slug === 'timelines/quantum-time-travel') {
-    return 'singularity'
+    return { bodyType: 'singularity', displayRadius: 190 }
   }
   if (
     slug === 'timelines/singularity-battle' ||
     slug === 'timelines/end-of-time'
   ) {
-    return 'black-hole'
+    return { bodyType: 'black-hole', displayRadius: 260 }
   }
   if (
     slug === 'timelines/scattering-and-silence' ||
     slug === 'timelines/the-miranda-incident'
   ) {
-    return 'nebula'
+    return { bodyType: 'nebula', displayRadius: 250 }
   }
   if (
-    slug === 'timelines/the-forgotten-masses' ||
-    slug === 'timelines/digital-awakening' ||
     slug === 'timelines/spork-uprising' ||
     slug === 'timelines/snuggaliod-emergence'
   ) {
-    return 'planet'
+    return { bodyType: 'planet-giant', displayRadius: 290 }
+  }
+  if (
+    slug === 'timelines/the-forgotten-masses' ||
+    slug === 'timelines/digital-awakening'
+  ) {
+    return { bodyType: 'planet', displayRadius: 220 }
   }
   if (
     slug === 'timelines/the-first-singularities' ||
@@ -216,18 +398,24 @@ export function classifyEventBodyType(
     slug === 'timelines/corporate-empire' ||
     slug === 'meat-cake'
   ) {
-    return 'citadel'
+    return { bodyType: 'citadel', displayRadius: 210 }
   }
   if (
     slug === 'timelines/metadata-sentience' ||
     slug === 'puppy-rescue-rations'
   ) {
-    return 'derelict'
+    return { bodyType: 'derelict', displayRadius: 155 }
   }
   if (type === 'video' || type === 'store' || type === 'cookbook') {
-    return 'beacon'
+    return {
+      bodyType: hashString(slug, 71) > 0.68 ? 'brown-dwarf' : 'beacon',
+      displayRadius: hashString(slug, 71) > 0.68 ? 230 : 96,
+    }
   }
-  return event.isKeyEvent ? 'singularity' : 'beacon'
+  return {
+    bodyType: event.isKeyEvent ? 'planet' : 'beacon',
+    displayRadius: event.isKeyEvent ? 185 : 92,
+  }
 }
 
 function getNodeCorruptionLevel(
@@ -249,9 +437,86 @@ function getNodeCorruptionLevel(
   ) {
     return 0.65
   }
-  if (branchId === 'singularity' || branchId === 'quarnivor') return 0.45
-  if (branchId === 'corporate') return 0.3
-  return 0.15
+  if (branchId === 'singularity' || branchId === 'quarnivor') return 0.42
+  if (branchId === 'corporate') return 0.28
+  return 0.14
+}
+
+function buildAmbientDeepSpace(
+  realms: Record<TimelineRealmId, TimelineRealmSpec>,
+): TimelineAmbientEntity[] {
+  const entities: TimelineAmbientEntity[] = []
+  let seed = 901
+
+  const nextRand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+
+  for (const realm of Object.values(realms)) {
+    const isVortex = realm.sceneMode === 'spiral-vortex'
+
+    // 1. Giant lonely Brown Dwarfs floating in the vast dark
+    const dwarfCount = isVortex ? 7 : 5
+    for (let i = 0; i < dwarfCount; i++) {
+      const x = (nextRand() - 0.5) * realm.boundsX * 1.5
+      const y = (nextRand() - 0.5) * realm.boundsY * 1.4
+      const z = isVortex ? -1400 - nextRand() * (realm.boundsZ - 2000) : 0
+      const palettes: Array<[string, string]> = [
+        ['#9a3412', '#fb923c'],
+        ['#7c2d12', '#f59e0b'],
+        ['#581c87', '#c084fc'],
+        ['#7f1d1d', '#f43f5e'],
+      ]
+      const [core, glow] = palettes[i % palettes.length]
+      entities.push({
+        id: `dwarf-${realm.id}-${i}`,
+        realmId: realm.id,
+        kind: i % 3 === 0 ? 'planet-giant' : 'brown-dwarf',
+        pos: [x, y, z],
+        parallax: isVortex ? 1 : 0.34 + nextRand() * 0.36,
+        baseSize: 310 + nextRand() * 290,
+        coreColor: core,
+        glowColor: glow,
+        driftSpeed: 2 + nextRand() * 4,
+        phase: nextRand() * Math.PI * 2,
+        corruptionAura: 0.15,
+      })
+    }
+
+    // 2. Lurking Deep-Space Horrors (Leviathans & Void Tentacles in dark reaches!)
+    const horrorCount =
+      realm.id === 'quarnivor-wastes' ||
+      realm.id === 'alpha-omega-rift' ||
+      realm.id === 'terminal-void'
+        ? 6
+        : 4
+    for (let i = 0; i < horrorCount; i++) {
+      // Lurk out in the eerie fringes / upper & lower dark abysses!
+      const sideY = i % 2 === 0 ? 1 : -1
+      const x = (nextRand() - 0.5) * realm.boundsX * 1.6
+      const y = isVortex
+        ? (nextRand() - 0.5) * realm.boundsY * 1.3
+        : sideY * (realm.boundsY * (0.28 + nextRand() * 0.52))
+      const z = isVortex ? -2200 - nextRand() * (realm.boundsZ - 2800) : 0
+      const isTentacle = i % 2 === 1
+      entities.push({
+        id: `horror-${realm.id}-${i}`,
+        realmId: realm.id,
+        kind: isTentacle ? 'void-tentacle' : 'leviathan',
+        pos: [x, y, z],
+        parallax: isVortex ? 1 : 0.48 + nextRand() * 0.34,
+        baseSize: 280 + nextRand() * 260,
+        coreColor: isTentacle ? '#a21caf' : '#be123c',
+        glowColor: isTentacle ? '#e879f9' : '#fb7185',
+        driftSpeed: 6 + nextRand() * 9,
+        phase: nextRand() * Math.PI * 2,
+        corruptionAura: 0.85,
+      })
+    }
+  }
+
+  return entities
 }
 
 export function buildTimelineSpacetimeGraph(
@@ -261,132 +526,99 @@ export function buildTimelineSpacetimeGraph(
   const edges: TimelineSpacetimeEdge[] = []
   const slugToIndex = new Map<string, number>()
 
-  const branchLists: Record<
-    Exclude<TimelineBranchId, 'pruned'>,
-    TimelinePortalEvent[]
-  > = {
-    trunk: [],
-    quarnivor: [],
-    corporate: [],
-    singularity: [],
-  }
-
-  const branchOrder = new Map<
-    number,
-    { branchId: TimelineBranchId; rank: number; count: number }
-  >()
-
-  events.forEach(event => {
-    const branch = classifyEventBranch(event)
-    if (branch !== 'pruned') branchLists[branch].push(event)
-  })
-
-  const branchCounters: Record<Exclude<TimelineBranchId, 'pruned'>, number> = {
-    trunk: 0,
-    quarnivor: 0,
-    corporate: 0,
-    singularity: 0,
+  // Group events by realm so each realm spaces its stars organically across vast emptiness
+  const realmBuckets = new Map<TimelineRealmId, number[]>()
+  for (const id of Object.keys(TIMELINE_REALMS) as TimelineRealmId[]) {
+    realmBuckets.set(id, [])
   }
 
   events.forEach((event, index) => {
-    const branch = classifyEventBranch(event)
-    if (branch !== 'pruned') {
-      const rank = branchCounters[branch]++
-      branchOrder.set(index, {
-        branchId: branch,
-        rank,
-        count: Math.max(1, branchLists[branch].length),
-      })
-    }
+    const realmId = classifyEventRealm(event)
+    realmBuckets.get(realmId)?.push(index)
     if (!slugToIndex.has(event.slug)) slugToIndex.set(event.slug, index)
   })
 
-  const trunkLength = Math.max(1, branchLists.trunk.length)
-  // Deep-space sector spacing (~165–220 units per leg so each branch takes minutes to traverse)
-  const legStepZ = 175
-  const splitZ = -48 - trunkLength * legStepZ
-  const mapSplitX = -260 + trunkLength * 22
+  // Sprawling, asymmetric star-chart region centers (thousands of units apart — NOT a neat row!)
+  const realmChartAnchors: Record<TimelineRealmId, [number, number]> = {
+    'primordial-seam': [-2400, -180],
+    'orbital-graveyard': [-950, 340],
+    'diaspora-vortex': [220, -60],
+    'quarnivor-wastes': [1580, -1240],
+    'neon-abyss': [1920, 260],
+    'alpha-omega-rift': [1460, 1320],
+    'terminal-void': [3180, 980],
+  }
 
-  // 1. Place all published events along the 3D curving root tree and 2D tree-root overview
   events.forEach((event, index) => {
-    const info = branchOrder.get(index) ?? {
-      branchId: 'trunk' as TimelineBranchId,
-      rank: index,
-      count: Math.max(1, events.length),
-    }
-    const branchId = info.branchId
-    const t = info.count <= 1 ? 0 : info.rank / (info.count - 1)
-    const jx = (hashString(event.slug, 11) - 0.5) * 2
-    const jy = (hashString(event.slug, 29) - 0.5) * 2
-    const jz = (hashString(event.slug, 47) - 0.5) * 2
+    const realmId = classifyEventRealm(event)
+    const realm = TIMELINE_REALMS[realmId]
+    const bucket = realmBuckets.get(realmId) ?? [index]
+    const rank = Math.max(0, bucket.indexOf(index))
+    const count = Math.max(1, bucket.length)
+
+    // Irregular, unorganized cosmic scatter — huge gulfs of empty space between stars!
+    const hA = hashString(event.slug, 13)
+    const hB = hashString(event.slug, 37)
+    const hC = hashString(event.slug, 89)
+    const goldenAngle = rank * 2.399963 + hA * 1.4
 
     let worldPos: [number, number, number]
-    let mapPos: [number, number, number]
-
-    if (branchId === 'trunk') {
-      const step = info.rank
-      const swayX =
-        Math.sin(step * 0.52) * 48 + jx * (event.isKeyEvent ? 18 : 34)
-      const swayY =
-        Math.cos(step * 0.41) * 26 + jy * (event.isKeyEvent ? 12 : 24)
-      const z = -48 - step * legStepZ + jz * 16
-      worldPos = [swayX, swayY, z]
-
-      const mx = -260 + step * 22 + jx * 4
-      const my = Math.sin(step * 0.45) * 16 + jy * (event.isKeyEvent ? 10 : 28)
-      mapPos = [mx, my, jz * 14]
-    } else if (branchId === 'quarnivor') {
-      // Veers LEFT (-X) and DOWN (-Y) from Scattering & Silence
-      const depth = info.rank + 1
-      const curve = Math.pow(depth, 1.07)
+    if (realm.sceneMode === 'spiral-vortex') {
+      // Deep-Z spiral vortex: events scattered thousands of units apart in X, Y, and Z!
+      const radial = (0.18 + hB * 0.72) * (realm.boundsX * 0.42)
+      const zStep = (realm.boundsZ * 0.82) / count
+      const z = -900 - rank * zStep - (hC - 0.5) * zStep * 0.65
       worldPos = [
-        -120 - curve * 118 + jx * 28,
-        -34 - curve * 32 + Math.sin(depth * 0.75) * 24 + jy * 18,
-        splitZ - depth * 185 + jz * 20,
+        Math.cos(goldenAngle) * radial,
+        Math.sin(goldenAngle) * radial,
+        z,
       ]
-      mapPos = [
-        mapSplitX + depth * 44 + jx * 8,
-        -38 - depth * 28 - Math.sin(t * Math.PI) * 18 + jy * 14,
-        -12 + jz * 16,
-      ]
-    } else if (branchId === 'corporate') {
-      // Veers RIGHT (+X) and slightly MID/UP from Scattering & Silence
-      const depth = info.rank + 1
-      const curve = Math.pow(depth, 1.06)
-      worldPos = [
-        120 + curve * 112 + jx * 28,
-        18 - curve * 12 + Math.cos(depth * 0.65) * 28 + jy * 18,
-        splitZ - depth * 180 + jz * 20,
-      ]
-      mapPos = [
-        mapSplitX + depth * 38 + jx * 9,
-        -12 + depth * 12 + Math.cos(t * Math.PI) * 16 + jy * 16,
-        14 + jz * 14,
-      ]
+    } else if (realm.sceneMode === 'fault-line') {
+      // Vast horizontal fault-line: irregular 2,200–4,600 unit leaps + wild vertical outliers in the void!
+      const baseSpanX = realm.boundsX * 0.84
+      const irregularX =
+        -baseSpanX * 0.46 +
+        (rank / Math.max(1, count - 1)) * baseSpanX +
+        (hA - 0.5) * 2400
+      const outlierFactor = event.isKeyEvent ? 0.35 : 0.92
+      const irregularY =
+        Math.sin(goldenAngle * 1.7) * realm.boundsY * 0.38 * outlierFactor +
+        (hB - 0.5) * 1900
+      worldPos = [index === 0 ? 0 : irregularX, index === 0 ? 0 : irregularY, 0]
     } else {
-      // Singularity / Retrocausal Root climbs CENTER-UP (+Y) deep into time
-      const depth = info.rank + 1
-      const curve = Math.pow(depth, 1.05)
-      worldPos = [
-        Math.sin(depth * 0.62) * 76 + jx * 26,
-        64 + curve * 52 + jy * 20,
-        splitZ - depth * 205 + jz * 20,
-      ]
-      mapPos = [
-        mapSplitX + depth * 42 + jx * 8,
-        42 + depth * 26 + Math.sin(t * Math.PI) * 14 + jy * 12,
-        jz * 18,
-      ]
+      // 2D Side-scroller expanse: asymmetric clusters & lonely outposts across 24,000+ units!
+      const baseSpanX = realm.boundsX * 0.86
+      const irregularX =
+        -baseSpanX * 0.45 +
+        (rank / Math.max(1, count - 1)) * baseSpanX +
+        (hA - 0.5) * 2600
+      const irregularY =
+        (hB - 0.5) * realm.boundsY * 0.68 + Math.cos(goldenAngle) * 780
+      worldPos = [irregularX, irregularY, 0]
     }
+
+    // Sprawling, organic 2D Star Chart coordinates (scattered constellations, NOT a straight line!)
+    const [anchorX, anchorY] = realmChartAnchors[realmId]
+    const scatterRadius = 180 + Math.pow(rank + hC, 0.92) * 195
+    const mapPos: [number, number, number] = [
+      anchorX + Math.cos(goldenAngle) * scatterRadius + (hA - 0.5) * 260,
+      anchorY + Math.sin(goldenAngle) * scatterRadius * 0.82 + (hB - 0.5) * 240,
+      (hC - 0.5) * 60,
+    ]
+
+    const { bodyType, displayRadius } = classifyEventBodyType(event)
+    const branchId = classifyEventBranch(event)
 
     nodes.push({
       index,
       id: event.slug,
       title: event.title,
       year: event.year,
-      eraKey: event.era ?? 'unknown',
+      eraKey: event.era ?? realm.eraKey,
+      realmId,
       branchId,
-      bodyType: classifyEventBodyType(event),
+      bodyType,
+      displayRadius,
       isKeyEvent: Boolean(event.isKeyEvent),
       isRedacted: false,
       worldPos,
@@ -396,7 +628,7 @@ export function buildTimelineSpacetimeGraph(
     })
   })
 
-  // 2. Wire sequential causal tree-root edges along each branch
+  // Wire loose mycelium-like root filaments between key branches on the Star Chart
   const branchIndices: Record<Exclude<TimelineBranchId, 'pruned'>, number[]> = {
     trunk: [],
     quarnivor: [],
@@ -441,7 +673,7 @@ export function buildTimelineSpacetimeGraph(
     }
   }
 
-  // 3. Append the 4 locked/corrupted REDACTED pruned-branch nodes
+  // Append remote REDACTED anomalies stranded far out in the uncharted dark!
   for (const spec of PRUNED_NODE_SPECS) {
     const parentIndex = slugToIndex.get(spec.parentSlug)
     if (parentIndex === undefined) continue
@@ -453,24 +685,22 @@ export function buildTimelineSpacetimeGraph(
       title: spec.title,
       year: spec.year,
       eraKey: spec.eraKey,
+      realmId: spec.realmId,
       branchId: 'pruned',
       bodyType: 'redacted',
+      displayRadius: 175,
       isKeyEvent: true,
       isRedacted: true,
       redactedHint: spec.hint,
-      worldPos: [
-        parent.worldPos[0] + spec.offset3d[0],
-        parent.worldPos[1] + spec.offset3d[1],
-        parent.worldPos[2] + spec.offset3d[2],
-      ],
+      worldPos: [...spec.worldPos],
       mapPos: [
-        parent.mapPos[0] + spec.offsetMap[0],
-        parent.mapPos[1] + spec.offsetMap[1],
-        parent.mapPos[2] + spec.offsetMap[2],
+        parent.mapPos[0] + spec.mapOffset[0],
+        parent.mapPos[1] + spec.mapOffset[1],
+        spec.mapOffset[2],
       ],
       corruptionLevel: 1,
       retrocausalTargetIndex: parentIndex,
-      retrocausalLabel: 'RETURN TO CANON TRUNK',
+      retrocausalLabel: 'RETURN TO KNOWN SPACE',
     })
     edges.push({
       id: `pruned-${parentIndex}-${index}`,
@@ -478,11 +708,11 @@ export function buildTimelineSpacetimeGraph(
       toIndex: index,
       kind: 'pruned',
       branchId: 'pruned',
-      label: 'PRUNED TIMELINE',
+      label: 'UNCHARTED SIGNAL',
     })
   }
 
-  // 4. Add canonical backward-jumping retrocausal & time-loop arcs
+  // Retrocausal & time-loop arcs across the cosmos
   const retrocausalPairs: Array<{
     fromSlug: string
     toSlug: string
@@ -502,12 +732,6 @@ export function buildTimelineSpacetimeGraph(
       label: 'PROMETHEUS QUANTUM AGENT',
     },
     {
-      fromSlug: 'timelines/quantum-time-travel',
-      toSlug: 'timeline',
-      kind: 'retrocausal',
-      label: 'PRIMORDIAL ECHO JUMP',
-    },
-    {
       fromSlug: 'timelines/end-of-time',
       toSlug: 'timeline',
       kind: 'loop',
@@ -517,7 +741,7 @@ export function buildTimelineSpacetimeGraph(
       fromSlug: 'timelines/snuggaliod-emergence',
       toSlug: 'timelines/the-miranda-incident',
       kind: 'retrocausal',
-      label: 'PURPLE FORCE BRIDGE',
+      label: 'PURPLE FORCE RIFT',
     },
     {
       fromSlug: 'timelines/metadata-sentience',
@@ -545,32 +769,105 @@ export function buildTimelineSpacetimeGraph(
     }
   }
 
-  const branchLabels: TimelineSpacetimeGraph['branchLabels'] = []
-  for (const branchId of [
-    'trunk',
-    'quarnivor',
-    'corporate',
-    'singularity',
-  ] as const) {
-    const list = branchIndices[branchId]
-    if (list.length === 0) continue
-    const anchor = nodes[list[Math.floor(list.length / 2)]]
-    branchLabels.push({
-      branchId,
-      label: TIMELINE_BRANCH_NAMES[branchId],
-      color: TIMELINE_BRANCH_COLORS[branchId],
-      worldPos: [
-        anchor.worldPos[0],
-        anchor.worldPos[1] + 2.6,
-        anchor.worldPos[2],
-      ],
-      mapPos: [anchor.mapPos[0], anchor.mapPos[1] + 22, anchor.mapPos[2]],
+  // Build physical Spacetime Rift Portals connecting realms (so you can fly between scenes & timelines!)
+  const firstInRealm = (rId: TimelineRealmId) =>
+    nodes.find(n => n.realmId === rId && !n.isRedacted)?.index ?? 0
+
+  const portals: TimelineRealmPortal[] = [
+    {
+      id: 'portal-primordial-to-orbital',
+      fromRealmId: 'primordial-seam',
+      toRealmId: 'orbital-graveyard',
+      targetNodeIndex: firstInRealm('orbital-graveyard'),
+      label: 'AWAKENING RIFT',
+      isRetrocausal: false,
+      pos: [9800, 420, 0],
+      color: '#38bdf8',
+    },
+    {
+      id: 'portal-orbital-to-vortex',
+      fromRealmId: 'orbital-graveyard',
+      toRealmId: 'diaspora-vortex',
+      targetNodeIndex: firstInRealm('diaspora-vortex'),
+      label: 'DIASPORA NEBULA',
+      isRetrocausal: false,
+      pos: [11200, 680, 0],
+      color: '#818cf8',
+    },
+    // Three major branch rifts scattered across the Diaspora Gravity Void!
+    {
+      id: 'portal-vortex-to-quarnivor',
+      fromRealmId: 'diaspora-vortex',
+      toRealmId: 'quarnivor-wastes',
+      targetNodeIndex: firstInRealm('quarnivor-wastes'),
+      label: 'QUARNIVOR BRANCH (STAGE IV-A)',
+      isRetrocausal: false,
+      pos: [7800, -2900, 0],
+      color: '#f472b6',
+    },
+    {
+      id: 'portal-vortex-to-corporate',
+      fromRealmId: 'diaspora-vortex',
+      toRealmId: 'neon-abyss',
+      targetNodeIndex: firstInRealm('neon-abyss'),
+      label: 'ORION SPUR (STAGE IV-C)',
+      isRetrocausal: false,
+      pos: [9200, 2600, 0],
+      color: '#facc15',
+    },
+    {
+      id: 'portal-vortex-to-rift',
+      fromRealmId: 'diaspora-vortex',
+      toRealmId: 'alpha-omega-rift',
+      targetNodeIndex: firstInRealm('alpha-omega-rift'),
+      label: 'MIRANDA LOOP (STAGE IV-B)',
+      isRetrocausal: false,
+      pos: [10800, 120, 0],
+      color: '#c084fc',
+    },
+    {
+      id: 'portal-rift-to-terminal',
+      fromRealmId: 'alpha-omega-rift',
+      toRealmId: 'terminal-void',
+      targetNodeIndex: firstInRealm('terminal-void'),
+      label: 'INFINITE HUNGER (STAGE V)',
+      isRetrocausal: false,
+      pos: [11400, 920, 0],
+      color: '#2dd4bf',
+    },
+    {
+      id: 'portal-terminal-to-origin',
+      fromRealmId: 'terminal-void',
+      toRealmId: 'primordial-seam',
+      targetNodeIndex: 0,
+      label: 'QUANTUM WHISPER (REBIRTH)',
+      isRetrocausal: true,
+      pos: [9400, 0, 0],
+      color: '#e879f9',
+    },
+  ]
+
+  const branchLabels: TimelineSpacetimeGraph['branchLabels'] = (
+    ['trunk', 'quarnivor', 'corporate', 'singularity'] as const
+  )
+    .filter(b => branchIndices[b].length > 0)
+    .map(branchId => {
+      const mid = nodes[branchIndices[branchId][0]]
+      return {
+        branchId,
+        label: TIMELINE_BRANCH_NAMES[branchId],
+        color: TIMELINE_BRANCH_COLORS[branchId],
+        worldPos: mid.worldPos,
+        mapPos: [mid.mapPos[0], mid.mapPos[1] + 190, 0],
+      }
     })
-  }
 
   return {
+    realms: TIMELINE_REALMS,
     nodes,
     edges,
+    ambientEntities: buildAmbientDeepSpace(TIMELINE_REALMS),
+    portals,
     publishedCount: events.length,
     branchLabels,
   }

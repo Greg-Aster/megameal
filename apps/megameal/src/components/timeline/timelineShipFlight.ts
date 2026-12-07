@@ -1,38 +1,38 @@
-import type { TimelineCourseLayout } from './timelineCourseObjects'
-import type {
-  TimelineBranchId,
-  TimelineSpacetimeGraph,
-  TimelineSpacetimeNode,
+import {
+  TIMELINE_REALMS,
+  type TimelineBranchId,
+  type TimelineRealmId,
+  type TimelineSceneMode,
+  type TimelineSpacetimeGraph,
+  type TimelineSpacetimeNode,
 } from './timelineSpacetimeGraph'
 
 export type ShipControlInput = {
-  /** Horizontal turn input (-1 left, +1 right) */
+  /** Horizontal input (-1 left, +1 right) */
   steerX: number
-  /** Vertical pitch input (-1 pitch down, +1 pitch up) */
+  /** Vertical input (-1 down, +1 up) */
   steerY: number
-  /** Forward/reverse throttle (-1 reverse, +1 forward) */
-  throttle: number
-  /** Vertical 6DOF thruster strafe (-1 down, +1 up) */
-  strafeY?: number
+  /** Auxiliary depth/vertical input (Q/E in vortex mode) */
+  auxY?: number
   /** All-stop retro-brake */
   braking?: boolean
-  /** Whether boost is currently active */
+  /** Whether warp boost is active */
   boosting: boolean
 }
 
 export type TimelineShipState = {
+  currentRealmId: TimelineRealmId
+  sceneMode: TimelineSceneMode
   pos: [number, number, number]
+  vel: [number, number, number]
+  /** 2D ship facing angle in sidescroller/fault-line modes */
+  facingAngle: number
   yaw: number
   pitch: number
   roll: number
   speed: number
-  shield: number
-  shieldFlash: number
-  ringBoostFlash: number
-  ringBoostSpeed: number
+  horrorProximity: number
   cameraShake: number
-  shardsCollected: number
-  ringsPassed: number
   statusBanner: string
   statusBannerTimer: number
   activeBranchId: TimelineBranchId
@@ -40,44 +40,35 @@ export type TimelineShipState = {
   nextWaypointIndex: number
   lockedRetrocausalNodeIndex: number | null
   retrocausalJumpFlash: number
+  lastPortalJumpAt: number
   lastManualInputAt: number
   initialized: boolean
 }
 
-const STANDOFF_DISTANCE = 24
-// Paced so traversing a full branch takes minutes of real piloting, with boost/rings for bursts
-const BASE_MAX_SPEED = 24
-const BOOST_MAX_SPEED = 46
-const YAW_TURN_RATE = 1.65
-const PITCH_TURN_RATE = 1.25
-const MAX_PITCH = 1.05
-export const IDLE_AUTOPILOT_TIMEOUT_MS = 14_000
+const CRUISE_SPEED_2D = 430
+const BOOST_SPEED_2D = 980
+const CRUISE_SPEED_VORTEX_Z = 480
+const BOOST_SPEED_VORTEX_Z = 1120
+const VORTEX_STRAFE_SPEED = 420
+export const IDLE_AUTOPILOT_TIMEOUT_MS = 16_000
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
 }
 
-function wrapAngle(angle: number) {
-  let wrapped = angle
-  while (wrapped > Math.PI) wrapped -= Math.PI * 2
-  while (wrapped < -Math.PI) wrapped += Math.PI * 2
-  return wrapped
-}
-
 export function createTimelineShipState(): TimelineShipState {
   return {
-    pos: [0, 1.5, -18],
+    currentRealmId: 'primordial-seam',
+    sceneMode: 'fault-line',
+    pos: [-420, 0, 0],
+    vel: [0, 0, 0],
+    facingAngle: 0,
     yaw: 0,
     pitch: 0,
     roll: 0,
     speed: 0,
-    shield: 100,
-    shieldFlash: 0,
-    ringBoostFlash: 0,
-    ringBoostSpeed: 0,
+    horrorProximity: 0,
     cameraShake: 0,
-    shardsCollected: 0,
-    ringsPassed: 0,
     statusBanner: '',
     statusBannerTimer: 0,
     activeBranchId: 'trunk',
@@ -85,6 +76,7 @@ export function createTimelineShipState(): TimelineShipState {
     nextWaypointIndex: 1,
     lockedRetrocausalNodeIndex: null,
     retrocausalJumpFlash: 0,
+    lastPortalJumpAt: -10,
     lastManualInputAt: 0,
     initialized: false,
   }
@@ -95,19 +87,24 @@ export function createShipKeyboardHelm() {
   const touch = { steerX: 0, steerY: 0, throttle: 0 }
 
   function syncControl(control: ShipControlInput) {
-    const keySteerX =
+    const keyX =
       (held.has('d') || held.has('arrowright') ? 1 : 0) -
       (held.has('a') || held.has('arrowleft') ? 1 : 0)
-    const keySteerY = (held.has('q') ? 1 : 0) - (held.has('e') ? 1 : 0)
-    const keyThrottle =
+    const keyY =
       (held.has('w') || held.has('arrowup') ? 1 : 0) -
       (held.has('s') || held.has('arrowdown') ? 1 : 0)
-    const keyStrafeY = (held.has('r') ? 1 : 0) - (held.has('f') ? 1 : 0)
-    control.steerX = Math.abs(touch.steerX) > 0.01 ? touch.steerX : keySteerX
-    control.steerY = Math.abs(touch.steerY) > 0.01 ? touch.steerY : keySteerY
-    control.throttle =
-      Math.abs(touch.throttle) > 0.01 ? touch.throttle : keyThrottle
-    control.strafeY = keyStrafeY
+    const auxY =
+      (held.has('q') || held.has('r') ? 1 : 0) -
+      (held.has('e') || held.has('f') ? 1 : 0)
+
+    control.steerX = Math.abs(touch.steerX) > 0.01 ? touch.steerX : keyX
+    control.steerY =
+      Math.abs(touch.steerY) > 0.01
+        ? touch.steerY
+        : Math.abs(touch.throttle) > 0.01
+          ? touch.throttle
+          : keyY
+    control.auxY = auxY
     control.braking = held.has(' ')
   }
 
@@ -175,8 +172,7 @@ export function startShipIdleAutopilotMonitor(options: {
       ship.lastManualInputAt > 0 &&
       performance.now() - ship.lastManualInputAt > IDLE_AUTOPILOT_TIMEOUT_MS &&
       Math.abs(control.steerX) < 0.01 &&
-      Math.abs(control.steerY) < 0.01 &&
-      Math.abs(control.throttle) < 0.01
+      Math.abs(control.steerY) < 0.01
     ) {
       onEngage()
     }
@@ -184,58 +180,38 @@ export function startShipIdleAutopilotMonitor(options: {
   return () => window.clearInterval(timer)
 }
 
-export function getShipForwardVector(
-  yaw: number,
-  pitch: number,
-): [number, number, number] {
-  const cosPitch = Math.cos(pitch)
-  return [Math.sin(yaw) * cosPitch, Math.sin(pitch), -Math.cos(yaw) * cosPitch]
-}
-
 export function placeShipAtNode(
   ship: TimelineShipState,
   graph: TimelineSpacetimeGraph,
   nodeIndex: number,
-  faceNext = true,
+  withStandOff = true,
 ) {
   const node = graph.nodes[nodeIndex] ?? graph.nodes[0]
   if (!node) return
-  const outgoingEdge = graph.edges.find(
-    e =>
-      e.fromIndex === node.index &&
-      (e.kind === 'causal' || e.kind === 'branch'),
-  )
-  const nextNode =
-    (outgoingEdge ? graph.nodes[outgoingEdge.toIndex] : null) ??
-    graph.nodes[Math.min(graph.publishedCount - 1, nodeIndex + 1)] ??
-    node
-
-  let dirX = nextNode.worldPos[0] - node.worldPos[0]
-  let dirY = nextNode.worldPos[1] - node.worldPos[1]
-  let dirZ = nextNode.worldPos[2] - node.worldPos[2]
-  const len = Math.hypot(dirX, dirY, dirZ)
-  if (!faceNext || len < 0.05) {
-    dirX = 0
-    dirY = 0
-    dirZ = -1
-  } else {
-    dirX /= len
-    dirY /= len
-    dirZ /= len
-  }
-
-  ship.pos = [
-    node.worldPos[0] - dirX * STANDOFF_DISTANCE,
-    node.worldPos[1] - dirY * STANDOFF_DISTANCE + 1.2,
-    node.worldPos[2] - dirZ * STANDOFF_DISTANCE,
-  ]
-  ship.yaw = Math.atan2(dirX, -dirZ)
-  ship.pitch = clamp(Math.asin(clamp(dirY, -0.85, 0.85)), -MAX_PITCH, MAX_PITCH)
-  ship.roll = 0
-  ship.speed = 0
+  const realm = TIMELINE_REALMS[node.realmId]
+  ship.currentRealmId = node.realmId
+  ship.sceneMode = realm.sceneMode
   ship.activeBranchId = node.branchId
   ship.nearestNodeIndex = node.index
-  ship.nextWaypointIndex = nextNode.index
+  ship.nextWaypointIndex = Math.min(graph.publishedCount - 1, nodeIndex + 1)
+
+  if (realm.sceneMode === 'spiral-vortex') {
+    ship.pos = [
+      node.worldPos[0],
+      node.worldPos[1],
+      node.worldPos[2] + (withStandOff ? 520 : 280),
+    ]
+  } else {
+    ship.pos = [
+      node.worldPos[0] - (withStandOff ? 340 : 0),
+      node.worldPos[1],
+      0,
+    ]
+  }
+  ship.vel = [0, 0, 0]
+  ship.speed = 0
+  ship.facingAngle = 0
+  ship.roll = 0
   ship.initialized = true
 }
 
@@ -246,11 +222,15 @@ export function applyShipDragSteer(
   viewportWidth: number,
   viewportHeight: number,
 ) {
-  const yawDelta = (deltaX / Math.max(viewportWidth, 1)) * 2.4
-  const pitchDelta = -(deltaY / Math.max(viewportHeight, 1)) * 1.85
-  ship.yaw = wrapAngle(ship.yaw + yawDelta)
-  ship.pitch = clamp(ship.pitch + pitchDelta, -MAX_PITCH, MAX_PITCH)
-  ship.roll = clamp(ship.roll - yawDelta * 1.4, -0.45, 0.45)
+  const scaleX = (deltaX / Math.max(viewportWidth, 1)) * 1800
+  const scaleY = -(deltaY / Math.max(viewportHeight, 1)) * 1400
+  if (ship.sceneMode === 'spiral-vortex') {
+    ship.vel[0] = clamp(ship.vel[0] + scaleX * 0.65, -620, 620)
+    ship.vel[1] = clamp(ship.vel[1] + scaleY * 0.65, -620, 620)
+  } else {
+    ship.vel[0] = clamp(ship.vel[0] + scaleX, -900, 900)
+    ship.vel[1] = clamp(ship.vel[1] + scaleY, -900, 900)
+  }
   ship.lastManualInputAt = performance.now()
 }
 
@@ -259,8 +239,16 @@ export function applyShipImpulseThrust(
   impulse: number,
   boosting: boolean,
 ) {
-  const maxSpeed = boosting ? BOOST_MAX_SPEED : BASE_MAX_SPEED
-  ship.speed = clamp(ship.speed + impulse * 1.4, -maxSpeed * 0.65, maxSpeed)
+  if (ship.sceneMode === 'spiral-vortex') {
+    const cap = boosting ? BOOST_SPEED_VORTEX_Z : CRUISE_SPEED_VORTEX_Z
+    ship.vel[2] = clamp(ship.vel[2] - impulse * 34, -cap, cap * 0.75)
+  } else {
+    const cap = boosting ? BOOST_SPEED_2D : CRUISE_SPEED_2D
+    const ca = Math.cos(ship.facingAngle)
+    const sa = Math.sin(ship.facingAngle)
+    ship.vel[0] = clamp(ship.vel[0] + ca * impulse * 30, -cap, cap)
+    ship.vel[1] = clamp(ship.vel[1] + sa * impulse * 30, -cap, cap)
+  }
   ship.lastManualInputAt = performance.now()
 }
 
@@ -273,12 +261,12 @@ export function triggerRetrocausalJump(
   if (!target) return null
   placeShipAtNode(ship, graph, targetIndex, true)
   ship.retrocausalJumpFlash = 1
-  ship.statusBanner = 'RETROCAUSAL JUMP COMPLETE'
-  ship.statusBannerTimer = 2.4
+  ship.statusBanner = `ENTERING ${TIMELINE_REALMS[target.realmId].name.toUpperCase()}`
+  ship.statusBannerTimer = 2.8
   return target
 }
 
-export function findNearestNode(
+export function findNearestNodeInRealm(
   ship: TimelineShipState,
   graph: TimelineSpacetimeGraph,
   publishedOnly = false,
@@ -289,7 +277,7 @@ export function findNearestNode(
 
   for (let i = 0; i < limit; i++) {
     const node = graph.nodes[i]
-    if (!node) continue
+    if (!node || node.realmId !== ship.currentRealmId) continue
     const dx = node.worldPos[0] - ship.pos[0]
     const dy = node.worldPos[1] - ship.pos[1]
     const dz = node.worldPos[2] - ship.pos[2]
@@ -302,145 +290,71 @@ export function findNearestNode(
   return { node: best, distance: Math.sqrt(bestDistSq) }
 }
 
-function setBanner(ship: TimelineShipState, text: string, duration = 1.6) {
-  ship.statusBanner = text
-  ship.statusBannerTimer = duration
-}
-
-export function stepCourseInteractions(
+export function stepDeepSpaceEnvironment(
   ship: TimelineShipState,
-  course: TimelineCourseLayout,
+  graph: TimelineSpacetimeGraph,
   animationTime: number,
   delta: number,
-  autopilotActive: boolean,
 ) {
-  // Smooth shield regen and flash decays
-  ship.shield = Math.min(100, ship.shield + delta * 3.8)
-  ship.shieldFlash = Math.max(0, ship.shieldFlash - delta * 2.2)
-  ship.ringBoostFlash = Math.max(0, ship.ringBoostFlash - delta * 1.8)
-  ship.ringBoostSpeed = Math.max(0, ship.ringBoostSpeed - delta * 12)
-  ship.cameraShake = Math.max(0, ship.cameraShake - delta * 4.5)
+  ship.cameraShake = Math.max(0, ship.cameraShake - delta * 3.2)
   ship.statusBannerTimer = Math.max(0, ship.statusBannerTimer - delta)
 
-  // 1. Real 3D Tunnel Tube slipstream & wall-graze containment
-  for (let tIdx = 0; tIdx < course.tunnels.length; tIdx++) {
-    const tunnel = course.tunnels[tIdx]
-    const bdx = ship.pos[0] - tunnel.boundingCenter[0]
-    const bdy = ship.pos[1] - tunnel.boundingCenter[1]
-    const bdz = ship.pos[2] - tunnel.boundingCenter[2]
-    const br = tunnel.boundingRadius + 18
-    if (bdx * bdx + bdy * bdy + bdz * bdz > br * br) continue
-
-    for (let s = 0; s < tunnel.sections.length - 1; s++) {
-      const a = tunnel.sections[s]
-      const b = tunnel.sections[s + 1]
-      const sx = b.center[0] - a.center[0]
-      const sy = b.center[1] - a.center[1]
-      const sz = b.center[2] - a.center[2]
-      const segLenSq = sx * sx + sy * sy + sz * sz
-      if (segLenSq < 0.01) continue
-      const proj =
-        ((ship.pos[0] - a.center[0]) * sx +
-          (ship.pos[1] - a.center[1]) * sy +
-          (ship.pos[2] - a.center[2]) * sz) /
-        segLenSq
-      if (proj < 0 || proj > 1) continue
-
-      const cx = a.center[0] + sx * proj
-      const cy = a.center[1] + sy * proj
-      const cz = a.center[2] + sz * proj
-      const rx = ship.pos[0] - cx
-      const ry = ship.pos[1] - cy
-      const rz = ship.pos[2] - cz
-      const radialDist = Math.hypot(rx, ry, rz)
-      if (radialDist < a.radius - 2.6) {
-        // Inside clear hollow tunnel core — gentle slipstream boost
-        ship.ringBoostSpeed = Math.max(ship.ringBoostSpeed, 8)
-      } else if (
-        radialDist < a.radius + 2.4 &&
-        !autopilotActive &&
-        animationTime - tunnel.lastHitAt > 0.75
-      ) {
-        tunnel.lastHitAt = animationTime
-        ship.shield = Math.max(12, ship.shield - 8)
-        ship.shieldFlash = 0.85
-        ship.cameraShake = 0.75
-        ship.speed *= 0.78
-        // Nudge ship cleanly inward toward the tunnel centerline
-        const inv = radialDist > 0.01 ? 1 / radialDist : 1
-        ship.pos[0] -= rx * inv * 3.2
-        ship.pos[1] -= ry * inv * 3.2
-        ship.pos[2] -= rz * inv * 3.2
-        setBanner(ship, 'TUNNEL WALL GRAZE!', 1.2)
-      }
-      break
+  // 1. Check proximity to lurking Deep-Space Horrors (eerie corruption & gravitational tremor!)
+  let maxHorror = 0
+  for (let i = 0; i < graph.ambientEntities.length; i++) {
+    const ent = graph.ambientEntities[i]
+    if (
+      ent.realmId !== ship.currentRealmId ||
+      (ent.kind !== 'leviathan' && ent.kind !== 'void-tentacle')
+    ) {
+      continue
+    }
+    const px = ent.pos[0] + Math.sin(animationTime * 0.08 + ent.phase) * 240
+    const py = ent.pos[1] + Math.cos(animationTime * 0.06 + ent.phase) * 160
+    const dx =
+      (ship.pos[0] * ent.parallax - px * ent.parallax) /
+      Math.max(0.25, ent.parallax)
+    const dy =
+      (ship.pos[1] * ent.parallax - py * ent.parallax) /
+      Math.max(0.25, ent.parallax)
+    const dz = ship.sceneMode === 'spiral-vortex' ? ship.pos[2] - ent.pos[2] : 0
+    const dist = Math.hypot(dx, dy, dz)
+    const auraRange = ent.baseSize * 2.4
+    if (dist < auraRange) {
+      const strength = (1 - dist / auraRange) * ent.corruptionAura
+      if (strength > maxHorror) maxHorror = strength
     }
   }
 
-  // 2. 3D Course objects (Boost Rings, Asteroids, Chrono-Shards, Patrol Drones)
-  const objects = course.objects
-  for (let i = 0; i < objects.length; i++) {
-    const obj = objects[i]
-    if (obj.collected) continue
+  // Straying far off the fault-line into the pitch-black Hunger Void also raises eerie dread
+  if (ship.sceneMode === 'fault-line') {
+    const voidDepth = Math.max(0, (Math.abs(ship.pos[1]) - 1500) / 2200)
+    maxHorror = Math.max(maxHorror, clamp(voidDepth * 0.75, 0, 0.85))
+  }
+  ship.horrorProximity +=
+    (maxHorror - ship.horrorProximity) * (1 - Math.exp(-delta * 2.5))
+  if (ship.horrorProximity > 0.58 && ship.statusBannerTimer <= 0) {
+    ship.cameraShake = Math.max(ship.cameraShake, 0.28)
+    ship.statusBanner = 'SOMETHING VAST STIRS IN THE VOID'
+    ship.statusBannerTimer = 2.6
+  }
 
-    if (obj.kind === 'hazard-drone' && obj.orbitRadius > 0) {
-      const a = animationTime * 0.9 + obj.phase
-      obj.pos[0] = obj.basePos[0] + Math.cos(a) * obj.orbitRadius
-      obj.pos[1] = obj.basePos[1] + Math.sin(a * 2) * (obj.orbitRadius * 0.45)
-    }
-
-    const dx = ship.pos[0] - obj.pos[0]
-    const dy = ship.pos[1] - obj.pos[1]
-    const dz = ship.pos[2] - obj.pos[2]
-    const distSq = dx * dx + dy * dy + dz * dz
-    const maxCheck = obj.radius + 6
-    if (distSq > maxCheck * maxCheck) continue
-
-    const dist = Math.sqrt(distSq)
-    const cooldown = animationTime - obj.triggeredAt
-
-    if (obj.kind === 'shard' && dist < obj.radius + 4.2) {
-      obj.collected = true
-      ship.shardsCollected += 1
-      ship.shield = Math.min(100, ship.shield + 18)
-      ship.ringBoostFlash = Math.max(ship.ringBoostFlash, 0.7)
-      setBanner(ship, `CHRONO SHARD +1 (${ship.shardsCollected})`, 1.8)
-    } else if (
-      obj.kind === 'boost-ring' &&
-      dist < obj.innerRadius + 2.2 &&
-      cooldown > 2.2
-    ) {
-      obj.triggeredAt = animationTime
-      ship.ringsPassed += 1
-      ship.ringBoostSpeed = 22
-      ship.ringBoostFlash = 1
-      ship.shield = Math.min(100, ship.shield + 12)
-      setBanner(ship, `CHRONO RING SURGE! x${ship.ringsPassed}`, 1.7)
-    } else if (
-      (obj.kind === 'asteroid' || obj.kind === 'hazard-drone') &&
-      dist < obj.radius + 2.4 &&
-      cooldown > 1.3 &&
-      !autopilotActive
-    ) {
-      obj.triggeredAt = animationTime
-      ship.shield = Math.max(
-        8,
-        ship.shield - (obj.kind === 'hazard-drone' ? 20 : 14),
-      )
-      ship.shieldFlash = 1
-      ship.cameraShake = 1
-      ship.speed *= 0.45
-      const inv = dist > 0.01 ? 1 / dist : 1
-      ship.pos[0] += dx * inv * 4.5
-      ship.pos[1] += dy * inv * 4.5
-      ship.pos[2] += dz * inv * 4.5
-      setBanner(
-        ship,
-        obj.kind === 'hazard-drone'
-          ? 'SPORK DRONE IMPACT!'
-          : 'ASTEROID HULL IMPACT!',
-        1.5,
-      )
+  // 2. Check physical Spacetime Wormhole Portals between realms!
+  if (animationTime - ship.lastPortalJumpAt > 3.5) {
+    for (let i = 0; i < graph.portals.length; i++) {
+      const portal = graph.portals[i]
+      if (portal.fromRealmId !== ship.currentRealmId) continue
+      const dx = ship.pos[0] - portal.pos[0]
+      const dy = ship.pos[1] - portal.pos[1]
+      const dz = ship.pos[2] - portal.pos[2]
+      if (dx * dx + dy * dy + dz * dz < 210 * 210) {
+        ship.lastPortalJumpAt = animationTime
+        placeShipAtNode(ship, graph, portal.targetNodeIndex, true)
+        ship.retrocausalJumpFlash = 1
+        ship.statusBanner = `${portal.label} · ${TIMELINE_REALMS[portal.toRealmId].name.toUpperCase()}`
+        ship.statusBannerTimer = 3.2
+        break
+      }
     }
   }
 }
@@ -449,6 +363,7 @@ export function stepTimelineShipFlight(options: {
   ship: TimelineShipState
   graph: TimelineSpacetimeGraph
   control: ShipControlInput
+  invertControls?: boolean
   delta: number
   autopilotActive: boolean
   autopilotTargetIndex: number
@@ -458,6 +373,7 @@ export function stepTimelineShipFlight(options: {
     ship,
     graph,
     control,
+    invertControls = false,
     delta,
     autopilotActive,
     autopilotTargetIndex,
@@ -469,123 +385,170 @@ export function stepTimelineShipFlight(options: {
     placeShipAtNode(ship, graph, 0, true)
   }
 
+  const realm = TIMELINE_REALMS[ship.currentRealmId]
+  ship.sceneMode = realm.sceneMode
+
   if (ship.retrocausalJumpFlash > 0) {
     ship.retrocausalJumpFlash = Math.max(
       0,
-      ship.retrocausalJumpFlash - delta * 1.4,
+      ship.retrocausalJumpFlash - delta * 1.1,
     )
   }
-
-  const maxSpeed =
-    (control.boosting ? BOOST_MAX_SPEED : BASE_MAX_SPEED) + ship.ringBoostSpeed
 
   if (autopilotActive && autopilotTargetIndex >= 0) {
     const target = graph.nodes[autopilotTargetIndex] ?? graph.nodes[0]
     if (target) {
-      ship.nextWaypointIndex = target.index
-      const toX = target.worldPos[0] - ship.pos[0]
-      const toY = target.worldPos[1] - ship.pos[1]
-      const toZ = target.worldPos[2] - ship.pos[2]
-      const dist = Math.hypot(toX, toY, toZ)
-
-      if (dist > 0.05) {
-        const desiredYaw = Math.atan2(toX, -toZ)
-        const desiredPitch = clamp(
-          Math.asin(clamp(toY / dist, -0.9, 0.9)),
-          -MAX_PITCH,
-          MAX_PITCH,
-        )
-        const yawError = wrapAngle(desiredYaw - ship.yaw)
-        const pitchError = desiredPitch - ship.pitch
-        const turnEase = 1 - Math.exp(-delta * 3.2)
-        ship.yaw = wrapAngle(ship.yaw + yawError * turnEase)
-        ship.pitch = clamp(
-          ship.pitch + pitchError * turnEase,
-          -MAX_PITCH,
-          MAX_PITCH,
-        )
-        const targetRoll = clamp(-yawError * 0.65, -0.38, 0.38)
-        ship.roll += (targetRoll - ship.roll) * (1 - Math.exp(-delta * 4.5))
+      // If autopilot chooses a star in another realm, warp through the spacetime rift cleanly!
+      if (target.realmId !== ship.currentRealmId) {
+        placeShipAtNode(ship, graph, target.index, true)
+        ship.retrocausalJumpFlash = 0.85
+        ship.statusBanner = `DRIFTING INTO ${TIMELINE_REALMS[target.realmId].name.toUpperCase()}`
+        ship.statusBannerTimer = 2.6
+        return
       }
 
-      if (autopilotPhase === 'travel' && dist > STANDOFF_DISTANCE) {
-        const cruiseCap = control.boosting ? 76 : 48
-        const desiredSpeed = clamp(
-          (dist - STANDOFF_DISTANCE) * 0.72,
-          10,
-          cruiseCap,
-        )
-        ship.speed += (desiredSpeed - ship.speed) * (1 - Math.exp(-delta * 3.6))
+      ship.nextWaypointIndex = target.index
+      const standOffZ = realm.sceneMode === 'spiral-vortex' ? 480 : 0
+      const goalX = target.worldPos[0]
+      const goalY = target.worldPos[1]
+      const goalZ = target.worldPos[2] + standOffZ
+      const dx = goalX - ship.pos[0]
+      const dy = goalY - ship.pos[1]
+      const dz = goalZ - ship.pos[2]
+      const dist = Math.hypot(dx, dy, dz)
+
+      if (autopilotPhase === 'travel' && dist > 95) {
+        const cap = control.boosting ? 1150 : 620
+        const desiredSpeed = clamp(dist * 0.55, 110, cap)
+        const inv = 1 / dist
+        const tx = dx * inv * desiredSpeed
+        const ty = dy * inv * desiredSpeed
+        const tz = dz * inv * desiredSpeed
+        const ease = 1 - Math.exp(-delta * 2.6)
+        ship.vel[0] += (tx - ship.vel[0]) * ease
+        ship.vel[1] += (ty - ship.vel[1]) * ease
+        ship.vel[2] += (tz - ship.vel[2]) * ease
       } else {
-        ship.speed *= Math.exp(-delta * 4.2)
+        // Quiet, weightless drift in vast space when dwelling
+        const damp = Math.exp(-delta * 3.2)
+        ship.vel[0] *= damp
+        ship.vel[1] *= damp
+        ship.vel[2] *= damp
       }
     }
   } else {
-    const hasManualInput =
+    const hasInput =
       Math.abs(control.steerX) > 0.01 ||
       Math.abs(control.steerY) > 0.01 ||
-      Math.abs(control.throttle) > 0.01 ||
-      Math.abs(control.strafeY ?? 0) > 0.01 ||
+      Math.abs(control.auxY ?? 0) > 0.01 ||
       Boolean(control.braking)
-    if (hasManualInput) ship.lastManualInputAt = performance.now()
-
-    const yawChange = control.steerX * YAW_TURN_RATE * delta
-    const pitchChange = control.steerY * PITCH_TURN_RATE * delta
-    ship.yaw = wrapAngle(ship.yaw + yawChange)
-    ship.pitch = clamp(ship.pitch + pitchChange, -MAX_PITCH, MAX_PITCH)
-
-    const targetRoll = clamp(-control.steerX * 0.38, -0.45, 0.45)
-    ship.roll += (targetRoll - ship.roll) * (1 - Math.exp(-delta * 5.2))
+    if (hasInput) ship.lastManualInputAt = performance.now()
 
     if (control.braking) {
-      ship.speed *= Math.exp(-delta * 8.5)
-      if (Math.abs(ship.speed) < 0.08) ship.speed = 0
-    } else if (Math.abs(control.throttle) > 0.01) {
-      const targetSpeed = control.throttle * maxSpeed
-      ship.speed += (targetSpeed - ship.speed) * (1 - Math.exp(-delta * 4.2))
-    } else if (ship.ringBoostSpeed > 1) {
-      ship.speed +=
-        (ship.ringBoostSpeed - ship.speed) * (1 - Math.exp(-delta * 3.5))
+      // Pause / retro-brake: drift gently to stillness in the silent void
+      const brake = Math.exp(-delta * 6.5)
+      ship.vel[0] *= brake
+      ship.vel[1] *= brake
+      ship.vel[2] *= brake
+    } else if (realm.sceneMode === 'spiral-vortex') {
+      // Spiral Nebula Vortex: W/S plunges into/out of deep Z; A/D & Q/E glide across X/Y
+      const maxZ = control.boosting
+        ? BOOST_SPEED_VORTEX_Z
+        : CRUISE_SPEED_VORTEX_Z
+      const maxXY = control.boosting
+        ? VORTEX_STRAFE_SPEED * 1.65
+        : VORTEX_STRAFE_SPEED
+      const accel = 1 - Math.exp(-delta * 3.4)
+
+      if (Math.abs(control.steerX) > 0.01) {
+        ship.vel[0] += (control.steerX * maxXY - ship.vel[0]) * accel
+      } else {
+        ship.vel[0] *= Math.exp(-delta * 1.8)
+      }
+
+      const vertInput =
+        Math.abs(control.auxY ?? 0) > 0.01 ? control.auxY ?? 0 : 0
+      if (Math.abs(vertInput) > 0.01) {
+        ship.vel[1] += (vertInput * maxXY - ship.vel[1]) * accel
+      } else {
+        ship.vel[1] *= Math.exp(-delta * 1.8)
+      }
+
+      if (Math.abs(control.steerY) > 0.01) {
+        ship.vel[2] += (-control.steerY * maxZ - ship.vel[2]) * accel
+      } else {
+        ship.vel[2] *= Math.exp(-delta * 1.3)
+      }
     } else {
-      // Gentle Wing Commander/Elite flight-assist inertial glide damping
-      ship.speed *= Math.exp(-delta * 1.35)
-      if (Math.abs(ship.speed) < 0.05) ship.speed = 0
-    }
+      // Stage-specific 2D thruster physics!
+      const isNewtonianStage = ship.currentRealmId === 'diaspora-vortex'
+      const invSign = invertControls ? -1 : 1
+      const rawX = control.steerX * invSign
+      const rawY = control.steerY * invSign
 
-    // 6DOF vertical thruster strafe (R / F)
-    if (Math.abs(control.strafeY ?? 0) > 0.01) {
-      ship.pos[1] += (control.strafeY ?? 0) * 14 * delta
+      if (isNewtonianStage) {
+        // Stage III: True low-drag Newtonian vacuum — weak ion thrusters + Brown-Dwarf slingshots!
+        const thrust = control.boosting ? 460 : 210
+        ship.vel[0] = clamp(ship.vel[0] + rawX * thrust * delta, -1550, 1550)
+        ship.vel[1] = clamp(ship.vel[1] + rawY * thrust * delta, -1550, 1550)
+        const tinyDrag = Math.exp(-delta * 0.14)
+        ship.vel[0] *= tinyDrag
+        ship.vel[1] *= tinyDrag
+      } else {
+        const maxV = control.boosting ? BOOST_SPEED_2D : CRUISE_SPEED_2D
+        const accel = 1 - Math.exp(-delta * 3.6)
+        if (Math.abs(rawX) > 0.01 || Math.abs(rawY) > 0.01) {
+          const mag = Math.max(1, Math.hypot(rawX, rawY))
+          const tx = (rawX / mag) * maxV
+          const ty = (rawY / mag) * maxV
+          ship.vel[0] += (tx - ship.vel[0]) * accel
+          ship.vel[1] += (ty - ship.vel[1]) * accel
+        } else {
+          const glide = Math.exp(-delta * 1.15)
+          ship.vel[0] *= glide
+          ship.vel[1] *= glide
+        }
+      }
+      ship.vel[2] = 0
     }
   }
 
-  const [fx, fy, fz] = getShipForwardVector(ship.yaw, ship.pitch)
-  ship.pos = [
-    clamp(ship.pos[0] + fx * ship.speed * delta, -3600, 3600),
-    clamp(ship.pos[1] + fy * ship.speed * delta, -1800, 1800),
-    clamp(ship.pos[2] + fz * ship.speed * delta, -6800, 400),
-  ]
+  ship.pos[0] = clamp(
+    ship.pos[0] + ship.vel[0] * delta,
+    -realm.boundsX * 0.75,
+    realm.boundsX * 0.75,
+  )
+  ship.pos[1] = clamp(
+    ship.pos[1] + ship.vel[1] * delta,
+    -realm.boundsY * 0.75,
+    realm.boundsY * 0.75,
+  )
+  ship.pos[2] =
+    realm.sceneMode === 'spiral-vortex'
+      ? clamp(ship.pos[2] + ship.vel[2] * delta, -realm.boundsZ, 1200)
+      : 0
 
-  const nearestPublished = findNearestNode(ship, graph, true)
-  if (nearestPublished.node) {
-    ship.nearestNodeIndex = nearestPublished.node.index
-    ship.activeBranchId = nearestPublished.node.branchId
-    if (!autopilotActive) {
-      const nextEdge = graph.edges.find(
-        e =>
-          e.fromIndex === nearestPublished.node?.index &&
-          (e.kind === 'causal' || e.kind === 'branch'),
-      )
-      ship.nextWaypointIndex = nextEdge
-        ? nextEdge.toIndex
-        : Math.min(graph.publishedCount - 1, nearestPublished.node.index + 1)
-    }
+  ship.speed = Math.hypot(ship.vel[0], ship.vel[1], ship.vel[2])
+  if (Math.hypot(ship.vel[0], ship.vel[1]) > 12) {
+    ship.facingAngle = Math.atan2(-ship.vel[1], ship.vel[0])
+  }
+  const targetRoll = clamp(-ship.vel[0] / 950, -0.28, 0.28)
+  ship.roll += (targetRoll - ship.roll) * (1 - Math.exp(-delta * 4.5))
+  ship.yaw =
+    clamp(ship.pos[0] / Math.max(1, realm.boundsX * 0.5), -1, 1) * Math.PI
+  ship.pitch = clamp(ship.pos[1] / Math.max(1, realm.boundsY * 0.5), -0.8, 0.8)
+
+  const nearestInRealm = findNearestNodeInRealm(ship, graph, true)
+  if (nearestInRealm.node) {
+    ship.nearestNodeIndex = nearestInRealm.node.index
+    ship.activeBranchId = nearestInRealm.node.branchId
   }
 
-  const nearestAny = findNearestNode(ship, graph, false)
+  const nearestAny = findNearestNodeInRealm(ship, graph, false)
   if (
     nearestAny.node &&
     nearestAny.node.retrocausalTargetIndex !== null &&
-    nearestAny.distance < 48
+    nearestAny.distance < 480
   ) {
     ship.lockedRetrocausalNodeIndex = nearestAny.node.index
   } else {
