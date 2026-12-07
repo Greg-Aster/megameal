@@ -1,0 +1,136 @@
+name: Deploy MEGAMEAL to Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Target to deploy"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - megameal
+          - game
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cloudflare-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "22"
+  PNPM_VERSION: "9.14.4"
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      megameal: ${{ steps.filter.outputs.megameal }}
+      game: ${{ steps.filter.outputs.game }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed paths
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          base: ${{ github.event_name == 'push' && github.event.before || '' }}
+          ref: ${{ github.sha }}
+          filters: |
+            megameal:
+              - "apps/megameal/**"
+              - "apps/docs-editor-bridge/**"
+              - "packages/shared-audio/**"
+              - "packages/shared-content/**"
+              - "packages/shared-data/**"
+              - "scripts/deploy-pages-with-retry.sh"
+            game:
+              - "apps/game.megameal/**"
+              - "apps/megameal/public/**"
+              - "packages/shared-audio/**"
+              - "packages/shared-content/**"
+              - "packages/shared-data/**"
+              - "scripts/deploy-pages-with-retry.sh"
+
+  deploy-megameal:
+    name: Build, Verify, and Deploy MEGAMEAL
+    runs-on: ubuntu-latest
+    needs: detect-changes
+    if: >
+      (github.event_name == 'workflow_dispatch' && (github.event.inputs.target == 'all' || github.event.inputs.target == 'megameal')) ||
+      (github.event_name != 'workflow_dispatch' && needs.detect-changes.outputs.megameal == 'true')
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check and contract audits
+        run: |
+          pnpm --filter @merkin/megameal type-check
+          pnpm --filter @merkin/megameal audit:contracts
+          pnpm --filter @merkin/megameal audit:css
+
+      - name: Build and deploy MEGAMEAL
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOY_BRANCH: main
+          SITE_URL: https://megameal.org
+          SITE_BASE: /
+        run: pnpm deploy:megameal
+
+  deploy-game:
+    name: Build and Deploy MEGAMEAL Game
+    runs-on: ubuntu-latest
+    needs: detect-changes
+    if: >
+      (github.event_name == 'workflow_dispatch' && (github.event.inputs.target == 'all' || github.event.inputs.target == 'game')) ||
+      (github.event_name != 'workflow_dispatch' && needs.detect-changes.outputs.game == 'true')
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and deploy Game
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOY_BRANCH: main
+          SITE_URL: https://game.megameal.org
+          SITE_BASE: /
+        run: pnpm deploy:game

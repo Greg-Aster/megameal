@@ -1,0 +1,46 @@
+{
+  "name": "megameal-suite",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.14.4",
+  "scripts": {
+    "dev:megameal": "pnpm --filter @merkin/megameal dev",
+    "dev:game": "pnpm --filter @merkin/game-megameal dev",
+    "dev:stack": "concurrently -k -n site,game -c cyan,magenta \"pnpm --filter @merkin/megameal dev\" \"pnpm dev:game\"",
+    "start:stack": "pnpm dev:stack",
+    "build:all": "pnpm -r build",
+    "build:shared-data": "pnpm --filter @merkin/shared-data build",
+    "build:megameal": "pnpm --filter @merkin/megameal build",
+    "build:game": "pnpm --filter @merkin/game-megameal build",
+    "deploy:megameal:static": "find apps/megameal/dist -size +25M -delete && bash ./scripts/deploy-pages-with-retry.sh apps/megameal/dist merkin-megameal",
+    "deploy:megameal": "pnpm build:megameal && pnpm deploy:megameal:static",
+    "deploy:game:static": "find apps/game.megameal/dist -size +25M -delete && bash ./scripts/deploy-pages-with-retry.sh apps/game.megameal/dist ${CF_GAME_PROJECT_NAME:-merkin-megameal-game}",
+    "deploy:game": "pnpm build:game && pnpm deploy:game:static",
+    "deploy:all": "pnpm deploy:megameal && pnpm deploy:game",
+    "dev:docs-editor-bridge": "pnpm --filter @merkin/docs-editor-bridge dev",
+    "build:docs-editor-bridge": "pnpm --filter @merkin/docs-editor-bridge build",
+    "test:docs-editor-bridge": "pnpm --filter @merkin/docs-editor-bridge test",
+    "audit:legacy-game-references": "node scripts/audit-legacy-game-references.mjs",
+    "lint:all": "pnpm -r lint",
+    "lint:fix:all": "pnpm -r lint:fix",
+    "format:all": "pnpm -r format",
+    "type-check:all": "pnpm -r type-check"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.8.3",
+    "@gltf-transform/cli": "^4.3.0",
+    "concurrently": "^9.1.2",
+    "http-proxy": "^1.18.1",
+    "typescript": "^5.7.3"
+  },
+  "pnpm": {
+    "overrides": {
+      "svelte": "5.26.2",
+      "underscore": ">=1.13.8",
+      "svgo@2": "2.8.1",
+      "svgo@3": "3.3.3",
+      "svgo@4": "4.0.1"
+    }
+  }
+}

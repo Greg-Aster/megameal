@@ -1,0 +1,5 @@
+packages:
+  - 'apps/game.megameal'
+  - 'apps/megameal'
+  - 'apps/docs-editor-bridge'
+  - 'packages/*'

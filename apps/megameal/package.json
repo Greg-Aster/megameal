@@ -9,7 +9,7 @@
     "build": "pnpm --filter @merkin/shared-data build && astro build && node scripts/audit-built-html.mjs --dist dist && pagefind --site dist --root-selector \"[data-pagefind-body]\"",
     "preview": "astro preview",
     "astro": "astro",
-    "type-check": "tsc --noEmit",
+    "type-check": "astro sync && tsc --noEmit",
     "audit:links": "node scripts/audit-links.mjs --dist dist",
     "audit:contracts": "node scripts/audit-site-contracts.mjs && node scripts/audit-home-portal-contracts.mjs && node scripts/audit-timeline-interactions.mjs",
     "audit:css": "node scripts/audit-css-architecture.mjs --all",
