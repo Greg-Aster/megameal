@@ -12,10 +12,12 @@ export let currentRealmId: TimelineRealmId = 'primordial-seam'
 export let retrocausalNode: TimelineSpacetimeNode | null = null
 export let selectedRedactedNode: TimelineSpacetimeNode | null = null
 export let isBoosting = false
+export let actionActive = false
 
 const dispatch = createEventDispatcher<{
   steer: { x: number; y: number }
   action: { active: boolean }
+  actionpulse: undefined
   selectstage: { realmId: TimelineRealmId }
   jump: undefined
   boost: { active: boolean }
@@ -26,7 +28,8 @@ let stickEl: HTMLDivElement | null = null
 let stickPointerId: number | null = null
 let stickX = 0
 let stickY = 0
-let actionActive = false
+let actionHeldLocally = false
+let actionDownAt = 0
 
 $: currentMeta = STAGE_METADATA[currentRealmId]
 
@@ -74,8 +77,25 @@ function handleStickUp(event: PointerEvent) {
 }
 
 function setAction(active: boolean) {
-  actionActive = active
-  dispatch('action', { active })
+  if (active) {
+    actionHeldLocally = true
+    actionDownAt = performance.now()
+    dispatch('action', { active: true })
+  } else {
+    if (!actionHeldLocally) return
+    actionHeldLocally = false
+    const elapsed = performance.now() - actionDownAt
+    dispatch('action', { active: false })
+    if (elapsed < 120) {
+      dispatch('actionpulse')
+    }
+  }
+}
+
+function handleActionClick(event: MouseEvent) {
+  if (event.detail === 0) {
+    dispatch('actionpulse')
+  }
 }
 </script>
 
@@ -159,10 +179,10 @@ function setAction(active: boolean) {
     </aside>
   {/if}
 
-  <!-- Mobile Portrait & Mobile Landscape Touch Controls -->
+  <!-- Mobile Portrait & Mobile Landscape Touch Controls (seated cleanly above the slider-free cockpit dock) -->
   {#if !isMapMode}
     <div
-      class="cockpit-touch-rig pointer-events-none absolute inset-x-0 bottom-28 z-[7] flex items-end justify-between px-3 md:hidden"
+      class="cockpit-touch-rig pointer-events-none absolute inset-x-0 bottom-24 z-[7] flex items-end justify-between px-3 md:hidden"
       data-timeline-interactive
       data-timeline-cockpit-stick
     >
@@ -200,6 +220,7 @@ function setAction(active: boolean) {
           on:pointerup|stopPropagation={() => setAction(false)}
           on:pointercancel|stopPropagation={() => setAction(false)}
           on:pointerleave|stopPropagation={() => setAction(false)}
+          on:click={handleActionClick}
         >
           {currentMeta.actionLabel}
         </button>

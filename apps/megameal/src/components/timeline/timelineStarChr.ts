@@ -104,12 +104,13 @@ function buildTintedPalette(
     const base = out[i - 8]
     const a = (base >>> 24) & 0xff
     if (a === 0) {
-      out[i] = packRgba(gr, gg, gb, 96)
+      // Keep transparent background pixels clear so byte faults never bloom into huge boxes outside the planet
+      out[i] = 0
     } else {
-      const r = (base & 0xff) ^ 0x55
-      const g = ((base >>> 8) & 0xff) ^ 0x33
-      const b = ((base >>> 16) & 0xff) ^ 0xaa
-      out[i] = packRgba(r, g, b, Math.min(255, a + 40))
+      const r = (base & 0xff) ^ 0x44
+      const g = ((base >>> 8) & 0xff) ^ 0x22
+      const b = ((base >>> 16) & 0xff) ^ 0x88
+      out[i] = packRgba(r, g, b, Math.min(255, a + 24))
     }
   }
 }
@@ -551,42 +552,84 @@ function applyTileFault(
   const custom =
     settings.addressRows !== defaultPortalChrFaultSettings.addressRows ||
     settings.bitplaneRows !== defaultPortalChrFaultSettings.bitplaneRows
-  const boostRows = boostIntensity > 0.25 ? Math.round(boostIntensity * 3) : 0
-  const effectiveAddressRows = Math.min(
-    rows,
-    Math.round(((settings.addressRows + boostRows) * rows) / portalChrTileRows),
-  )
-  const effectiveBitplaneRows = Math.min(
-    rows,
-    Math.round(
-      ((settings.bitplaneRows + boostRows) * rows) / portalChrTileRows,
-    ),
-  )
+  const boostRows = boostIntensity > 0.35 ? Math.round(boostIntensity * 1.5) : 0
+  // Keep byte glitches fine-grained relative to large planetary bodies while staying tunable via navbar sliders
+  const scaleFactor = 0.42
+  const effectiveAddressRows =
+    settings.addressRows > 0 || boostRows > 0
+      ? Math.min(
+          rows,
+          Math.max(
+            1,
+            Math.round(
+              ((settings.addressRows + boostRows) * rows * scaleFactor) /
+                portalChrTileRows,
+            ),
+          ),
+        )
+      : 0
+  const effectiveBitplaneRows =
+    settings.bitplaneRows > 0 || boostRows > 0
+      ? Math.min(
+          rows,
+          Math.max(
+            1,
+            Math.round(
+              ((settings.bitplaneRows + boostRows) * rows * scaleFactor) /
+                portalChrTileRows,
+            ),
+          ),
+        )
+      : 0
   if (effectiveAddressRows === 0 && effectiveBitplaneRows === 0) return
 
   const firstRow = (tick * 3) % Math.max(1, rows)
-  const pin = tileBytes << (tick % 3)
+  const pin = tileBytes << (tick % 2)
   const fault = tick % 3
+  const sliceCols = Math.max(
+    1,
+    Math.min(
+      columns,
+      Math.ceil(
+        columns *
+          (0.18 +
+            0.42 *
+              Math.max(settings.addressRows, settings.bitplaneRows) /
+              portalChrTileRows),
+      ),
+    ),
+  )
+  const startCol = (tick * 5) % Math.max(1, columns - sliceCols + 1)
 
   if (effectiveAddressRows > 0 && (fault !== 2 || custom || boostRows > 0)) {
-    const start =
-      Math.min(firstRow, Math.max(0, rows - effectiveAddressRows)) * rowBytes
-    const end = Math.min(vram.length, start + effectiveAddressRows * rowBytes)
-    for (let address = start; address < end; address++) {
-      const shorted = fault === 0 ? address & ~pin : address | pin
-      vram[address] = clean[shorted % clean.length] ?? 0
+    const startRow = Math.min(firstRow, Math.max(0, rows - effectiveAddressRows))
+    for (let r = 0; r < effectiveAddressRows; r++) {
+      const rowBase = (startRow + r) * rowBytes
+      for (let c = 0; c < sliceCols; c++) {
+        const tileAddr = rowBase + (startCol + c) * tileBytes
+        // Corrupt only 2 scanlines inside each targeted tile for crisp micro-glitch seams
+        const scanStart = ((tick + r + c) % 4) * 2
+        for (let plane = 0; plane < planes; plane++) {
+          for (let line = scanStart; line < Math.min(tileSize, scanStart + 2); line++) {
+            const address = tileAddr + plane * tileSize + line
+            const shorted = fault === 0 ? address & ~pin : address | pin
+            vram[address] = clean[shorted % clean.length] ?? 0
+          }
+        }
+      }
     }
   }
 
   if (effectiveBitplaneRows > 0 && (fault === 2 || custom || boostRows > 0)) {
-    const start =
-      Math.min(firstRow, Math.max(0, rows - effectiveBitplaneRows)) * rowBytes
-    const end = Math.min(vram.length, start + effectiveBitplaneRows * rowBytes)
+    const startRow = Math.min(firstRow, Math.max(0, rows - effectiveBitplaneRows))
     const plane = (tick % 4) * tileSize
-    const mask = tick % 2 ? 0xff : 0x5a
-    for (let address = start; address < end; address += tileBytes) {
-      for (let row = 0; row < tileSize; row += 2) {
-        vram[address + plane + row] ^= mask
+    const mask = tick % 2 ? 0x66 : 0x3c
+    for (let r = 0; r < effectiveBitplaneRows; r++) {
+      const rowBase = (startRow + r) * rowBytes
+      for (let c = 0; c < sliceCols; c++) {
+        const tileAddr = rowBase + (startCol + c) * tileBytes
+        const line = (tick + r * 3 + c) % tileSize
+        vram[tileAddr + plane + line] ^= mask
       }
     }
   }
@@ -726,7 +769,12 @@ export function createTimelineChrBank() {
     })
 
     orbitVram.set(cleanOrbit)
-    if (corrupt) {
+    if (
+      corrupt &&
+      (settings.addressRows > 6 ||
+        settings.bitplaneRows > 6 ||
+        boostIntensity > 0.55)
+    ) {
       applyTileFault(
         cleanOrbit,
         orbitVram,
@@ -734,7 +782,7 @@ export function createTimelineChrBank() {
         tilesPerEdge,
         (faultTick ?? 0) + 19,
         settings,
-        boostIntensity,
+        boostIntensity * 0.5,
       )
     }
 

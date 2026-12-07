@@ -12,7 +12,9 @@ import DisplaySettings from './widget/DisplaySettings.svelte'
 import NavMenuPanel from './widget/NavMenuPanel.astro'
 
 const className = Astro.props.class
-const showPortalCorruption = pathsEqual(Astro.url.pathname, url('/'))
+const showPortalCorruption =
+  pathsEqual(Astro.url.pathname, url('/')) ||
+  pathsEqual(Astro.url.pathname, url('/timeline/'))
 
 const links: NavBarLink[] = navBarConfig.links.map(
   (item: NavBarLink | LinkPreset): NavBarLink => {
@@ -161,7 +163,17 @@ import '../styles/features/extracted/navbar.css'
         }
     }
 
-    function syncStoreControlsVisibility() {
+    function isChrCorruptionRoute() {
+        const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+        return (
+            pathname === '/' ||
+            /(^|\/)timeline$/.test(pathname) ||
+            Boolean(document.querySelector('[data-timeline-shell="true"]')) ||
+            Boolean(document.querySelector('[data-portal-hero]'))
+        );
+    }
+
+    function syncRouteControlsVisibility() {
         const isStoreRoute = /^\/store(\/|$)/.test(window.location.pathname);
         document
             .querySelectorAll<HTMLElement>('.store-cart-nav-action')
@@ -169,6 +181,13 @@ import '../styles/features/extracted/navbar.css'
                 element.classList.toggle('hidden', !isStoreRoute);
                 element.classList.toggle('flex', isStoreRoute);
             });
+
+        const settingBtn = document.getElementById('display-settings-switch');
+        if (settingBtn) {
+            const showOnMobile = isChrCorruptionRoute();
+            settingBtn.classList.toggle('!hidden', !showOnMobile);
+            settingBtn.classList.toggle('md:!inline-flex', !showOnMobile);
+        }
     }
     
     function loadButtonScript() {
@@ -235,11 +254,11 @@ import '../styles/features/extracted/navbar.css'
         }
 
         updateMobileThemeLabel();
-        syncStoreControlsVisibility();
+        syncRouteControlsVisibility();
     }
     
     // Initialize everything
     loadButtonScript();
-    document.addEventListener('astro:page-load', syncStoreControlsVisibility);
+    document.addEventListener('astro:page-load', syncRouteControlsVisibility);
 
 </script>

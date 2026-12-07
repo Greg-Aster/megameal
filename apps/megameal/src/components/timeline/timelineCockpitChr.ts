@@ -280,13 +280,8 @@ export function createTimelineCockpitChr() {
       bracketSize,
     )
 
-    // 2. Quiet top realm & scene-mode readout
-    const modeLabel =
-      realm.sceneMode === 'fault-line'
-        ? 'FAULT-LINE SEAM'
-        : realm.sceneMode === 'spiral-vortex'
-          ? 'SPIRAL VORTEX'
-          : 'ORBITAL DRIFT'
+    // 2. Quiet top realm & level physics readout
+    const modeLabel = realm.physics.label
     ctx.globalAlpha = 0.84
     ctx.font = 'bold 9px monospace'
     ctx.textAlign = 'center'
@@ -390,21 +385,21 @@ export function createTimelineCockpitChr() {
       ctx.fillText(ship.statusBanner, cx, cy - 42)
     }
 
-    // 6. Dimensional / horror CHR scanline tear effects
+    // 6. Subtle dimensional / horror CHR scanline tear accents
     if (ship.retrocausalJumpFlash > 0.02) {
       ctx.globalCompositeOperation = 'lighter'
-      ctx.globalAlpha = ship.retrocausalJumpFlash * 0.38
+      ctx.globalAlpha = ship.retrocausalJumpFlash * 0.2
       ctx.fillStyle = '#c084fc'
       ctx.fillRect(0, 0, width, height)
     }
-    if (corruptionIntensity > 0.58 || ship.horrorProximity > 0.45) {
+    if (corruptionIntensity > 0.65 || ship.horrorProximity > 0.55) {
       ctx.globalAlpha = Math.min(
-        0.28,
-        (corruptionIntensity + ship.horrorProximity) * 0.2,
+        0.16,
+        (corruptionIntensity + ship.horrorProximity) * 0.12,
       )
       ctx.fillStyle = '#fb7185'
       const tearY = Math.floor((performance.now() * 0.17) % height)
-      ctx.fillRect(0, tearY, width, 2)
+      ctx.fillRect(0, tearY, width, 1)
     }
 
     ctx.restore()

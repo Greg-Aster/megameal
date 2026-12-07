@@ -142,7 +142,7 @@ function getTimeEcho(
 ) {
   const progress =
     (state.temporalTime * 0.24 + index / timeEchoIndexes.length) % 1
-  const radius = targetScale * (1.25 + progress * 2.4)
+  const radius = targetScale * (1.08 + progress * 1.15)
   return {
     position: targetWorldPosition
       ? ([
@@ -152,19 +152,19 @@ function getTimeEcho(
         ] as Vec3)
       : ([0, 0, -100] as Vec3),
     radius,
-    opacity: state.currentStrength * (1 - progress) * 0.16,
+    opacity: state.currentStrength * (1 - progress) * 0.14,
   }
 }
 
 function getArrivalPulse(state: TimelineTemporalState, targetScale: number) {
   const eased = 1 - Math.pow(1 - state.arrivalProgress, 3)
-  const radius = targetScale * (1.35 + eased * 7.5)
+  const radius = targetScale * (1.15 + eased * 3.6)
   return {
     radius,
     opacity:
       Math.sin(state.arrivalProgress * Math.PI) *
       (1 - state.arrivalProgress) *
-      0.48,
+      0.34,
   }
 }
 

@@ -237,7 +237,7 @@
 
 @media (max-width: 760px) {
   .home-intro-copy--timeline-selected {
-    --timeline-selected-dock-clearance: max(10.25rem, calc(env(safe-area-inset-bottom) + 10.25rem));
+    --timeline-selected-dock-clearance: max(9rem, calc(env(safe-area-inset-bottom) + 9rem));
     left: 50% !important;
     top: auto !important;
     right: auto !important;

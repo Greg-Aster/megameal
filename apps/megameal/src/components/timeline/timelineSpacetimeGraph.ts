@@ -40,6 +40,19 @@ export type TimelineEdgeKind =
   | 'loop'
   | 'pruned'
 
+export type TimelineRealmPhysics = {
+  /** Short HUD tag describing how the ship handles in this realm */
+  label: string
+  maxSpeed: number
+  boostSpeed: number
+  accel: number
+  drag: number
+  /** True low-drag Newtonian vacuum (Stage III slingshots) */
+  newtonian?: boolean
+  /** Opposing horizontal temporal shear (+X for y > 0, -X for y < 0) */
+  shearCurrentX?: number
+}
+
 export type TimelineRealmSpec = {
   id: TimelineRealmId
   name: string
@@ -48,6 +61,9 @@ export type TimelineRealmSpec = {
   eraKey: string
   branchId: TimelineBranchId
   backdropSrc: string
+  backdropOpacity: number
+  atmosphereTint: string
+  physics: TimelineRealmPhysics
   boundsX: number
   boundsY: number
   boundsZ: number
@@ -155,82 +171,145 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     eraKey: 'ancient-epoch',
     branchId: 'trunk',
     backdropSrc: '/assets/banner/posters/universe-poster.webp',
-    boundsX: 22000,
-    boundsY: 6400,
+    backdropOpacity: 0.72,
+    atmosphereTint: 'rgba(14, 165, 233, 0.1)',
+    physics: {
+      label: 'HORIZON DRIFT',
+      maxSpeed: 440,
+      boostSpeed: 980,
+      accel: 3.4,
+      drag: 0.95,
+    },
+    boundsX: 16000,
+    boundsY: 5600,
     boundsZ: 1000,
   },
   'orbital-graveyard': {
     id: 'orbital-graveyard',
     name: 'Prime Orbital Expanse',
-    subtitle: '2D orbital skim — dead data-rings above a silent world',
+    subtitle: 'Crisp orbital RCS — derelict arrays & sweeping light-cones',
     sceneMode: 'sidescroller',
     eraKey: 'awakening-era',
     branchId: 'trunk',
     backdropSrc: '/posts/timeline/awakening-era.png',
-    boundsX: 26000,
-    boundsY: 6200,
+    backdropOpacity: 0.68,
+    atmosphereTint: 'rgba(56, 189, 248, 0.11)',
+    physics: {
+      label: 'ORBITAL RCS',
+      maxSpeed: 470,
+      boostSpeed: 1020,
+      accel: 5.4,
+      drag: 2.1,
+    },
+    boundsX: 18000,
+    boundsY: 5600,
     boundsZ: 1000,
   },
   'diaspora-vortex': {
     id: 'diaspora-vortex',
     name: 'The Great Scattering',
-    subtitle: 'Interstellar gravity slingshot — ride giant Brown-Dwarf wells',
+    subtitle: 'Newtonian vacuum — slingshot around Brown-Dwarf gravity wells',
     sceneMode: 'sidescroller',
     eraKey: 'awakening-era',
     branchId: 'trunk',
-    backdropSrc: '/posts/timeline/end-of-time.png',
-    boundsX: 24000,
-    boundsY: 8800,
+    backdropSrc: '/posts/timeline/diaspora.png',
+    backdropOpacity: 0.64,
+    atmosphereTint: 'rgba(129, 140, 248, 0.12)',
+    physics: {
+      label: 'NEWTONIAN SLINGSHOT',
+      maxSpeed: 1550,
+      boostSpeed: 1550,
+      accel: 210,
+      drag: 0.14,
+      newtonian: true,
+    },
+    boundsX: 18000,
+    boundsY: 7400,
     boundsZ: 1000,
   },
   'quarnivor-wastes': {
     id: 'quarnivor-wastes',
     name: 'Irradiated Quarnivor',
-    subtitle: '2D wasteland drift — toxic clouds & colossal lurking horrors',
+    subtitle: 'Dense toxic nebula — heavy drag & acoustic stealth past predators',
     sceneMode: 'sidescroller',
     eraKey: 'conflict-epoch',
     branchId: 'quarnivor',
     backdropSrc: '/posts/timeline/conflict-era.png',
-    boundsX: 24000,
-    boundsY: 6800,
+    backdropOpacity: 0.66,
+    atmosphereTint: 'rgba(244, 114, 182, 0.12)',
+    physics: {
+      label: 'DENSE NEBULA DRAG',
+      maxSpeed: 370,
+      boostSpeed: 820,
+      accel: 4.4,
+      drag: 2.9,
+    },
+    boundsX: 17000,
+    boundsY: 6000,
     boundsZ: 1000,
   },
   'alpha-omega-rift': {
     id: 'alpha-omega-rift',
     name: 'Colliding Timestreams',
-    subtitle:
-      'Universe collision seam — twin suns, time loops & pruned shadows',
+    subtitle: 'Dual-stream temporal shear — opposing currents & 45s supernova loop',
     sceneMode: 'fault-line',
     eraKey: 'singularity-conflict',
     branchId: 'singularity',
     backdropSrc: '/posts/timeline/singularity-conflict.png',
-    boundsX: 26000,
-    boundsY: 7600,
+    backdropOpacity: 0.68,
+    atmosphereTint: 'rgba(192, 132, 252, 0.13)',
+    physics: {
+      label: 'DUAL-STREAM SHEAR',
+      maxSpeed: 500,
+      boostSpeed: 1080,
+      accel: 3.8,
+      drag: 1.1,
+      shearCurrentX: 165,
+    },
+    boundsX: 18000,
+    boundsY: 6400,
     boundsZ: 1000,
   },
   'neon-abyss': {
     id: 'neon-abyss',
     name: 'Orion Corporate Gulf',
-    subtitle: '2D dark-skyline drift — distant citadels across black rain',
+    subtitle: 'High-speed interceptor slipstream — Quantum Sauce rifts & beacons',
     sceneMode: 'sidescroller',
     eraKey: 'golden-age',
     branchId: 'corporate',
-    backdropSrc: '/assets/banner/posters/golden-era-poster.webp',
-    boundsX: 24000,
-    boundsY: 6400,
+    backdropSrc: '/posts/timeline/corporate.png',
+    backdropOpacity: 0.66,
+    atmosphereTint: 'rgba(250, 204, 21, 0.1)',
+    physics: {
+      label: 'INTERCEPTOR SLIPSTREAM',
+      maxSpeed: 540,
+      boostSpeed: 1180,
+      accel: 6.0,
+      drag: 1.85,
+    },
+    boundsX: 17000,
+    boundsY: 5800,
     boundsZ: 1000,
   },
   'terminal-void': {
     id: 'terminal-void',
     name: 'The Infinite Hunger',
-    subtitle:
-      'Pitch-black sonar abyss — ping to reveal stars & waking Swarm gods',
+    subtitle: 'Zero-G abyssal inertia — sonar ping to reveal worlds & Swarm gods',
     sceneMode: 'fault-line',
     eraKey: 'final-epoch',
     branchId: 'singularity',
     backdropSrc: '/posts/timeline/end-of-time.png',
-    boundsX: 22000,
-    boundsY: 8200,
+    backdropOpacity: 0.34,
+    atmosphereTint: 'rgba(45, 212, 191, 0.08)',
+    physics: {
+      label: 'ZERO-G INERTIA',
+      maxSpeed: 340,
+      boostSpeed: 760,
+      accel: 1.9,
+      drag: 0.42,
+    },
+    boundsX: 16000,
+    boundsY: 6800,
     boundsZ: 1000,
   },
 }
@@ -688,7 +767,7 @@ export function buildTimelineSpacetimeGraph(
       realmId: spec.realmId,
       branchId: 'pruned',
       bodyType: 'redacted',
-      displayRadius: 175,
+      displayRadius: 96,
       isKeyEvent: true,
       isRedacted: true,
       redactedHint: spec.hint,
@@ -769,80 +848,222 @@ export function buildTimelineSpacetimeGraph(
     }
   }
 
-  // Build physical Spacetime Rift Portals connecting realms (so you can fly between scenes & timelines!)
+  // Build physical Interconnected Warp Zones connecting ALL 7 eras & alternate timelines (zero dead ends!)
   const firstInRealm = (rId: TimelineRealmId) =>
     nodes.find(n => n.realmId === rId && !n.isRedacted)?.index ?? 0
 
   const portals: TimelineRealmPortal[] = [
+    // STAGE I: Primordial Seam
     {
-      id: 'portal-primordial-to-orbital',
+      id: 'warp-primordial-to-orbital',
       fromRealmId: 'primordial-seam',
       toRealmId: 'orbital-graveyard',
       targetNodeIndex: firstInRealm('orbital-graveyard'),
-      label: 'AWAKENING RIFT',
+      label: 'STAGE II · AWAKENING',
       isRetrocausal: false,
-      pos: [9800, 420, 0],
+      pos: [5200, 140, 0],
       color: '#38bdf8',
     },
     {
-      id: 'portal-orbital-to-vortex',
+      id: 'warp-primordial-to-terminal',
+      fromRealmId: 'primordial-seam',
+      toRealmId: 'terminal-void',
+      targetNodeIndex: firstInRealm('terminal-void'),
+      label: 'STAGE V · VOID LOOP',
+      isRetrocausal: true,
+      pos: [-5200, -900, 0],
+      color: '#2dd4bf',
+    },
+
+    // STAGE II: Orbital Graveyard
+    {
+      id: 'warp-orbital-to-primordial',
+      fromRealmId: 'orbital-graveyard',
+      toRealmId: 'primordial-seam',
+      targetNodeIndex: firstInRealm('primordial-seam'),
+      label: 'STAGE I · ORIGIN SEAM',
+      isRetrocausal: true,
+      pos: [-6000, -180, 0],
+      color: '#67e8f9',
+    },
+    {
+      id: 'warp-orbital-to-diaspora',
       fromRealmId: 'orbital-graveyard',
       toRealmId: 'diaspora-vortex',
       targetNodeIndex: firstInRealm('diaspora-vortex'),
-      label: 'DIASPORA NEBULA',
+      label: 'STAGE III · DIASPORA',
       isRetrocausal: false,
-      pos: [11200, 680, 0],
+      pos: [6200, 260, 0],
       color: '#818cf8',
     },
-    // Three major branch rifts scattered across the Diaspora Gravity Void!
     {
-      id: 'portal-vortex-to-quarnivor',
+      id: 'warp-orbital-to-corporate',
+      fromRealmId: 'orbital-graveyard',
+      toRealmId: 'neon-abyss',
+      targetNodeIndex: firstInRealm('neon-abyss'),
+      label: 'STAGE IV-C · ORION SPUR',
+      isRetrocausal: false,
+      pos: [2200, 1750, 0],
+      color: '#facc15',
+    },
+
+    // STAGE III: Diaspora Vortex (Central Branching Hub → 3 Alternate Timelines!)
+    {
+      id: 'warp-diaspora-to-orbital',
+      fromRealmId: 'diaspora-vortex',
+      toRealmId: 'orbital-graveyard',
+      targetNodeIndex: firstInRealm('orbital-graveyard'),
+      label: 'STAGE II · ORBITAL',
+      isRetrocausal: true,
+      pos: [-5600, 0, 0],
+      color: '#38bdf8',
+    },
+    {
+      id: 'warp-diaspora-to-quarnivor',
       fromRealmId: 'diaspora-vortex',
       toRealmId: 'quarnivor-wastes',
       targetNodeIndex: firstInRealm('quarnivor-wastes'),
-      label: 'QUARNIVOR BRANCH (STAGE IV-A)',
+      label: 'STAGE IV-A · QUARNIVOR',
       isRetrocausal: false,
-      pos: [7800, -2900, 0],
+      pos: [4200, -2100, 0],
       color: '#f472b6',
     },
     {
-      id: 'portal-vortex-to-corporate',
-      fromRealmId: 'diaspora-vortex',
-      toRealmId: 'neon-abyss',
-      targetNodeIndex: firstInRealm('neon-abyss'),
-      label: 'ORION SPUR (STAGE IV-C)',
-      isRetrocausal: false,
-      pos: [9200, 2600, 0],
-      color: '#facc15',
-    },
-    {
-      id: 'portal-vortex-to-rift',
+      id: 'warp-diaspora-to-miranda',
       fromRealmId: 'diaspora-vortex',
       toRealmId: 'alpha-omega-rift',
       targetNodeIndex: firstInRealm('alpha-omega-rift'),
-      label: 'MIRANDA LOOP (STAGE IV-B)',
+      label: 'STAGE IV-B · MIRANDA RIFT',
       isRetrocausal: false,
-      pos: [10800, 120, 0],
+      pos: [5800, 80, 0],
       color: '#c084fc',
     },
     {
-      id: 'portal-rift-to-terminal',
+      id: 'warp-diaspora-to-corporate',
+      fromRealmId: 'diaspora-vortex',
+      toRealmId: 'neon-abyss',
+      targetNodeIndex: firstInRealm('neon-abyss'),
+      label: 'STAGE IV-C · ORION CORP',
+      isRetrocausal: false,
+      pos: [4400, 2100, 0],
+      color: '#facc15',
+    },
+
+    // STAGE IV-A: Quarnivor Wastes (Alternate Branch)
+    {
+      id: 'warp-quarnivor-to-diaspora',
+      fromRealmId: 'quarnivor-wastes',
+      toRealmId: 'diaspora-vortex',
+      targetNodeIndex: firstInRealm('diaspora-vortex'),
+      label: 'STAGE III · DIASPORA',
+      isRetrocausal: true,
+      pos: [-5600, 200, 0],
+      color: '#818cf8',
+    },
+    {
+      id: 'warp-quarnivor-to-miranda',
+      fromRealmId: 'quarnivor-wastes',
+      toRealmId: 'alpha-omega-rift',
+      targetNodeIndex: firstInRealm('alpha-omega-rift'),
+      label: 'STAGE IV-B · PURPLE RIFT',
+      isRetrocausal: false,
+      pos: [1800, 1750, 0],
+      color: '#c084fc',
+    },
+    {
+      id: 'warp-quarnivor-to-terminal',
+      fromRealmId: 'quarnivor-wastes',
+      toRealmId: 'terminal-void',
+      targetNodeIndex: firstInRealm('terminal-void'),
+      label: 'STAGE V · INFINITE HUNGER',
+      isRetrocausal: false,
+      pos: [5800, -340, 0],
+      color: '#2dd4bf',
+    },
+
+    // STAGE IV-B: Miranda Alpha-Omega Rift (Alternate Branch)
+    {
+      id: 'warp-miranda-to-diaspora',
+      fromRealmId: 'alpha-omega-rift',
+      toRealmId: 'diaspora-vortex',
+      targetNodeIndex: firstInRealm('diaspora-vortex'),
+      label: 'STAGE III · DIASPORA',
+      isRetrocausal: true,
+      pos: [-6000, 0, 0],
+      color: '#818cf8',
+    },
+    {
+      id: 'warp-miranda-to-corporate',
+      fromRealmId: 'alpha-omega-rift',
+      toRealmId: 'neon-abyss',
+      targetNodeIndex: firstInRealm('neon-abyss'),
+      label: 'STAGE IV-C · CELSIUS RIFT',
+      isRetrocausal: false,
+      pos: [1400, 1850, 0],
+      color: '#facc15',
+    },
+    {
+      id: 'warp-miranda-to-terminal',
       fromRealmId: 'alpha-omega-rift',
       toRealmId: 'terminal-void',
       targetNodeIndex: firstInRealm('terminal-void'),
-      label: 'INFINITE HUNGER (STAGE V)',
+      label: 'STAGE V · INFINITE HUNGER',
       isRetrocausal: false,
-      pos: [11400, 920, 0],
+      pos: [6200, 220, 0],
       color: '#2dd4bf',
     },
+
+    // STAGE IV-C: Orion Corporate Gulf (Alternate Branch)
     {
-      id: 'portal-terminal-to-origin',
+      id: 'warp-corporate-to-diaspora',
+      fromRealmId: 'neon-abyss',
+      toRealmId: 'diaspora-vortex',
+      targetNodeIndex: firstInRealm('diaspora-vortex'),
+      label: 'STAGE III · DIASPORA',
+      isRetrocausal: true,
+      pos: [-5600, -140, 0],
+      color: '#818cf8',
+    },
+    {
+      id: 'warp-corporate-to-miranda',
+      fromRealmId: 'neon-abyss',
+      toRealmId: 'alpha-omega-rift',
+      targetNodeIndex: firstInRealm('alpha-omega-rift'),
+      label: 'STAGE IV-B · OUROBOROS RIFT',
+      isRetrocausal: false,
+      pos: [1600, -1750, 0],
+      color: '#c084fc',
+    },
+    {
+      id: 'warp-corporate-to-terminal',
+      fromRealmId: 'neon-abyss',
+      toRealmId: 'terminal-void',
+      targetNodeIndex: firstInRealm('terminal-void'),
+      label: 'STAGE V · INFINITE HUNGER',
+      isRetrocausal: false,
+      pos: [5800, 260, 0],
+      color: '#2dd4bf',
+    },
+
+    // STAGE V: Terminal Void (Rebirth Loop)
+    {
+      id: 'warp-terminal-to-miranda',
+      fromRealmId: 'terminal-void',
+      toRealmId: 'alpha-omega-rift',
+      targetNodeIndex: firstInRealm('alpha-omega-rift'),
+      label: 'STAGE IV-B · MIRANDA RIFT',
+      isRetrocausal: true,
+      pos: [-5400, 320, 0],
+      color: '#c084fc',
+    },
+    {
+      id: 'warp-terminal-to-origin',
       fromRealmId: 'terminal-void',
       toRealmId: 'primordial-seam',
       targetNodeIndex: 0,
-      label: 'QUANTUM WHISPER (REBIRTH)',
+      label: 'STAGE I · REBIRTH WARP',
       isRetrocausal: true,
-      pos: [9400, 0, 0],
+      pos: [5400, 0, 0],
       color: '#e879f9',
     },
   ]

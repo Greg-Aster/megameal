@@ -247,68 +247,104 @@ export function paintParallaxRealmBackdrop(
   ctx.fillStyle = '#03050d'
   ctx.fillRect(0, 0, stageWidth, stageHeight)
 
-  if (!backdropImg || !backdropImg.naturalWidth || !backdropImg.naturalHeight) {
-    return
-  }
-
   const realm = TIMELINE_REALMS[ship.currentRealmId]
-  ctx.save()
-  ctx.imageSmoothingEnabled = true
 
-  if (
-    ship.sceneMode === 'spiral-vortex' ||
-    ship.currentRealmId === 'diaspora-vortex' ||
-    ship.currentRealmId === 'terminal-void'
-  ) {
-    // Slowly rotating & parallax-drifting spiral nebula backdrop!
-    const rot =
-      animationTime * 0.015 + ship.pos[0] * 0.00003 - ship.pos[1] * 0.00003
-    const panX = -ship.pos[0] * 0.035
-    const panY = ship.pos[1] * 0.035
-    const size = Math.max(stageWidth, stageHeight) * 1.48
-    ctx.translate(stageWidth * 0.5 + panX, stageHeight * 0.5 + panY)
-    ctx.rotate(rot)
-    ctx.globalAlpha = ship.currentRealmId === 'terminal-void' ? 0.24 : 0.58
-    ctx.drawImage(backdropImg, -size * 0.5, -size * 0.5, size, size)
-  } else {
-    // Multi-layer 2D horizontal-wrapping & vertical-parallaxing realm painting!
-    const imgAspect = backdropImg.naturalWidth / backdropImg.naturalHeight
-    const drawH = stageHeight * (ship.sceneMode === 'fault-line' ? 1.35 : 1.48)
-    const drawW = Math.max(stageWidth * 1.3, drawH * imgAspect)
-    const parallaxX = ship.pos[0] * 0.11
-    const parallaxY =
-      ship.pos[1] * (ship.sceneMode === 'fault-line' ? 0.24 : 0.14)
-    const wrappedX = ((-parallaxX % drawW) + drawW) % drawW
-    const drawY = (stageHeight - drawH) * 0.5 + parallaxY
+  if (backdropImg && backdropImg.naturalWidth && backdropImg.naturalHeight) {
+    const imgW = backdropImg.naturalWidth
+    const imgH = backdropImg.naturalHeight
+    // Strict full-bleed cover scaling with 24% overscan so square/rectangular image edges
+    // and tile seams can never enter the viewport at any aspect ratio or ship coordinate.
+    const coverScale = Math.max(stageWidth / imgW, stageHeight / imgH) * 1.24
+    const drawW = imgW * coverScale
+    const drawH = imgH * coverScale
+    const maxPanX = Math.max(0, (drawW - stageWidth) * 0.5)
+    const maxPanY = Math.max(0, (drawH - stageHeight) * 0.5)
 
-    ctx.globalAlpha = 0.72
-    // Seamlessly tile horizontally (mirrored alternate tile so edges never hard-seam!)
-    for (let tile = -1; tile <= 1; tile++) {
-      const left = Math.round(wrappedX + (tile - 1) * drawW)
-      if (left > stageWidth || left + drawW < 0) continue
-      ctx.drawImage(
-        backdropImg,
-        left,
-        Math.round(drawY),
-        Math.round(drawW),
-        Math.round(drawH),
-      )
-    }
+    const normX = clampSceneValue(
+      ship.pos[0] / Math.max(1, realm.boundsX * 0.75),
+      -1,
+      1,
+    )
+    const normY = clampSceneValue(
+      ship.pos[1] / Math.max(1, realm.boundsY * 0.75),
+      -1,
+      1,
+    )
+    // Gentle atmospheric breathing offset kept strictly within overscan margin
+    const driftX = Math.sin(animationTime * 0.08) * Math.min(8, maxPanX * 0.12)
+    const driftY = Math.cos(animationTime * 0.06) * Math.min(6, maxPanY * 0.12)
+    const panX = clampSceneValue(-normX * maxPanX * 0.86 + driftX, -maxPanX, maxPanX)
+    const panY = clampSceneValue(normY * maxPanY * 0.86 + driftY, -maxPanY, maxPanY)
 
-    // Fade cleanly into pure pitch-black void when venturing far above/below the fault-line or planet!
+    const drawX = (stageWidth - drawW) * 0.5 + panX
+    const drawY = (stageHeight - drawH) * 0.5 + panY
+
+    ctx.save()
+    ctx.imageSmoothingEnabled = true
+    ctx.globalAlpha = realm.backdropOpacity
+    ctx.drawImage(
+      backdropImg,
+      Math.round(drawX),
+      Math.round(drawY),
+      Math.round(drawW),
+      Math.round(drawH),
+    )
+
+    // Level-specific atmospheric tint wash to unify foreground CHR art with the era backdrop
+    ctx.globalAlpha = 1
+    ctx.fillStyle = realm.atmosphereTint
+    ctx.fillRect(0, 0, stageWidth, stageHeight)
+
+    // Soft radial vignette so every realm feels like an expansive deep-space diorama
+    const vignette = ctx.createRadialGradient(
+      stageWidth * 0.5,
+      stageHeight * 0.5,
+      Math.min(stageWidth, stageHeight) * 0.24,
+      stageWidth * 0.5,
+      stageHeight * 0.5,
+      Math.max(stageWidth, stageHeight) * 0.78,
+    )
+    vignette.addColorStop(0, 'rgba(3, 5, 13, 0)')
+    vignette.addColorStop(0.72, 'rgba(3, 5, 13, 0.32)')
+    vignette.addColorStop(1, 'rgba(3, 5, 13, 0.76)')
+    ctx.fillStyle = vignette
+    ctx.fillRect(0, 0, stageWidth, stageHeight)
+
+    // Subtle deep-void darkening near outer vertical extremes without cutting off the image
     const voidFade = clampSceneValue(
-      (Math.abs(ship.pos[1]) - realm.boundsY * 0.24) / (realm.boundsY * 0.35),
+      (Math.abs(ship.pos[1]) - realm.boundsY * 0.42) / (realm.boundsY * 0.45),
       0,
-      0.86,
+      0.38,
     )
     if (voidFade > 0.01) {
       ctx.fillStyle = `rgba(2, 4, 12, ${voidFade.toFixed(3)})`
       ctx.fillRect(0, 0, stageWidth, stageHeight)
     }
+
+    ctx.imageSmoothingEnabled = false
+    ctx.restore()
   }
 
-  ctx.imageSmoothingEnabled = false
-  ctx.restore()
+  // Crisp Warp Zone arrival flash when entering a new era or alternate timeline
+  if (ship.retrocausalJumpFlash > 0.02) {
+    const flash = clampSceneValue(ship.retrocausalJumpFlash, 0, 1)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    const warpGrad = ctx.createRadialGradient(
+      stageWidth * 0.5,
+      stageHeight * 0.5,
+      12,
+      stageWidth * 0.5,
+      stageHeight * 0.5,
+      Math.max(stageWidth, stageHeight) * 0.72,
+    )
+    warpGrad.addColorStop(0, `rgba(224, 242, 254, ${(flash * 0.28).toFixed(3)})`)
+    warpGrad.addColorStop(0.45, `rgba(192, 132, 252, ${(flash * 0.18).toFixed(3)})`)
+    warpGrad.addColorStop(1, 'rgba(3, 5, 13, 0)')
+    ctx.fillStyle = warpGrad
+    ctx.fillRect(0, 0, stageWidth, stageHeight)
+    ctx.restore()
+  }
 }
 
 export function paintTimelineParticles(
@@ -480,29 +516,89 @@ export function paintRealmPortalsAndShip(
 ) {
   const { ship, stageWidth, stageHeight, animationTime, projectWorld } = options
 
-  // 1. Swirling 2D Spacetime Wormhole Portals to other realms/eras
+  // 1. Inter-realm Warp Zone Gates & off-screen compass indicators
+  const offscreenWarps: Array<{
+    portal: (typeof graph.portals)[number]
+    projected: TimelineProjectedWorld
+    dist: number
+  }> = []
+
   for (let i = 0; i < graph.portals.length; i++) {
     const portal = graph.portals[i]
     if (portal.fromRealmId !== ship.currentRealmId) continue
     const projected = projectWorld(portal.pos, 1)
+    const dist = Math.hypot(
+      portal.pos[0] - ship.pos[0],
+      portal.pos[1] - ship.pos[1],
+    )
+
     if (
       !projected.visible ||
-      Math.abs(projected.ndcX) > 1.5 ||
-      Math.abs(projected.ndcY) > 1.5
+      Math.abs(projected.ndcX) > 0.96 ||
+      Math.abs(projected.ndcY) > 0.96
     ) {
-      continue
+      offscreenWarps.push({ portal, projected, dist })
+      if (
+        !projected.visible ||
+        Math.abs(projected.ndcX) > 1.35 ||
+        Math.abs(projected.ndcY) > 1.35
+      ) {
+        continue
+      }
     }
+
     const sizePx = clampSceneValue(
-      340 *
-        projected.pixelsPerUnit *
-        (ship.sceneMode === 'spiral-vortex' ? 2.2 : 1),
-      32,
-      460,
+      180 * projected.pixelsPerUnit,
+      30,
+      200,
     )
+    const gateRadius = Math.max(sizePx * 0.58, 26)
+    const proximity = clampSceneValue(1 - (dist - 220) / 420, 0, 1)
+    const px = Math.round(projected.x)
+    const py = Math.round(projected.y)
+
+    // Outer dashed Warp Zone containment gate
+    ctx.save()
+    ctx.translate(px, py)
+    ctx.globalCompositeOperation = 'lighter'
+
+    if (proximity > 0.02) {
+      ctx.fillStyle = portal.color
+      ctx.globalAlpha = 0.08 + proximity * 0.14
+      ctx.beginPath()
+      ctx.arc(0, 0, gateRadius * (1 + proximity * 0.12), 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    ctx.rotate(animationTime * (portal.isRetrocausal ? 0.3 : -0.25))
+    ctx.strokeStyle = portal.color
+    ctx.lineWidth = proximity > 0.2 ? 2 : 1.35
+    ctx.globalAlpha = 0.56 + proximity * 0.36
+    ctx.setLineDash(portal.isRetrocausal ? [6, 4] : [8, 5])
+    ctx.beginPath()
+    ctx.arc(0, 0, Math.round(gateRadius), 0, Math.PI * 2)
+    ctx.stroke()
+
+    // Inner cardinal gate brackets
+    ctx.setLineDash([])
+    ctx.lineWidth = 1.5
+    ctx.globalAlpha = 0.72 + proximity * 0.24
+    const innerR = gateRadius * 0.84
+    const outerR = gateRadius * 1.12
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2
+      ctx.beginPath()
+      ctx.moveTo(Math.cos(a) * innerR, Math.sin(a) * innerR)
+      ctx.lineTo(Math.cos(a) * outerR, Math.sin(a) * outerR)
+      ctx.stroke()
+    }
+    ctx.restore()
+
+    // Inner rotating CHR rift core
     const sprite = chrBank.decodeBody('spiral-rift', portal.color, '#f0abfc')
     ctx.save()
-    ctx.translate(Math.round(projected.x), Math.round(projected.y))
-    ctx.rotate(animationTime * (portal.isRetrocausal ? -0.55 : 0.45))
+    ctx.translate(px, py)
+    ctx.rotate(animationTime * (portal.isRetrocausal ? -0.58 : 0.48))
     ctx.globalCompositeOperation = 'lighter'
     ctx.globalAlpha = 0.92
     ctx.drawImage(
@@ -514,17 +610,99 @@ export function paintRealmPortalsAndShip(
     )
     ctx.restore()
 
+    // Crisp two-line Warp Zone badge
     ctx.save()
-    ctx.font = 'bold 9px monospace'
     ctx.textAlign = 'center'
+    ctx.font = 'bold 7.5px monospace'
+    ctx.fillStyle = proximity > 0.35 ? '#fef08a' : '#cbd5e1'
+    ctx.globalAlpha = 0.76 + proximity * 0.24
+    ctx.fillText(
+      proximity > 0.35 ? 'WARP LOCK · FLY IN' : 'WARP ZONE',
+      px,
+      Math.round(py + gateRadius + 11),
+    )
+    ctx.font = 'bold 9px monospace'
     ctx.fillStyle = portal.color
-    ctx.globalAlpha = 0.88
+    ctx.globalAlpha = 0.92
     ctx.fillText(
       `◊ ${portal.label}`,
-      Math.round(projected.x),
-      Math.round(projected.y + sizePx * 0.44 + 12),
+      px,
+      Math.round(py + gateRadius + 22),
     )
     ctx.restore()
+  }
+
+  // Quiet off-screen edge compass pointers for up to 3 nearest Warp Zones in this realm
+  if (offscreenWarps.length > 0 && stageWidth > 220 && stageHeight > 180) {
+    offscreenWarps.sort((a, b) => a.dist - b.dist)
+    const cx = stageWidth * 0.5
+    const cy = stageHeight * 0.5
+    const padX = 28
+    const padTop = 52
+    const padBottom = 86
+    const maxW = Math.max(40, cx - padX)
+    const maxHTop = Math.max(30, cy - padTop)
+    const maxHBot = Math.max(30, stageHeight - padBottom - cy)
+
+    const limit = Math.min(3, offscreenWarps.length)
+    for (let i = 0; i < limit; i++) {
+      const { portal, projected, dist } = offscreenWarps[i]
+      const dx = projected.x - cx
+      const dy = projected.y - cy
+      const len = Math.hypot(dx, dy)
+      if (len < 1) continue
+      const ux = dx / len
+      const uy = dy / len
+
+      const scaleX = Math.abs(ux) > 1e-4 ? maxW / Math.abs(ux) : Infinity
+      const scaleY =
+        Math.abs(uy) > 1e-4
+          ? (uy < 0 ? maxHTop : maxHBot) / Math.abs(uy)
+          : Infinity
+      const edgeScale = Math.min(scaleX, scaleY)
+      const ex = cx + ux * edgeScale
+      const ey = cy + uy * edgeScale
+      const angle = Math.atan2(uy, ux)
+
+      ctx.save()
+      ctx.translate(Math.round(ex), Math.round(ey))
+      ctx.rotate(angle)
+      ctx.fillStyle = portal.color
+      ctx.globalAlpha = 0.85
+      ctx.beginPath()
+      ctx.moveTo(7, 0)
+      ctx.lineTo(-4, -4.5)
+      ctx.lineTo(-2, 0)
+      ctx.lineTo(-4, 4.5)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
+
+      // Short destination label tucked neatly inside the viewport margin
+      const shortLabel = portal.label.replace(/^WARP\s*→\s*/i, '').trim()
+      const distAu = Math.round(dist / 10)
+      const alignRight = ux > 0.35
+      const alignLeft = ux < -0.35
+      const labelX = alignRight
+        ? ex - 12
+        : alignLeft
+          ? ex + 12
+          : clampSceneValue(ex, 78, stageWidth - 78)
+      const labelY =
+        uy < -0.35
+          ? ey + 14
+          : uy > 0.35
+            ? ey - 10
+            : ey + 3
+
+      ctx.save()
+      ctx.font = 'bold 8px monospace'
+      ctx.textAlign = alignRight ? 'right' : alignLeft ? 'left' : 'center'
+      ctx.fillStyle = portal.color
+      ctx.globalAlpha = 0.8
+      ctx.fillText(`${shortLabel} ${distAu}AU`, Math.round(labelX), Math.round(labelY))
+      ctx.restore()
+    }
   }
 
   // 2. Tiny 16-bit 2D Survey Vessel in 2D sidescroller & fault-line modes (gives colossal scale!)
@@ -689,10 +867,11 @@ export function paintChrBodySprite(
       ? '#fb923c'
       : TIMELINE_BRANCH_COLORS[node.branchId] ?? visual.glowColor
 
-  const maxPx = isMapMode ? 96 : 640
-  const minPx = isMapMode ? 12 : 24
-  const bodyPx = clampSceneValue(unitPx * 2.1, minPx, maxPx)
-  const orbitPx = clampSceneValue(bodyPx * 1.18, minPx + 4, maxPx * 1.12)
+  const maxPx = isMapMode ? 104 : node.isRedacted ? 220 : 760
+  const minPx = isMapMode ? 14 : node.isRedacted ? 22 : 34
+  const scaleMult = node.isRedacted ? 1.45 : 2.65
+  const bodyPx = clampSceneValue(unitPx * scaleMult, minPx, maxPx)
+  const orbitPx = clampSceneValue(bodyPx * 1.14, minPx + 4, maxPx * 1.1)
 
   if (activeAmount > 0.05 || node.isKeyEvent || isMapMode) {
     const orbitSprite = chrBank.decodeOrbit(glowColor)

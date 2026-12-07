@@ -72,13 +72,17 @@ export function stepTimelineWheelMomentum(params: {
 export function getTimelineViewModeInstructions(
   isMapMode: boolean,
   autopilotEnabled: boolean,
+  stageActionLabel = 'Pulse Scan',
 ): string {
   if (isMapMode) {
-    return 'Deep-Space Star Chart. Pan & zoom across the uncharted void; click any signal to jump.'
+    return 'Deep-Space Star Chart. Pan, orbit & zoom across all 7 stages; click any signal to jump.'
   }
+  const formattedAction = stageActionLabel
+    .toLowerCase()
+    .replace(/\b\w/g, char => char.toUpperCase())
   return autopilotEnabled
-    ? 'Autopilot drifting through vast space. Use WASD/Arrows or drag to explore freely.'
-    : 'Explore the void: WASD/Arrows or drag to drift, Shift boost, Space pause in silence, M star chart.'
+    ? `Autopilot cruising the stage. Use WASD/Arrows or drag to fly · Space ${formattedAction}.`
+    : `Manual flight: WASD/Arrows or drag to fly · Shift boost · Space ${formattedAction} · M overview.`
 }
 
 export interface TimelineGestureControllerOptions {
@@ -334,6 +338,62 @@ export function createTimelineGestureController(
     handleTouchMove,
     handleTouchEnd,
     reset,
+  }
+}
+
+export function bindTimelineRuntimeLifecycle(options: {
+  shell: HTMLDivElement | null
+  getAutopilotEnabled: () => boolean
+  pauseAutopilot: () => void
+  enableAutopilot: () => void
+  onPrefersReducedMotionChange: (prefers: boolean) => void
+  onRuntimeActiveChange: (active: boolean) => void
+}): () => void {
+  const reducedMotionQuery = window.matchMedia(
+    '(prefers-reduced-motion: reduce)',
+  )
+  let runtimeActive = true
+  let prefersReducedMotion = reducedMotionQuery.matches
+  let resumeAutopilotWhenActive = false
+
+  function isRuntimeActive() {
+    return document.visibilityState === 'visible' && runtimeActive
+  }
+  function suspendRuntime() {
+    resumeAutopilotWhenActive ||= options.getAutopilotEnabled()
+    options.pauseAutopilot()
+  }
+  function resumeRuntime() {
+    if (resumeAutopilotWhenActive && !prefersReducedMotion) {
+      resumeAutopilotWhenActive = false
+      options.enableAutopilot()
+    }
+  }
+  function syncRuntimeActivity() {
+    if (isRuntimeActive()) resumeRuntime()
+    else suspendRuntime()
+  }
+  function applyMotionPreference() {
+    prefersReducedMotion = reducedMotionQuery.matches
+    options.onPrefersReducedMotionChange(prefersReducedMotion)
+    if (prefersReducedMotion) options.pauseAutopilot()
+    else if (isRuntimeActive()) resumeRuntime()
+  }
+
+  const runtimeObserver = new IntersectionObserver(entries => {
+    runtimeActive = entries.some(entry => entry.isIntersecting)
+    options.onRuntimeActiveChange(runtimeActive)
+    syncRuntimeActivity()
+  })
+  if (options.shell) runtimeObserver.observe(options.shell)
+  reducedMotionQuery.addEventListener('change', applyMotionPreference)
+  document.addEventListener('visibilitychange', syncRuntimeActivity)
+  applyMotionPreference()
+
+  return () => {
+    runtimeObserver.disconnect()
+    reducedMotionQuery.removeEventListener('change', applyMotionPreference)
+    document.removeEventListener('visibilitychange', syncRuntimeActivity)
   }
 }
 

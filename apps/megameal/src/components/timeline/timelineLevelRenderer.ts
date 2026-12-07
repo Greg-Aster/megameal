@@ -101,53 +101,6 @@ export function paintStageWorldMechanics(
     }
   }
 
-  // --- STAGE II & IV-C: 2D Pixel Monolith Pillars (Server Towers / W-Corp Spires) ---
-  if (realmId === 'orbital-graveyard' || realmId === 'neon-abyss') {
-    const isCorp = realmId === 'neon-abyss'
-    for (const pillar of runtime.pillars) {
-      const topEdge = projectWorld(
-        [pillar.x, pillar.gapY + pillar.gapHalfH, 0],
-        1,
-      )
-      const botEdge = projectWorld(
-        [pillar.x, pillar.gapY - pillar.gapHalfH, 0],
-        1,
-      )
-      const halfW = pillar.width * 0.5 * topEdge.pixelsPerUnit
-      if (topEdge.x + halfW < -20 || topEdge.x - halfW > stageWidth + 20)
-        continue
-
-      const left = Math.round(topEdge.x - halfW)
-      const w = Math.max(8, Math.round(halfW * 2))
-      const upperBottom = Math.round(topEdge.y)
-      const lowerTop = Math.round(botEdge.y)
-
-      ctx.fillStyle = isCorp ? '#0c0a20' : '#091122'
-      ctx.strokeStyle = isCorp ? '#facc15' : '#38bdf8'
-      ctx.lineWidth = 1.5
-      ctx.globalAlpha = 0.94
-
-      if (upperBottom > 0) {
-        ctx.fillRect(left, 0, w, upperBottom)
-        ctx.strokeRect(left + 0.5, -2, w - 1, upperBottom + 2)
-      }
-      if (lowerTop < stageHeight) {
-        ctx.fillRect(left, lowerTop, w, stageHeight - lowerTop)
-        ctx.strokeRect(left + 0.5, lowerTop, w - 1, stageHeight - lowerTop + 2)
-      }
-
-      // Pixel server/skyscraper window LEDs
-      ctx.fillStyle = isCorp ? '#f472b6' : '#67e8f9'
-      ctx.globalAlpha = 0.72
-      for (let py = 14; py < stageHeight; py += 18) {
-        if (py > upperBottom - 8 && py < lowerTop + 8) continue
-        if ((Math.floor(py / 18) + Math.floor(animationTime * 2)) % 3 === 0) {
-          ctx.fillRect(left + 5, py, Math.max(3, w - 10), 3)
-        }
-      }
-    }
-  }
-
   // --- STAGE II: Sweeping Pioneer Singularity Light-Cones ---
   if (realmId === 'orbital-graveyard') {
     for (const cone of runtime.lightCones) {
@@ -227,6 +180,71 @@ export function paintStageWorldMechanics(
     ctx.restore()
   }
 
+  // --- STAGE IV-A: Dense Irradiated Quarnivor Nebula Drag Bands ---
+  if (realmId === 'quarnivor-wastes') {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (let i = 0; i < 4; i++) {
+      const bandOffset =
+        ((((i * 210 - ship.pos[1] * 0.08 + Math.sin(animationTime * 0.4 + i) * 24) %
+          (stageHeight + 160)) +
+          stageHeight +
+          160) %
+          (stageHeight + 160)) -
+        80
+      const bandGrad = ctx.createLinearGradient(0, bandOffset - 36, 0, bandOffset + 36)
+      bandGrad.addColorStop(0, 'rgba(244, 114, 182, 0)')
+      bandGrad.addColorStop(0.5, 'rgba(244, 114, 182, 0.055)')
+      bandGrad.addColorStop(1, 'rgba(244, 114, 182, 0)')
+      ctx.fillStyle = bandGrad
+      ctx.fillRect(0, Math.round(bandOffset - 36), stageWidth, 72)
+    }
+    ctx.restore()
+  }
+
+  // --- STAGE IV-B: Opposing Alpha (+X) / Omega (-X) Temporal Shear Currents ---
+  if (realmId === 'alpha-omega-rift') {
+    const seamY = projectWorld([ship.pos[0], 0, 0], 1).y
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    if (seamY > -40 && seamY < stageHeight + 40) {
+      ctx.strokeStyle = '#c084fc'
+      ctx.lineWidth = 1.25
+      ctx.globalAlpha = 0.4
+      ctx.setLineDash([8, 8])
+      ctx.lineDashOffset = -animationTime * 22
+      ctx.beginPath()
+      ctx.moveTo(0, Math.round(seamY))
+      ctx.lineTo(stageWidth, Math.round(seamY))
+      ctx.stroke()
+      ctx.setLineDash([])
+    }
+    // Subtle directional current dashes showing Alpha (+X above seam) vs Omega (-X below seam)
+    const streakSpan = stageWidth + 120
+    for (let row = 0; row < 6; row++) {
+      const sy = ((row + 0.5) / 6) * stageHeight
+      const isAlpha = sy < seamY
+      const dir = isAlpha ? 1 : -1
+      ctx.strokeStyle = isAlpha ? '#67e8f9' : '#e879f9'
+      ctx.lineWidth = 1.2
+      ctx.globalAlpha = 0.24
+      for (let col = 0; col < 4; col++) {
+        const raw =
+          (col * (streakSpan / 4) +
+            row * 93 +
+            animationTime * 95 * dir -
+            ship.pos[0] * 0.12) %
+          streakSpan
+        const sx = ((raw + streakSpan) % streakSpan) - 60
+        ctx.beginPath()
+        ctx.moveTo(Math.round(sx), Math.round(sy))
+        ctx.lineTo(Math.round(sx + 26 * dir), Math.round(sy))
+        ctx.stroke()
+      }
+    }
+    ctx.restore()
+  }
+
   // --- STAGE IV-B: Violet Tachyon Shelters & Expanding Iron Supernova Wall! ---
   if (realmId === 'alpha-omega-rift') {
     for (const shelter of runtime.shelters) {
@@ -285,24 +303,33 @@ export function paintStageWorldMechanics(
     }
   }
 
-  // --- STAGE IV-C: Timed Laser Barriers & Quantum Sauce / Clean Plate Rifts ---
+  // --- STAGE IV-C: High-Speed Slipstream Lanes & Quantum Sauce Spatial Rifts ---
   if (realmId === 'neon-abyss') {
-    for (const gate of runtime.laserGates) {
-      const top = projectWorld([gate.x, gate.yMax, 0], 1)
-      const bot = projectWorld([gate.x, gate.yMin, 0], 1)
-      if (top.x < -20 || top.x > stageWidth + 20) continue
-      const cycle = (animationTime + gate.phase) % gate.period
-      const active = cycle < gate.period * 0.58
-      ctx.save()
-      ctx.strokeStyle = active ? '#fb7185' : 'rgba(251, 113, 133, 0.22)'
-      ctx.lineWidth = active ? 4 : 1
-      if (!active) ctx.setLineDash([3, 5])
-      ctx.beginPath()
-      ctx.moveTo(Math.round(top.x), Math.round(top.y))
-      ctx.lineTo(Math.round(bot.x), Math.round(bot.y))
-      ctx.stroke()
-      ctx.restore()
+    const slipAlpha = Math.min(0.28, 0.08 + (ship.speed / 1200) * 0.2)
+    const laneSpan = stageWidth + 160
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = '#facc15'
+    ctx.lineWidth = 1
+    ctx.globalAlpha = slipAlpha
+    for (let row = 0; row < 5; row++) {
+      const sy = Math.round(((row + 0.5) / 5) * stageHeight)
+      const len = 34 + Math.min(54, ship.speed * 0.04)
+      for (let col = 0; col < 3; col++) {
+        const raw =
+          (col * (laneSpan / 3) +
+            row * 137 -
+            ship.pos[0] * 0.24 -
+            animationTime * 60) %
+          laneSpan
+        const sx = ((raw + laneSpan) % laneSpan) - 80
+        ctx.beginPath()
+        ctx.moveTo(Math.round(sx), sy)
+        ctx.lineTo(Math.round(sx + len), sy)
+        ctx.stroke()
+      }
     }
+    ctx.restore()
 
     for (const haz of runtime.sauceHazards) {
       const pt = projectWorld([haz.x, haz.y, 0], 1)

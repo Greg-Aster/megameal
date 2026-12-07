@@ -1,5 +1,4 @@
 <script lang="ts">
-import { formatTimelineYear } from '@merkin/shared-content'
 import { onDestroy, onMount, tick } from 'svelte'
 import TimelineBackgroundMedia from './TimelineBackgroundMedia.svelte'
 import TimelineCockpitControls from './TimelineCockpitControls.svelte'
@@ -39,6 +38,7 @@ import {
 } from './timelinePortalPresentation'
 import {
   TIMELINE_CAROUSEL_CONSTANTS,
+  bindTimelineRuntimeLifecycle,
   bindTimelineWindowEvents,
   createTimelineGestureController,
   getTimelineViewModeInstructions,
@@ -48,12 +48,14 @@ import {
   type ShipControlInput,
   applyShipDragSteer,
   applyShipImpulseThrust,
+  createShipCockpitHandlers,
   createShipKeyboardHelm,
   createTimelineShipState,
   placeShipAtNode,
   startShipIdleAutopilotMonitor,
   triggerRetrocausalJump,
 } from './timelineShipFlight'
+import { STAGE_METADATA } from './timelineLevelMechanics'
 import {
   type TimelineRealmId,
   buildTimelineSpacetimeGraph,
@@ -91,8 +93,6 @@ let currentRealmId: TimelineRealmId = 'primordial-seam'
 let lockedRetrocausalNodeIndex: number | null = null
 let selectedRedactedIndex = -1
 const {
-  keyboardWheelStep,
-  pageWheelStep,
   cameraPanStep,
   travelCameraPanLimit,
   mapCameraPanLimit,
@@ -104,8 +104,9 @@ const {
 } = TIMELINE_CAROUSEL_CONSTANTS
 const manualBoostMultiplier = 2.15
 const ship = createTimelineShipState()
-const shipControl: ShipControlInput = { steerX: 0, steerY: 0, throttle: 0, boosting: false }
+const shipControl: ShipControlInput = { steerX: 0, steerY: 0, boosting: false }
 const shipHelm = createShipKeyboardHelm()
+let isActionActive = false
 const input: TimelineCarouselInput = {
   x: 0, y: 0, panX: 0, panY: 0, dragX: 0, dragY: 0,
   wheel: 0, mapZoom: 1, mapOrbitX: 0, mapOrbitY: 0, active: false,
@@ -204,13 +205,14 @@ $: constellationControls = projectedStarPositions
   .filter(position => !!position.screen && position.size > 0)
 $: constellationLines = getVisibleTimelineConstellationLines(constellationControls, displayedScreenIndex)
 $: selectedGuideLine = getSelectedTimelineGuideLine(selectedCardAnchor, displayedScreenIndex, projectedStarPositions, screens)
-$: timelinePositionText = activeTimelineEvent
-  ? `${formatTimelineYear(activeTimelineEvent.year)} / ${activeEraSegment?.displayName ?? 'Unknown Era'}`
-  : 'Timeline position'
 $: isMapMode = viewMode === 'map'
 $: isBannerPresentation = presentation === 'banner'
 $: viewModeLabel = isMapMode ? 'Complete overview' : 'First-person chronology'
-$: viewModeInstructions = getTimelineViewModeInstructions(isMapMode, autopilotEnabled)
+$: viewModeInstructions = getTimelineViewModeInstructions(
+  isMapMode,
+  autopilotEnabled,
+  STAGE_METADATA[currentRealmId].actionLabel,
+)
 $: if (!hasInitializedBeginningPosition && screens.length > 0) {
   initializeBeginningPosition()
 }
@@ -353,6 +355,7 @@ function handleKeyboardScroll(event: KeyboardEvent) {
   }
 
   if (shipHelm.onKeyDown(event.key, shipControl)) {
+    isActionActive = Boolean(shipControl.braking)
     timelineBackgroundMedia?.start()
     pauseAutopilot({ preserveBoost: true })
     event.preventDefault()
@@ -362,6 +365,7 @@ function handleKeyboardScroll(event: KeyboardEvent) {
 function handleKeyboardUp(event: KeyboardEvent) {
   if (event.key === 'Shift') timelineFlight.setBoostKeyHeld(false)
   shipHelm.onKeyUp(event.key, shipControl)
+  isActionActive = Boolean(shipControl.braking)
 }
 
 function handleResize() {
@@ -379,6 +383,8 @@ function setViewMode(nextViewMode: TimelineViewMode) {
   if (viewMode === nextViewMode) return
 
   pauseAutopilot()
+  shipHelm.clear(shipControl)
+  isActionActive = false
   viewMode = nextViewMode
   input.panX = 0
   input.panY = 0
@@ -507,70 +513,38 @@ function clearHoveredStar(index: number) {
   if (hoveredStarIndex === index) hoveredStarIndex = -1
 }
 
-function selectStage(realmId: TimelineRealmId) {
-  const firstNode = spacetimeGraph.nodes.find(n => n.realmId === realmId && !n.isRedacted)
-  if (!firstNode) return
-  pauseAutopilot({ preserveBoost: true })
-  placeShipAtNode(ship, spacetimeGraph, firstNode.index, true)
-  currentRealmId = realmId
-  virtualWheel = clamp(firstNode.index, 0, maxWheel)
-  updateScrollDrivenWheel()
-  selectedRedactedIndex = -1
-}
-
-function setTimelinePosition(value: number) {
-  pauseAutopilot({ preserveBoost: true })
-  virtualWheel = clamp(value, 0, maxWheel)
-  updateScrollDrivenWheel()
-  placeShipAtNode(ship, spacetimeGraph, Math.round(virtualWheel), true)
-  currentRealmId = ship.currentRealmId
-}
+const shipCockpit = createShipCockpitHandlers({
+  ship,
+  control: shipControl,
+  helm: shipHelm,
+  getGraph: () => spacetimeGraph,
+  getMaxWheel: () => maxWheel,
+  getSelectedIndex: () => selectedScreenIndex,
+  getIsBoosting: () => isBoosting,
+  startMedia: () => timelineBackgroundMedia?.start(),
+  pauseAutopilotPreserveBoost: () => pauseAutopilot({ preserveBoost: true }),
+  onActionChange: active => { isActionActive = active },
+  onRealmChange: realmId => { currentRealmId = realmId },
+  onWheelJump: idx => {
+    virtualWheel = clamp(idx, 0, maxWheel)
+    updateScrollDrivenWheel()
+    selectedRedactedIndex = -1
+  },
+})
 
 onMount(() => {
   hasMounted = true
   syncViewportMode()
   timelineFlight.loadVisitedProgress()
   timelineFlight.initializeEra(activeEraSegment?.key ?? '')
-  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  let resumeAutopilotWhenActive = false
-
-  function isRuntimeActive() {
-    return document.visibilityState === 'visible' && runtimeActive
-  }
-
-  function applyMotionPreference() {
-    prefersReducedMotion = reducedMotionQuery.matches
-    if (prefersReducedMotion) {
-      pauseAutopilot()
-    }
-    else if (isRuntimeActive()) resumeRuntime()
-  }
-
-  function suspendRuntime() {
-    resumeAutopilotWhenActive ||= autopilotEnabled
-    pauseAutopilot()
-  }
-
-  function resumeRuntime() {
-    if (resumeAutopilotWhenActive && !prefersReducedMotion) {
-      resumeAutopilotWhenActive = false
-      timelineFlight.enableAutopilot()
-    }
-  }
-
-  function syncRuntimeActivity() {
-    if (isRuntimeActive()) resumeRuntime()
-    else suspendRuntime()
-  }
-
-  const runtimeObserver = new IntersectionObserver(entries => {
-    runtimeActive = entries.some(entry => entry.isIntersecting)
-    syncRuntimeActivity()
+  const unbindRuntimeLifecycle = bindTimelineRuntimeLifecycle({
+    shell,
+    getAutopilotEnabled: () => autopilotEnabled,
+    pauseAutopilot: () => pauseAutopilot(),
+    enableAutopilot: () => timelineFlight.enableAutopilot(),
+    onPrefersReducedMotionChange: prefers => { prefersReducedMotion = prefers },
+    onRuntimeActiveChange: active => { runtimeActive = active },
   })
-  if (shell) runtimeObserver.observe(shell)
-  reducedMotionQuery.addEventListener('change', applyMotionPreference)
-  document.addEventListener('visibilitychange', syncRuntimeActivity)
-  applyMotionPreference()
   updateScrollDrivenWheel()
   if (!prefersReducedMotion && !isMapMode) timelineFlight.enableAutopilot()
   if (shell) shell.dataset.timelineInitialized = 'true'
@@ -592,7 +566,8 @@ onMount(() => {
       !isBannerPresentation &&
       !isMapMode &&
       !prefersReducedMotion &&
-      isRuntimeActive() &&
+      document.visibilityState === 'visible' &&
+      runtimeActive &&
       !autopilotEnabled,
     onEngage: () => timelineFlight.enableAutopilot(),
   })
@@ -600,9 +575,7 @@ onMount(() => {
   return () => {
     stopIdleMonitor()
     shipHelm.clear(shipControl)
-    runtimeObserver.disconnect()
-    reducedMotionQuery.removeEventListener('change', applyMotionPreference)
-    document.removeEventListener('visibilitychange', syncRuntimeActivity)
+    unbindRuntimeLifecycle()
     unbindWindowEvents()
     if (selectedGuideLineFrame) window.cancelAnimationFrame(selectedGuideLineFrame)
     selectedGuideLineFrame = 0
@@ -728,15 +701,11 @@ onDestroy(() => {
     retrocausalNode={activeRetrocausalNode}
     {selectedRedactedNode}
     {isBoosting}
-    on:steer={(e) => {
-      pauseAutopilot({ preserveBoost: true })
-      shipHelm.setTouchSteer(e.detail.x, e.detail.y, shipControl)
-    }}
-    on:action={(e) => {
-      pauseAutopilot({ preserveBoost: true })
-      shipControl.braking = e.detail.active
-    }}
-    on:selectstage={(e) => selectStage(e.detail.realmId)}
+    actionActive={isActionActive}
+    on:steer={(e) => shipCockpit.steer(e.detail.x, e.detail.y)}
+    on:action={(e) => shipCockpit.setAction(e.detail.active)}
+    on:actionpulse={shipCockpit.pulseAction}
+    on:selectstage={(e) => shipCockpit.selectStage(e.detail.realmId)}
     on:boost={(e) => timelineFlight.setBoostKeyHeld(e.detail.active)}
     on:jump={jumpRetrocausalRift}
     on:dismissredacted={() => { selectedRedactedIndex = -1 }}
@@ -745,27 +714,27 @@ onDestroy(() => {
   <TimelinePortalNavigation
     {activeEraSegment}
     {activeTimelineEvent}
+    {currentRealmId}
     {viewMode}
     {isMapMode}
     {autopilotEnabled}
     {autopilotPhase}
     {isBoosting}
+    actionActive={isActionActive}
     boostDisabled={prefersReducedMotion || (autopilotEnabled && !isAutopilotTraveling)}
     {timelineDockStyle}
     {cameraPanStep}
-    {maxWheel}
-    position={input.wheel}
-    {timelinePositionText}
-    {keyboardWheelStep}
-    {pageWheelStep}
     on:pan={(event) => timelineCameraController.pan(event.detail.x, event.detail.y)}
+    on:thrust={(event) => shipCockpit.steer(event.detail.x, event.detail.y)}
+    on:nudge={(event) => shipCockpit.nudge(event.detail.x, event.detail.y)}
+    on:action={(event) => shipCockpit.setAction(event.detail.active)}
+    on:actionpulse={shipCockpit.pulseAction}
     on:zoom={(event) => timelineCameraController.zoom(event.detail.multiplier)}
     on:orbit={(event) => timelineCameraController.orbit(event.detail.x, event.detail.y)}
-    on:reset={timelineCameraController.reset}
+    on:reset={() => (isMapMode ? timelineCameraController.reset() : shipCockpit.recenter())}
     on:viewmode={(event) => setViewMode(event.detail)}
     on:autopilottoggle={toggleAutopilot}
     on:boosttoggle={toggleBoost}
-    on:position={(event) => setTimelinePosition(event.detail)}
   />
 
   {#if !isBannerPresentation}

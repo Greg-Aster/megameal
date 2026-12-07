@@ -3,47 +3,89 @@ import { formatTimelineYear } from '@merkin/shared-content'
 import { createEventDispatcher } from 'svelte'
 import TimelineCameraPanControls from './TimelineCameraPanControls.svelte'
 import TimelineMotionControls from './TimelineMotionControls.svelte'
-import TimelinePositionSlider from './TimelinePositionSlider.svelte'
 import TimelineViewModeButton from './TimelineViewModeButton.svelte'
+import { STAGE_METADATA } from './timelineLevelMechanics'
 import type {
   TimelinePortalEraSegment,
   TimelinePortalEvent,
 } from './timelinePortalCarouselModel'
 import type { TimelineAutopilotPhase } from './timelinePortalFlight'
+import type { TimelineRealmId } from './timelineSpacetimeGraph'
 
 type TimelineViewMode = 'travel' | 'map'
 
 export let activeEraSegment: TimelinePortalEraSegment | null = null
 export let activeTimelineEvent: TimelinePortalEvent | null = null
+export let currentRealmId: TimelineRealmId = 'primordial-seam'
 export let viewMode: TimelineViewMode = 'travel'
 export let isMapMode = false
 export let autopilotEnabled = false
 export let autopilotPhase: TimelineAutopilotPhase = 'manual'
 export let isBoosting = false
 export let boostDisabled = false
+export let actionActive = false
 export let timelineDockStyle = ''
 export let cameraPanStep = 0.2
-export let maxWheel = 0
-export let position = 0
-export let timelinePositionText = 'Timeline position'
-export let keyboardWheelStep = 0.82
-export let pageWheelStep = 1.64
 
 const dispatch = createEventDispatcher<{
   pan: { x: number; y: number }
+  thrust: { x: number; y: number }
+  nudge: { x: number; y: number }
+  action: { active: boolean }
+  actionpulse: undefined
   zoom: { multiplier: number }
   orbit: { x: number; y: number }
   reset: undefined
   viewmode: TimelineViewMode
   autopilottoggle: undefined
   boosttoggle: undefined
-  position: number
 }>()
+
+let actionPointerId: number | null = null
+let actionPointerDownAt = 0
+
+$: currentStageMeta = STAGE_METADATA[currentRealmId]
+
+const actionButtonBase =
+  'inline-flex h-8 shrink-0 touch-none select-none items-center justify-center rounded-md border px-2 font-mono text-[0.56rem] font-black uppercase leading-none tracking-[0.08em] shadow-[0_0_0.9rem_rgba(8,145,178,0.18)] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200'
+
+function handleActionPointerDown(event: PointerEvent) {
+  event.preventDefault()
+  event.stopPropagation()
+  actionPointerId = event.pointerId
+  actionPointerDownAt = performance.now()
+  try {
+    ;(event.currentTarget as HTMLElement | null)?.setPointerCapture(
+      event.pointerId,
+    )
+  } catch {
+    // Capture unsupported or already active.
+  }
+  dispatch('action', { active: true })
+}
+
+function handleActionPointerUp(event: PointerEvent) {
+  if (actionPointerId !== null && event.pointerId !== actionPointerId) return
+  const elapsed = performance.now() - actionPointerDownAt
+  actionPointerId = null
+  dispatch('action', { active: false })
+  if (elapsed < 120) {
+    dispatch('actionpulse')
+  }
+}
+
+function handleActionClick(event: MouseEvent) {
+  if (event.detail === 0) {
+    dispatch('actionpulse')
+  }
+}
 </script>
 
 <div class="timeline-mobile-readout pointer-events-none">
   <div class="timeline-mobile-readout__era truncate">
-    {activeEraSegment?.displayName ?? 'Unknown Era'}
+    {isMapMode
+      ? activeEraSegment?.displayName ?? 'Unknown Era'
+      : `${currentStageMeta.code} · ${currentStageMeta.title}`}
   </div>
   <div class="timeline-mobile-readout__title truncate">
     {activeTimelineEvent?.title ?? 'No timeline record'}
@@ -54,30 +96,57 @@ const dispatch = createEventDispatcher<{
 </div>
 
 <div
-  class="pointer-events-auto absolute bottom-4 left-1/2 z-[6] flex w-[min(42rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col gap-2 rounded-lg border border-cyan-100/20 bg-slate-950/72 px-3 py-2.5 text-slate-50 shadow-[0_0_1.4rem_rgba(8,145,178,0.24)] backdrop-blur-md md:gap-3 md:px-4 md:py-3"
+  class="pointer-events-auto absolute bottom-4 left-1/2 z-[6] flex w-[min(46rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col gap-2 rounded-lg border border-cyan-100/20 bg-slate-950/72 px-3 py-2.5 text-slate-50 shadow-[0_0_1.4rem_rgba(8,145,178,0.24)] backdrop-blur-md md:px-4 md:py-2.5"
   style={timelineDockStyle}
   data-timeline-dock
   data-timeline-interactive
 >
-  <div class="hidden min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-left font-mono uppercase tracking-[0.13em] text-slate-50 md:grid md:gap-3 md:tracking-[0.16em]">
-    <div class="grid min-w-0 flex-1 gap-1">
+  <div class="hidden min-w-0 grid-cols-[minmax(9rem,1fr)_auto] items-center gap-2 text-left font-mono uppercase tracking-[0.12em] text-slate-50 md:grid md:gap-3 md:tracking-[0.14em]">
+    <div class="grid min-w-0 flex-1 gap-0.5">
       <div class="truncate text-[0.68rem] font-extrabold text-cyan-200">
-        {activeEraSegment?.displayName ?? 'Unknown Era'}
+        {isMapMode
+          ? activeEraSegment?.displayName ?? 'Unknown Era'
+          : `${currentStageMeta.code} · ${currentStageMeta.title}`}
       </div>
       <div class="truncate text-[0.66rem] font-bold text-slate-200/85">
         {activeTimelineEvent?.title ?? 'No timeline record'}
       </div>
     </div>
 
-    <div class="flex min-w-0 items-center justify-center gap-2">
+    <div class="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
       <TimelineCameraPanControls
         step={cameraPanStep}
         showMapControls={isMapMode}
         on:pan={(event) => dispatch('pan', event.detail)}
+        on:thrust={(event) => dispatch('thrust', event.detail)}
+        on:nudge={(event) => dispatch('nudge', event.detail)}
         on:zoom={(event) => dispatch('zoom', event.detail)}
         on:orbit={(event) => dispatch('orbit', event.detail)}
         on:reset={() => dispatch('reset')}
       />
+      {#if !isMapMode}
+        <button
+          type="button"
+          class={`${actionButtonBase} ${
+            actionActive
+              ? 'border-amber-200/75 bg-amber-500/25 text-amber-100'
+              : 'border-cyan-200/35 bg-cyan-950/65 text-cyan-100 hover:border-cyan-100/60 hover:bg-cyan-900/70'
+          }`}
+          aria-label={`${currentStageMeta.actionLabel} (Space)`}
+          aria-pressed={actionActive}
+          aria-keyshortcuts="Space"
+          title={`${currentStageMeta.actionLabel} · Space — ${currentStageMeta.rule}`}
+          data-timeline-interactive
+          data-timeline-stage-action
+          on:pointerdown={handleActionPointerDown}
+          on:pointerup={handleActionPointerUp}
+          on:pointercancel={handleActionPointerUp}
+          on:lostpointercapture={handleActionPointerUp}
+          on:click={handleActionClick}
+        >
+          {currentStageMeta.actionLabel}
+        </button>
+      {/if}
       <TimelineViewModeButton {viewMode} on:change={(event) => dispatch('viewmode', event.detail)} />
       {#if !isMapMode}
         <TimelineMotionControls
@@ -96,7 +165,10 @@ const dispatch = createEventDispatcher<{
     <TimelineCameraPanControls
       step={cameraPanStep}
       showMapControls={isMapMode}
+      compactFlightOnly={!isMapMode}
       on:pan={(event) => dispatch('pan', event.detail)}
+      on:thrust={(event) => dispatch('thrust', event.detail)}
+      on:nudge={(event) => dispatch('nudge', event.detail)}
       on:zoom={(event) => dispatch('zoom', event.detail)}
       on:orbit={(event) => dispatch('orbit', event.detail)}
       on:reset={() => dispatch('reset')}
@@ -116,13 +188,4 @@ const dispatch = createEventDispatcher<{
       />
     </div>
   {/if}
-
-  <TimelinePositionSlider
-    {maxWheel}
-    value={position}
-    valueText={timelinePositionText}
-    keyboardStep={keyboardWheelStep}
-    pageStep={pageWheelStep}
-    on:positionchange={(event) => dispatch('position', event.detail.value)}
-  />
 </div>

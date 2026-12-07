@@ -56,6 +56,71 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
 }
 
+export function createShipCockpitHandlers(options: {
+  ship: TimelineShipState
+  control: ShipControlInput
+  helm: ReturnType<typeof createShipKeyboardHelm>
+  getGraph: () => TimelineSpacetimeGraph
+  getMaxWheel: () => number
+  getSelectedIndex: () => number
+  getIsBoosting: () => boolean
+  startMedia: () => void
+  pauseAutopilotPreserveBoost: () => void
+  onActionChange: (active: boolean) => void
+  onRealmChange: (realmId: TimelineRealmId) => void
+  onWheelJump: (index: number) => void
+}) {
+  const syncAction = () => options.onActionChange(Boolean(options.control.braking))
+  return {
+    steer(x: number, y: number) {
+      if (x !== 0 || y !== 0) {
+        options.startMedia()
+        options.pauseAutopilotPreserveBoost()
+      }
+      options.helm.setTouchSteer(x, y, options.control)
+    },
+    nudge(x: number, y: number) {
+      options.startMedia()
+      options.pauseAutopilotPreserveBoost()
+      applyShipDirectionalNudge(options.ship, x, y, options.getIsBoosting())
+    },
+    setAction(active: boolean) {
+      if (active) {
+        options.startMedia()
+        options.pauseAutopilotPreserveBoost()
+      }
+      options.helm.setTouchAction(active, options.control)
+      syncAction()
+    },
+    pulseAction() {
+      options.startMedia()
+      options.pauseAutopilotPreserveBoost()
+      options.helm.pulseTouchAction(options.control, 150, syncAction)
+      syncAction()
+    },
+    recenter() {
+      options.pauseAutopilotPreserveBoost()
+      const selected = options.getSelectedIndex()
+      const targetIdx = clamp(
+        selected >= 0 ? selected : options.ship.nearestNodeIndex,
+        0,
+        options.getMaxWheel(),
+      )
+      placeShipAtNode(options.ship, options.getGraph(), targetIdx, true)
+      options.onRealmChange(options.ship.currentRealmId)
+    },
+    selectStage(realmId: TimelineRealmId) {
+      const graph = options.getGraph()
+      const firstNode = graph.nodes.find(n => n.realmId === realmId && !n.isRedacted)
+      if (!firstNode) return
+      options.pauseAutopilotPreserveBoost()
+      placeShipAtNode(options.ship, graph, firstNode.index, true)
+      options.onRealmChange(realmId)
+      options.onWheelJump(firstNode.index)
+    },
+  }
+}
+
 export function createTimelineShipState(): TimelineShipState {
   return {
     currentRealmId: 'primordial-seam',
@@ -84,7 +149,9 @@ export function createTimelineShipState(): TimelineShipState {
 
 export function createShipKeyboardHelm() {
   const held = new Set<string>()
-  const touch = { steerX: 0, steerY: 0, throttle: 0 }
+  const touch = { steerX: 0, steerY: 0, throttle: 0, action: false }
+  let actionPulseActive = false
+  let actionPulseTimer: number | null = null
 
   function syncControl(control: ShipControlInput) {
     const keyX =
@@ -105,7 +172,15 @@ export function createShipKeyboardHelm() {
           ? touch.throttle
           : keyY
     control.auxY = auxY
-    control.braking = held.has(' ')
+    control.braking = held.has(' ') || touch.action || actionPulseActive
+  }
+
+  function clearPulseTimer() {
+    if (actionPulseTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(actionPulseTimer)
+    }
+    actionPulseTimer = null
+    actionPulseActive = false
   }
 
   return {
@@ -149,11 +224,35 @@ export function createShipKeyboardHelm() {
       touch.throttle = value
       syncControl(control)
     },
+    setTouchAction(active: boolean, control: ShipControlInput) {
+      if (active) clearPulseTimer()
+      touch.action = active
+      syncControl(control)
+    },
+    pulseTouchAction(
+      control: ShipControlInput,
+      durationMs = 150,
+      onEnd?: () => void,
+    ) {
+      clearPulseTimer()
+      actionPulseActive = true
+      syncControl(control)
+      if (typeof window !== 'undefined') {
+        actionPulseTimer = window.setTimeout(() => {
+          actionPulseTimer = null
+          actionPulseActive = false
+          syncControl(control)
+          onEnd?.()
+        }, durationMs)
+      }
+    },
     clear(control: ShipControlInput) {
+      clearPulseTimer()
       held.clear()
       touch.steerX = 0
       touch.steerY = 0
       touch.throttle = 0
+      touch.action = false
       syncControl(control)
     },
   }
@@ -231,6 +330,19 @@ export function applyShipDragSteer(
     ship.vel[0] = clamp(ship.vel[0] + scaleX, -900, 900)
     ship.vel[1] = clamp(ship.vel[1] + scaleY, -900, 900)
   }
+  ship.lastManualInputAt = performance.now()
+}
+
+export function applyShipDirectionalNudge(
+  ship: TimelineShipState,
+  dirX: number,
+  dirY: number,
+  boosting: boolean,
+) {
+  const cap = boosting ? BOOST_SPEED_2D : CRUISE_SPEED_2D
+  const strength = boosting ? 540 : 320
+  ship.vel[0] = clamp(ship.vel[0] + dirX * strength, -cap, cap)
+  ship.vel[1] = clamp(ship.vel[1] + dirY * strength, -cap, cap)
   ship.lastManualInputAt = performance.now()
 }
 
@@ -339,20 +451,21 @@ export function stepDeepSpaceEnvironment(
     ship.statusBannerTimer = 2.6
   }
 
-  // 2. Check physical Spacetime Wormhole Portals between realms!
-  if (animationTime - ship.lastPortalJumpAt > 3.5) {
+  // 2. Check physical Warp Zones between levels / eras / alternate timelines!
+  if (animationTime - ship.lastPortalJumpAt > 3.0) {
     for (let i = 0; i < graph.portals.length; i++) {
       const portal = graph.portals[i]
       if (portal.fromRealmId !== ship.currentRealmId) continue
       const dx = ship.pos[0] - portal.pos[0]
       const dy = ship.pos[1] - portal.pos[1]
       const dz = ship.pos[2] - portal.pos[2]
-      if (dx * dx + dy * dy + dz * dz < 210 * 210) {
+      if (dx * dx + dy * dy + dz * dz < 250 * 250) {
         ship.lastPortalJumpAt = animationTime
         placeShipAtNode(ship, graph, portal.targetNodeIndex, true)
         ship.retrocausalJumpFlash = 1
-        ship.statusBanner = `${portal.label} · ${TIMELINE_REALMS[portal.toRealmId].name.toUpperCase()}`
-        ship.statusBannerTimer = 3.2
+        const destRealm = TIMELINE_REALMS[portal.toRealmId]
+        ship.statusBanner = `WARP ZONE → ${destRealm.name.toUpperCase()} (${destRealm.physics.label})`
+        ship.statusBannerTimer = 3.4
         break
       }
     }
@@ -480,23 +593,31 @@ export function stepTimelineShipFlight(options: {
         ship.vel[2] *= Math.exp(-delta * 1.3)
       }
     } else {
-      // Stage-specific 2D thruster physics!
-      const isNewtonianStage = ship.currentRealmId === 'diaspora-vortex'
+      // Per-level physics profile — every era & alternate timeline feels distinct to fly!
+      const physics = realm.physics
       const invSign = invertControls ? -1 : 1
       const rawX = control.steerX * invSign
       const rawY = control.steerY * invSign
 
-      if (isNewtonianStage) {
+      if (physics.newtonian) {
         // Stage III: True low-drag Newtonian vacuum — weak ion thrusters + Brown-Dwarf slingshots!
-        const thrust = control.boosting ? 460 : 210
-        ship.vel[0] = clamp(ship.vel[0] + rawX * thrust * delta, -1550, 1550)
-        ship.vel[1] = clamp(ship.vel[1] + rawY * thrust * delta, -1550, 1550)
-        const tinyDrag = Math.exp(-delta * 0.14)
+        const thrust = control.boosting ? physics.accel * 2.2 : physics.accel
+        ship.vel[0] = clamp(
+          ship.vel[0] + rawX * thrust * delta,
+          -physics.maxSpeed,
+          physics.maxSpeed,
+        )
+        ship.vel[1] = clamp(
+          ship.vel[1] + rawY * thrust * delta,
+          -physics.maxSpeed,
+          physics.maxSpeed,
+        )
+        const tinyDrag = Math.exp(-delta * physics.drag)
         ship.vel[0] *= tinyDrag
         ship.vel[1] *= tinyDrag
       } else {
-        const maxV = control.boosting ? BOOST_SPEED_2D : CRUISE_SPEED_2D
-        const accel = 1 - Math.exp(-delta * 3.6)
+        const maxV = control.boosting ? physics.boostSpeed : physics.maxSpeed
+        const accel = 1 - Math.exp(-delta * physics.accel)
         if (Math.abs(rawX) > 0.01 || Math.abs(rawY) > 0.01) {
           const mag = Math.max(1, Math.hypot(rawX, rawY))
           const tx = (rawX / mag) * maxV
@@ -504,9 +625,22 @@ export function stepTimelineShipFlight(options: {
           ship.vel[0] += (tx - ship.vel[0]) * accel
           ship.vel[1] += (ty - ship.vel[1]) * accel
         } else {
-          const glide = Math.exp(-delta * 1.15)
+          const glide = Math.exp(-delta * physics.drag)
           ship.vel[0] *= glide
           ship.vel[1] *= glide
+        }
+
+        // Stage IV-B: Opposing Alpha (+X) and Omega (-X) temporal shear currents across the seam!
+        if (physics.shearCurrentX) {
+          const shearDir = ship.pos[1] >= 0 ? 1 : -1
+          const shearStrength =
+            physics.shearCurrentX *
+            Math.min(1, 0.35 + Math.abs(ship.pos[1]) / 1600)
+          ship.vel[0] = clamp(
+            ship.vel[0] + shearDir * shearStrength * delta * 2.4,
+            -maxV * 1.2,
+            maxV * 1.2,
+          )
         }
       }
       ship.vel[2] = 0

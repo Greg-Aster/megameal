@@ -119,7 +119,7 @@ export const STAGE_METADATA: Record<
   'orbital-graveyard': {
     code: 'STAGE II',
     title: 'DIGITAL AWAKENING',
-    rule: 'Navigate Server-Graveyard pillars & evade sweeping Pioneer Singularity Light-Cones.',
+    rule: 'Navigate the orbital graveyard & evade sweeping Pioneer Singularity Light-Cones.',
     actionLabel: 'BRAKE',
   },
   'diaspora-vortex': {
@@ -143,7 +143,7 @@ export const STAGE_METADATA: Record<
   'neon-abyss': {
     code: 'STAGE IV-C',
     title: 'ORION CORPORATE EMPIRE',
-    rule: 'Thread skyline laser gates & avoid magenta Quantum Sauce rifts (inverts controls!). Cyan beacons purify.',
+    rule: 'Ride the high-speed slipstream & dodge magenta Quantum Sauce rifts (inverts controls!). Cyan beacons purify.',
     actionLabel: 'BRAKE',
   },
   'terminal-void': {
@@ -219,16 +219,7 @@ export function initializeStageForRealm(
   }
 
   if (realmId === 'orbital-graveyard') {
-    // Stage II: 14 Orbital Server-Graveyard Pillar Gates + 9 Pioneer Light-Cones
-    for (let i = 0; i < 14; i++) {
-      const x = -9600 + i * 1480 + (rand() - 0.5) * 380
-      runtime.pillars.push({
-        x,
-        gapY: (rand() - 0.5) * 2200,
-        gapHalfH: 420 + rand() * 240,
-        width: 150 + rand() * 70,
-      })
-    }
+    // Stage II: 9 Sweeping Pioneer Singularity Light-Cones across open orbital space
     for (let i = 0; i < 9; i++) {
       runtime.lightCones.push({
         x: -8800 + i * 2200,
@@ -268,25 +259,7 @@ export function initializeStageForRealm(
       })
     }
   } else if (realmId === 'neon-abyss') {
-    // Stage IV-C: W Corp Skyscraper Pillars, Timed Laser Gates & Quantum Sauce Rifts
-    for (let i = 0; i < 12; i++) {
-      const x = -9400 + i * 1680
-      runtime.pillars.push({
-        x,
-        gapY: 220 + (rand() - 0.5) * 1800,
-        gapHalfH: 440 + rand() * 180,
-        width: 190,
-      })
-      if (i % 2 === 1) {
-        runtime.laserGates.push({
-          x: x + 840,
-          yMin: -1800,
-          yMax: 1800,
-          period: 3.6,
-          phase: rand() * 3.6,
-        })
-      }
-    }
+    // Stage IV-C: Quantum Sauce Spatial Rifts & Cyan Clean Plate Purification Beacons
     for (let i = 0; i < 14; i++) {
       runtime.sauceHazards.push({
         x: -8800 + i * 1350 + (rand() - 0.5) * 400,
@@ -421,23 +394,8 @@ export function stepTimelineStageMechanics(options: {
     }
   }
 
-  // --- STAGE II: DIGITAL AWAKENING (Server Pillars + Sweeping Singularity Light-Cones) ---
+  // --- STAGE II: DIGITAL AWAKENING (Visual Server Monoliths + Sweeping Singularity Light-Cones) ---
   else if (realmId === 'orbital-graveyard') {
-    for (const pillar of runtime.pillars) {
-      if (
-        !autopilotActive &&
-        Math.abs(ship.pos[0] - pillar.x) < pillar.width * 0.5 + 18 &&
-        Math.abs(ship.pos[1] - pillar.gapY) > pillar.gapHalfH - 18
-      ) {
-        const pushDir = ship.pos[0] < pillar.x ? -1 : 1
-        ship.pos[0] = pillar.x + pushDir * (pillar.width * 0.5 + 22)
-        ship.vel[0] = pushDir * 220
-        ship.cameraShake = 0.75
-        ship.statusBanner = 'SERVER MONOLITH COLLISION'
-        ship.statusBannerTimer = 1.3
-      }
-    }
-
     for (const cone of runtime.lightCones) {
       cone.angle = (cone.angle + cone.spinSpeed * delta) % (Math.PI * 2)
       if (autopilotActive) continue
@@ -575,42 +533,9 @@ export function stepTimelineStageMechanics(options: {
     }
   }
 
-  // --- STAGE IV-C: ORION CORPORATE EMPIRE (Skyscraper Canyons, Laser Gates & Quantum Sauce) ---
+  // --- STAGE IV-C: ORION CORPORATE EMPIRE (High-Speed Slipstream & Quantum Sauce Rifts) ---
   else if (realmId === 'neon-abyss') {
     runtime.sauceInvertTimer = Math.max(0, runtime.sauceInvertTimer - delta)
-
-    for (const pillar of runtime.pillars) {
-      if (
-        !autopilotActive &&
-        Math.abs(ship.pos[0] - pillar.x) < pillar.width * 0.5 + 18 &&
-        Math.abs(ship.pos[1] - pillar.gapY) > pillar.gapHalfH - 18
-      ) {
-        const pushDir = ship.pos[0] < pillar.x ? -1 : 1
-        ship.pos[0] = pillar.x + pushDir * (pillar.width * 0.5 + 22)
-        ship.vel[0] = pushDir * 240
-        ship.cameraShake = 0.7
-        ship.statusBanner = 'W-CORP CITADEL HULL IMPACT'
-        ship.statusBannerTimer = 1.2
-      }
-    }
-
-    for (const gate of runtime.laserGates) {
-      const cycle = (animationTime + gate.phase) % gate.period
-      const laserOn = cycle < gate.period * 0.58
-      if (
-        laserOn &&
-        !autopilotActive &&
-        Math.abs(ship.pos[0] - gate.x) < 26 &&
-        ship.pos[1] > gate.yMin &&
-        ship.pos[1] < gate.yMax
-      ) {
-        ship.vel[0] = -Math.sign(ship.vel[0] || 1) * 460
-        ship.cameraShake = 0.85
-        ship.horrorProximity = Math.max(ship.horrorProximity, 0.75)
-        ship.statusBanner = 'ASSET PROTECTION LASER BARRIER!'
-        ship.statusBannerTimer = 1.5
-      }
-    }
 
     for (const haz of runtime.sauceHazards) {
       const d = Math.hypot(ship.pos[0] - haz.x, ship.pos[1] - haz.y)

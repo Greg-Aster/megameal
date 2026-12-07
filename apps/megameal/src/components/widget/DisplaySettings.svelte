@@ -18,9 +18,30 @@ const resetButtonLabel = 'Reset to Default'
 
 let hue = getDefaultHue()
 const defaultHue = getDefaultHue()
+let portalCorruptionVisible = showPortalCorruption
+
+function syncPortalCorruptionVisibility() {
+  if (typeof window === 'undefined') return
+  const pathname = window.location.pathname.replace(/\/+$/, '') || '/'
+  portalCorruptionVisible =
+    pathname === '/' ||
+    /(^|\/)timeline$/.test(pathname) ||
+    Boolean(document.querySelector('[data-timeline-shell="true"]')) ||
+    Boolean(document.querySelector('[data-portal-hero]'))
+}
 
 onMount(() => {
   hue = getHue()
+  syncPortalCorruptionVisibility()
+  document.addEventListener('astro:page-load', syncPortalCorruptionVisibility)
+  window.addEventListener('popstate', syncPortalCorruptionVisibility)
+  return () => {
+    document.removeEventListener(
+      'astro:page-load',
+      syncPortalCorruptionVisibility,
+    )
+    window.removeEventListener('popstate', syncPortalCorruptionVisibility)
+  }
 })
 
 function resetHue() {
@@ -66,14 +87,14 @@ function setFaultRows(key: keyof PortalChrFaultSettings, rows: number) {
         <input aria-label={themeColorLabel} type="range" min="0" max="360" bind:value={hue}
                class="slider" id="colorSlider" step="5" style="width: 100%">
     </div>
-    {#if showPortalCorruption}
+    {#if portalCorruptionVisible}
       <section class="mt-4 border-t border-[var(--btn-regular-bg)] pt-4 text-neutral-900 dark:text-neutral-100" aria-labelledby="portal-corruption-label">
         <div class="flex items-center justify-between gap-2">
-          <h2 id="portal-corruption-label" class="font-semibold">Portal corruption</h2>
+          <h2 id="portal-corruption-label" class="font-semibold">CHR byte glitch</h2>
           <button
             type="button"
             class="btn-plain min-h-[44px] px-2 text-sm"
-            aria-label="Reset portal corruption"
+            aria-label="Reset CHR byte glitch"
             on:click={() => portalChrFaultSettings.set(defaultPortalChrFaultSettings)}
           >Reset</button>
         </div>
