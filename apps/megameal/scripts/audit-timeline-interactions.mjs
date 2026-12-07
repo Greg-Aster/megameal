@@ -34,7 +34,7 @@ const timelineBannerAdapter = readSource('src/components/timeline/TimelineBanner
 const legacyMapRoute = readSource('src/pages/timeline/2d.astro')
 const timelineBannerConfig = readSource('src/config/banners/timeline.ts')
 const sharedBannerStage = readSource(
-  '../../packages/blog-core/src/components/banner-stage/BannerStage.astro',
+  'src/components/banner-stage/BannerStage.astro',
 )
 
 if (

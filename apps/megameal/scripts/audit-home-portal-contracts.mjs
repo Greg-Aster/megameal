@@ -236,14 +236,14 @@ const protectedContracts = [
     ],
   ],
   [
-    'packages/blog-core/src/layouts/MainGridLayout.astro',
+    'apps/megameal/src/layouts/MainGridLayoutShell.astro',
     [
-      ['<Navbar></Navbar>', 'shared nav/search owner'],
-      ['slot="portal-demo-content"', 'shared portal demo slot forwarding'],
-      ['slot="banner-slide-content"', 'shared banner slide slot forwarding'],
+      ['<Navbar></Navbar>', 'local nav/search owner'],
+      ['slot="portal-demo-content"', 'local portal demo slot forwarding'],
+      ['slot="banner-slide-content"', 'local banner slide slot forwarding'],
       [
         'slot="banner-overlay-content"',
-        'shared banner overlay slot forwarding',
+        'local banner overlay slot forwarding',
       ],
       ['data-home-layout', 'home layout data contract'],
       ['data-content-mode', 'content mode data contract'],

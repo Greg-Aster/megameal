@@ -1,8 +1,9 @@
-export {
-  AUTO_MODE,
-  DARK_MODE,
-  LIGHT_MODE,
-  PAGE_SIZE,
-  PAGE_WIDTH,
-  UNCATEGORIZED,
-} from '@merkin/blog-core/constants'
+export const UNCATEGORIZED = '__uncategorized__'
+
+export const PAGE_SIZE = 8
+
+export const LIGHT_MODE = 'light'
+export const DARK_MODE = 'dark'
+export const AUTO_MODE = 'auto'
+
+export const PAGE_WIDTH = 90

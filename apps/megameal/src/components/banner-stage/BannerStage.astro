@@ -1,0 +1,365 @@
+---
+import { Image } from "astro:assets";
+import { siteConfig } from "@/config/config";
+import { Icon } from "astro-icon/components";
+import { url } from "../../utils/url-utils";
+import {
+	buildYouTubeEmbedUrl,
+	youtubeEmbedReferrerPolicy,
+} from "../../utils/youtube-embed";
+import ImageWrapper from "../misc/ImageWrapper.astro";
+import { resolveLegacyBannerScene } from "./legacySceneRegistry";
+import StandardBannerCarousel from "./StandardBannerCarousel.astro";
+import "../../styles/features/banner/banner-stage.css";
+
+type BannerMediaData = {
+	imageUrl?: string;
+	videoId?: string;
+	category?: string;
+	startYear?: number;
+	endYear?: number;
+	background?: string;
+	backgroundVideo?: string;
+	backgroundVideoPlaybackRate?: number;
+	compact?: boolean;
+};
+
+type LegacyPost = {
+	data?: {
+		bannerType?: string;
+		bannerData?: BannerMediaData;
+		image?: string;
+		title?: string;
+	};
+};
+
+type StandardBannerItem = {
+	type?: string;
+	src?: string;
+	portalVideoSrc?: string;
+	alt?: string;
+	fallbackImage?: import("astro").ImageMetadata | string;
+	preload?: "none" | "metadata" | "auto";
+	playbackRate?: number;
+	portalPlaybackRate?: number;
+	holdMs?: number;
+	sceneId?: string;
+	weight?: number;
+	showPreviewCard?: boolean;
+};
+
+type StandardBannerPreview = {
+	hasValidLink: boolean;
+	previewTitle: string;
+	previewDescription: string;
+	previewKicker?: string;
+	previewStat?: string;
+	previewCtaLabel?: string;
+	previewIconSVG?: string;
+};
+
+type BannerStageConfig = {
+	standardBannerConfig: {
+		bannerList: StandardBannerItem[];
+		getBannerLink: (index: number) => string | null;
+		getBannerItemPreviewDetails: (
+			index: number,
+		) => StandardBannerPreview | null | undefined;
+		isVideoBannerItem: (item: StandardBannerItem) => boolean;
+		isImageBannerItem: (item: StandardBannerItem) => boolean;
+		animation: {
+			transitionDuration: number;
+		};
+		video: {
+			autoplay: boolean;
+			muted: boolean;
+			loop: boolean;
+			playsInLine: boolean;
+			controls: boolean;
+			preload: "none" | "metadata" | "auto";
+		};
+	};
+	visual: {
+		objectFit: string;
+		objectPosition: string;
+		borderRadius: string;
+		applyGradientOverlay: boolean;
+		gradientOverlay: string;
+	};
+	fallback: {
+		enabled: boolean;
+		value: string;
+	};
+	layout: {
+		maxWidth: number;
+	};
+};
+
+interface Props {
+	title?: string;
+	post?: LegacyPost;
+	currentBannerType?: string;
+	bannerDataSources: {
+		videoBannerData?: BannerMediaData;
+		imageBannerData?: BannerMediaData;
+		timelineBannerData?: BannerMediaData;
+		cookbookBannerData?: BannerMediaData;
+		archiveBannerData?: BannerMediaData;
+		readerBannerData?: BannerMediaData;
+	};
+	hasPostBanner?: boolean;
+	finalBannerLink?: string;
+	bannerConfig: BannerStageConfig;
+	bannerAnimationSettings: unknown;
+	isBannerOnly?: boolean;
+	isPortalBannerMode?: boolean;
+	renderTimelineBannerSlot?: boolean;
+	shouldShowMobilePortraitRightRailHero?: boolean;
+	mobilePortraitRightRailHeroStyle?: string;
+	currentPath: string;
+	isHomePage: boolean;
+	navbarSpacing: string;
+	mobileNavbarSpacing: string;
+	bannerHeight: string;
+	bannerHeightMobile: string;
+	bannerAspectRatio?: string;
+	bannerAspectRatioMobile?: string;
+}
+
+const {
+	title,
+	post,
+	currentBannerType = "none",
+	bannerDataSources,
+	hasPostBanner = false,
+	finalBannerLink = "",
+	bannerConfig,
+	bannerAnimationSettings,
+	isBannerOnly = false,
+	isPortalBannerMode = false,
+	renderTimelineBannerSlot,
+	shouldShowMobilePortraitRightRailHero = false,
+	mobilePortraitRightRailHeroStyle = "default",
+	currentPath,
+	isHomePage,
+	navbarSpacing,
+	mobileNavbarSpacing,
+	bannerHeight,
+	bannerHeightMobile,
+	bannerAspectRatio = "auto",
+	bannerAspectRatioMobile = bannerAspectRatio,
+} = Astro.props;
+const hasTimelineBannerSlot =
+	renderTimelineBannerSlot ?? Astro.slots.has("timeline-banner-content");
+const hasPortalDemoContent = Astro.slots.has("portal-demo-content");
+
+const scene = resolveLegacyBannerScene(currentBannerType);
+
+const baseUrl = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+
+function normalizeAssetUrl(assetPath?: string | null): string {
+	if (!assetPath) return "";
+	if (
+		assetPath.startsWith("http://") ||
+		assetPath.startsWith("https://") ||
+		assetPath.startsWith("//") ||
+		assetPath.startsWith("data:")
+	) {
+		return assetPath;
+	}
+	if (!assetPath.startsWith("/")) return assetPath;
+	if (baseUrl && assetPath.startsWith(`${baseUrl}/`)) return assetPath;
+	return url(assetPath);
+}
+
+function getAssetSrc(asset?: import("astro").ImageMetadata | string): string | undefined {
+	if (!asset) return undefined;
+	if (typeof asset === "string") return normalizeAssetUrl(asset);
+	return asset.src;
+}
+
+const hasVideoBanner = scene?.id === "video";
+const hasTimelineBanner = scene?.id === "timeline";
+const hasImageBanner = scene?.id === "image";
+const hasStandardBanner = scene?.id === "standard";
+const hasCookbookBanner = scene?.id === "cookbook";
+const hasArchiveBanner = scene?.id === "archive";
+const hasReaderBanner = scene?.id === "reader";
+const videoBannerData =
+	hasPostBanner && post?.data?.bannerType === "video"
+		? post.data.bannerData
+		: bannerDataSources.videoBannerData;
+const videoBannerId =
+	videoBannerData?.videoId;
+const videoBannerSrc = videoBannerId
+	? buildYouTubeEmbedUrl(videoBannerId, {
+			controls: true,
+			mute: false,
+			origin: Astro.url.origin,
+		})
+	: "";
+const videoBannerTitle = title || post?.data?.title || "YouTube video";
+const transparentPixel =
+	"data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=";
+const standardBannerEntries = bannerConfig.standardBannerConfig.bannerList
+	.map((item, index) => ({ item, originalIndex: index }))
+	.filter(({ item }) => !isPortalBannerMode || item.sceneId !== "home-intro");
+const portalSlideIndexOffset =
+	isPortalBannerMode ? (hasPortalDemoContent ? 2 : 1) : 0;
+---
+
+<div
+  id="banner-container"
+  class={`z-10 w-full relative transition-all duration-500
+    ${hasTimelineBanner ? 'has-timeline-banner' : ''}
+    ${hasVideoBanner ? 'has-video-banner' : ''}
+    ${hasImageBanner ? 'has-image-banner' : ''}
+    ${hasCookbookBanner ? 'has-cookbook-banner' : ''}
+    ${hasArchiveBanner ? 'has-archive-banner' : ''}
+    ${hasReaderBanner ? 'has-reader-banner' : ''}
+    ${hasStandardBanner ? 'has-standard-banner' : ''}
+    ${isBannerOnly ? 'banner-only-mode' : ''}
+    ${isPortalBannerMode ? 'portal-banner-mode' : ''}`}
+  data-banner-scene={scene?.id ?? 'none'}
+  data-banner-animation-settings={JSON.stringify(bannerAnimationSettings ?? {})}
+  style={`--navbar-spacing: ${navbarSpacing}; --mobile-navbar-spacing: ${mobileNavbarSpacing}; --banner-height: ${bannerHeight}; --banner-height-mobile: ${bannerHeightMobile}; --banner-aspect-ratio: ${bannerAspectRatio}; --banner-aspect-ratio-mobile: ${bannerAspectRatioMobile};`}
+  data-mobile-right-rail-hero={shouldShowMobilePortraitRightRailHero
+    ? mobilePortraitRightRailHeroStyle
+    : 'default'}
+>
+  {hasVideoBanner && (
+    <div class="banner-container-video">
+      <div class="banner-aspect-container">
+        <div class="banner-content-wrapper">
+          {videoBannerId && (
+            <iframe
+              src={videoBannerSrc}
+              title={`${videoBannerTitle} - YouTube video player`}
+              frameborder="0"
+              referrerpolicy={youtubeEmbedReferrerPolicy}
+              allowfullscreen
+              data-video-banner-iframe="true"
+              data-youtube-video-id={videoBannerId}
+              class="absolute top-0 left-0 w-full h-full border-0"
+            ></iframe>
+          )}
+        </div>
+      </div>
+    </div>
+  )}
+
+  {hasTimelineBanner && (
+    <div
+      class:list={[
+        'banner-container-timeline',
+        isBannerOnly ? 'banner-container-timeline--hero-only' : '',
+      ]}
+    >
+      <div class="banner-aspect-container">
+        <div
+          class:list={[
+            'banner-content-wrapper',
+            isBannerOnly ? 'banner-content-wrapper--timeline-hero' : '',
+          ]}
+        >
+          <div data-timeline-banner-content>
+            {hasTimelineBannerSlot ? (
+              <slot name="timeline-banner-content" />
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </div>
+  )}
+
+  {hasImageBanner && (
+    <div class="banner-container-image">
+      <div class="banner-aspect-container">
+        <div class="banner-content-wrapper">
+          {finalBannerLink ? (
+            <a
+              href={finalBannerLink}
+              aria-label="Banner Link"
+              class="group block w-full h-full"
+            >
+              <div class="absolute transition pointer-events-none group-hover:bg-black/30 group-active:bg-black/50 w-full h-full z-50 flex items-center justify-center">
+                <Icon
+                  name="fa6-solid:link"
+                  class="text-white drop-shadow-lg"
+                  style="font-size: clamp(2rem, 4vw, 4rem);"
+                ></Icon>
+              </div>
+              <ImageWrapper
+                src={hasPostBanner && post?.data?.bannerType === 'image'
+                  ? normalizeAssetUrl(post.data.bannerData?.imageUrl || post.data.image)
+                  : normalizeAssetUrl(
+                      bannerDataSources.imageBannerData?.imageUrl ||
+                        siteConfig.banner.src,
+                    )}
+                alt={hasPostBanner
+                  ? post.data.title || 'Post banner image'
+                  : title || 'Banner image'}
+                class="w-full h-full object-cover"
+                imgClass="object-cover"
+                loading="eager"
+              />
+            </a>
+          ) : (
+            <ImageWrapper
+              src={hasPostBanner && post?.data?.bannerType === 'image'
+                ? normalizeAssetUrl(post.data.bannerData?.imageUrl || post.data.image)
+                : normalizeAssetUrl(
+                    bannerDataSources.imageBannerData?.imageUrl ||
+                      siteConfig.banner.src,
+                  )}
+              alt={hasPostBanner
+                ? post.data.title || 'Post banner image'
+                : title || 'Banner image'}
+              class="w-full h-full object-cover"
+              imgClass="object-cover"
+              loading="eager"
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  )}
+
+  {(hasCookbookBanner || hasArchiveBanner || hasReaderBanner) && (
+    <div class="banner-container-standard">
+      <div class="banner-aspect-container">
+        <div class="banner-content-wrapper">
+          <slot name="banner-slide-content" />
+          <slot name="banner-overlay-content" />
+        </div>
+      </div>
+    </div>
+  )}
+
+  {hasStandardBanner && (
+    <StandardBannerCarousel
+      bannerConfig={bannerConfig}
+      isPortalBannerMode={isPortalBannerMode}
+      hasPortalDemoContent={hasPortalDemoContent}
+      standardBannerEntries={standardBannerEntries}
+      portalSlideIndexOffset={portalSlideIndexOffset}
+      shouldShowMobilePortraitRightRailHero={shouldShowMobilePortraitRightRailHero}
+      transparentPixel={transparentPixel}
+    >
+      <slot name="banner-slide-content" slot="banner-slide-content" />
+      <slot name="banner-overlay-content" slot="banner-overlay-content" />
+      {hasPortalDemoContent && (
+        <Fragment slot="portal-demo-content">
+          <slot name="portal-demo-content" />
+        </Fragment>
+      )}
+      <slot name="banner-mobile-right-rail" slot="banner-mobile-right-rail" />
+    </StandardBannerCarousel>
+  )}
+</div>
+
+<script>
+  import { initBannerStage } from './bannerStageClient.js'
+
+  initBannerStage()
+</script>

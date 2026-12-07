@@ -1,0 +1,573 @@
+---
+import { Image } from "astro:assets";
+import { Icon } from "astro-icon/components";
+import { url } from "../../utils/url-utils";
+
+interface Props {
+  bannerConfig: any;
+  isPortalBannerMode: boolean;
+  hasPortalDemoContent: boolean;
+  standardBannerEntries: Array<{ item: any; originalIndex: number }>;
+  portalSlideIndexOffset: number;
+  shouldShowMobilePortraitRightRailHero: boolean;
+  transparentPixel: string;
+}
+
+const {
+  bannerConfig,
+  isPortalBannerMode,
+  hasPortalDemoContent,
+  standardBannerEntries,
+  portalSlideIndexOffset,
+  shouldShowMobilePortraitRightRailHero,
+  transparentPixel,
+} = Astro.props;
+
+const baseUrl = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+
+function normalizeAssetUrl(assetPath?: string | null): string {
+  if (!assetPath) return "";
+  if (
+    assetPath.startsWith("http://") ||
+    assetPath.startsWith("https://") ||
+    assetPath.startsWith("//") ||
+    assetPath.startsWith("data:")
+  ) {
+    return assetPath;
+  }
+  if (!assetPath.startsWith("/")) return assetPath;
+  if (baseUrl && assetPath.startsWith(`${baseUrl}/`)) return assetPath;
+  return url(assetPath);
+}
+
+function getAssetSrc(asset?: import("astro").ImageMetadata | string): string | undefined {
+  if (!asset) return undefined;
+  if (typeof asset === "string") return normalizeAssetUrl(asset);
+  return asset.src;
+}
+---
+
+    <div class="banner-container-standard">
+      <div class="banner-aspect-container">
+        <div class="banner-content-wrapper">
+          <div id="standard-banner-container">
+            {isPortalBannerMode && (
+              <div
+                class="banner-slide absolute inset-0 w-full h-full transition-opacity"
+                style="opacity: 1; pointer-events: none;"
+                data-banner-index="0"
+                data-active="true"
+                data-scene-id="home-intro"
+                data-portal-intro-slide="true"
+              >
+                <div
+                  class="banner-link group w-full h-full relative"
+                  data-has-link="false"
+                  aria-label="MEGA MEAL SAGA portal"
+                >
+                  <div
+                    class="banner-media-layer w-full h-full overflow-hidden"
+                    data-banner-media-type="portal"
+                  >
+                    <slot name="banner-slide-content" />
+                  </div>
+                </div>
+              </div>
+            )}
+            {isPortalBannerMode && hasPortalDemoContent && (
+              <div
+                class="banner-slide absolute inset-0 w-full h-full transition-opacity"
+                style="opacity: 0; pointer-events: none;"
+                data-banner-index="1"
+                data-active="false"
+                data-portal-standard-slide="true"
+                data-portal-demo-slide="true"
+              >
+                <div
+                  class="banner-link group w-full h-full relative"
+                  data-has-link="false"
+                  aria-label="MEGA MEAL demo video"
+                >
+                  <div
+                    class="banner-media-layer w-full h-full overflow-hidden"
+                    data-banner-media-type="portal-demo"
+                  >
+                    <slot name="portal-demo-content" />
+                  </div>
+                </div>
+              </div>
+            )}
+            {standardBannerEntries.length > 0
+              ? standardBannerEntries.map(({ item, originalIndex }, index) => {
+                  const bannerLink = bannerConfig.standardBannerConfig.getBannerLink(
+                    originalIndex,
+                  )
+                  const previewDetails =
+                    bannerConfig.standardBannerConfig.getBannerItemPreviewDetails(
+                      originalIndex,
+                    )
+                  const isClickable = !isPortalBannerMode && bannerLink !== null
+                  const isVideoItem =
+                    bannerConfig.standardBannerConfig.isVideoBannerItem(item)
+                  const isImageItem =
+                    bannerConfig.standardBannerConfig.isImageBannerItem(item)
+                  const slideIndex = isPortalBannerMode
+                    ? index + portalSlideIndexOffset
+                    : index
+                  const isInitiallyActive = !isPortalBannerMode && index === 0
+                  const isInitialSlide = isInitiallyActive
+                  const slideVideoSrc =
+                    isPortalBannerMode && typeof item.portalVideoSrc === 'string'
+                      ? item.portalVideoSrc
+                      : item.src
+                  const slidePlaybackRate =
+                    isPortalBannerMode && typeof item.portalPlaybackRate === 'number'
+                      ? item.portalPlaybackRate
+                      : item.playbackRate
+                  const shouldShowPreviewCard =
+                    !isPortalBannerMode &&
+                    !!previewDetails &&
+                    item.showPreviewCard !== false &&
+                    (isClickable || !!item.sceneId)
+                  const isPortalStandardSlide =
+                    isPortalBannerMode && !hasPortalDemoContent
+                  const BannerLinkElement = isClickable ? 'a' : 'div'
+
+                  return (
+                    <div
+                      class="banner-slide absolute inset-0 w-full h-full transition-opacity"
+                      style={`
+                        transition-duration: ${bannerConfig.standardBannerConfig.animation.transitionDuration}ms;
+                        opacity: ${isInitiallyActive ? '1' : '0'};
+                        pointer-events: ${isInitiallyActive ? '' : 'none'};
+                      `}
+                      data-banner-index={slideIndex}
+                      data-active={isInitiallyActive ? 'true' : 'false'}
+                      data-banner-hold-ms={typeof item.holdMs === 'number'
+                        ? item.holdMs
+                        : undefined}
+                      data-scene-id={item.sceneId || undefined}
+                      data-portal-standard-slide={isPortalStandardSlide ? 'true' : undefined}
+                      data-banner-weight={typeof item.weight === 'number'
+                        ? item.weight
+                        : undefined}
+                    >
+                      <BannerLinkElement
+                        href={isClickable ? bannerLink : undefined}
+                        class:list={[
+                          'banner-link group w-full h-full relative',
+                          isClickable ? 'cursor-pointer' : '',
+                        ]}
+                        data-has-link={isClickable}
+                        data-href={bannerLink}
+                        aria-label={`Banner ${index + 1}${isClickable ? ' - Click to visit link' : ' - Interactive slide'}`}
+                      >
+                        {isClickable && (
+                          <div class="banner-hover-overlay absolute inset-0 w-full h-full transition-all duration-300 opacity-0 group-hover:opacity-30 bg-black pointer-events-none z-10"></div>
+                        )}
+
+                        <div
+                          class="banner-media-layer w-full h-full overflow-hidden"
+                          data-banner-media-type={isVideoItem
+                            ? 'video'
+                            : isImageItem
+                              ? 'image'
+                              : 'unknown'}
+                        >
+                          {isVideoItem ? (
+                            <>
+                              <video
+                                src={isInitialSlide ? slideVideoSrc : undefined}
+                                data-src={isInitialSlide ? undefined : slideVideoSrc}
+                                data-playback-rate={typeof slidePlaybackRate ===
+                                'number'
+                                  ? slidePlaybackRate
+                                  : undefined}
+                                autoplay={bannerConfig.standardBannerConfig.video.autoplay}
+                                muted={bannerConfig.standardBannerConfig.video.muted}
+                                loop={bannerConfig.standardBannerConfig.video.loop}
+                                playsinline={bannerConfig.standardBannerConfig.video
+                                  .playsInLine}
+                                controls={bannerConfig.standardBannerConfig.video
+                                  .controls}
+                                preload={isInitialSlide
+                                  ? item.preload ||
+                                    bannerConfig.standardBannerConfig.video.preload
+                                  : 'none'}
+                                poster={isInitialSlide
+                                  ? getAssetSrc(item.fallbackImage)
+                                  : undefined}
+                                data-poster={!isInitialSlide
+                                  ? getAssetSrc(item.fallbackImage)
+                                  : undefined}
+                                class={`banner-video w-full h-full object-${bannerConfig.visual.objectFit} object-${bannerConfig.visual.objectPosition} transition-transform duration-300 group-hover:scale-105`}
+                                style={`border-radius: ${bannerConfig.visual.borderRadius};`}
+                                onerror="this.style.display='none'; var ne = this.nextElementSibling; if (ne) ne.style.display='block';"
+                              >
+                                Your browser does not support the video tag.
+                              </video>
+                              {isInitialSlide ? (
+                                <Image
+                                  src={item.fallbackImage}
+                                  alt={item.alt}
+                                  width={bannerConfig.layout.maxWidth}
+                                  height={Math.round(
+                                    bannerConfig.layout.maxWidth * 0.5625,
+                                  )}
+                                  class={`banner-image-fallback w-full h-full object-${bannerConfig.visual.objectFit} object-${bannerConfig.visual.objectPosition} transition-transform duration-300 group-hover:scale-105`}
+                                  style={`border-radius: ${bannerConfig.visual.borderRadius}; display: none;`}
+                                  loading="eager"
+                                  decoding="async"
+                                />
+                              ) : (
+                                <img
+                                  src={transparentPixel}
+                                  data-src={getAssetSrc(item.fallbackImage)}
+                                  alt={item.alt}
+                                  width={bannerConfig.layout.maxWidth}
+                                  height={Math.round(
+                                    bannerConfig.layout.maxWidth * 0.5625,
+                                  )}
+                                  class={`banner-image-fallback w-full h-full object-${bannerConfig.visual.objectFit} object-${bannerConfig.visual.objectPosition} transition-transform duration-300 group-hover:scale-105`}
+                                  style={`border-radius: ${bannerConfig.visual.borderRadius}; display: none;`}
+                                  loading="lazy"
+                                  decoding="async"
+                                />
+                              )}
+                            </>
+                          ) : isImageItem ? (
+                            isInitialSlide ? (
+                              <Image
+                                src={item.src}
+                                alt={item.alt}
+                                width={bannerConfig.layout.maxWidth}
+                                height={Math.round(
+                                  bannerConfig.layout.maxWidth * 0.5625,
+                                )}
+                                class={`banner-image w-full h-full object-${bannerConfig.visual.objectFit} object-${bannerConfig.visual.objectPosition} transition-transform duration-300 group-hover:scale-105`}
+                                style={`border-radius: ${bannerConfig.visual.borderRadius};`}
+                                loading="eager"
+                                decoding="async"
+                              />
+                            ) : (
+                              <img
+                                src={transparentPixel}
+                                data-src={getAssetSrc(item.src)}
+                                alt={item.alt}
+                                width={bannerConfig.layout.maxWidth}
+                                height={Math.round(
+                                  bannerConfig.layout.maxWidth * 0.5625,
+                                )}
+                                class={`banner-image w-full h-full object-${bannerConfig.visual.objectFit} object-${bannerConfig.visual.objectPosition} transition-transform duration-300 group-hover:scale-105`}
+                                style={`border-radius: ${bannerConfig.visual.borderRadius};`}
+                                loading="lazy"
+                                decoding="async"
+                              />
+                            )
+                          ) : (
+                            <slot name="banner-slide-content" />
+                          )}
+                        </div>
+                        {shouldShowPreviewCard && previewDetails && (
+                          item.sceneId === 'timeline-billboard' ? (
+                            <div class="banner-billboard banner-billboard--timeline">
+                              <div class="banner-billboard__timeline-panel">
+                                <div class="banner-billboard__timeline-topline">
+                                  {previewDetails.previewIconSVG && (
+                                    <div class="banner-title-sigil" aria-hidden="true">
+                                      <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <g set:html={previewDetails.previewIconSVG} />
+                                      </svg>
+                                    </div>
+                                  )}
+                                  <div class="banner-title-kicker">
+                                    {previewDetails.previewKicker || 'Chronology Console'}
+                                  </div>
+                                  {previewDetails.previewStat && (
+                                    <div class="banner-billboard__timeline-statline">
+                                      {previewDetails.previewStat}
+                                    </div>
+                                  )}
+                                </div>
+                                <div class="banner-billboard__timeline-copy">
+                                  <h3>{previewDetails.previewTitle}</h3>
+                                  <p>{previewDetails.previewDescription}</p>
+                                </div>
+                                {previewDetails.previewCtaLabel && (
+                                  <div class="banner-billboard__timeline-footer">
+                                    <div class="banner-billboard__timeline-cta">
+                                      {previewDetails.previewCtaLabel}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ) : item.sceneId === 'archive-billboard' ? (
+                            <div class="banner-billboard banner-billboard--archive">
+                              <div class="banner-billboard__archive-card">
+                                <div class="banner-billboard__archive-header">
+                                  {previewDetails.previewIconSVG && (
+                                    <div class="banner-title-sigil" aria-hidden="true">
+                                      <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <g set:html={previewDetails.previewIconSVG} />
+                                      </svg>
+                                    </div>
+                                  )}
+                                  <div class="banner-title-kicker">
+                                    {previewDetails.previewKicker || 'Story Archive'}
+                                  </div>
+                                  {previewDetails.previewStat && (
+                                    <div class="banner-billboard__archive-stamp">
+                                      {previewDetails.previewStat}
+                                    </div>
+                                  )}
+                                </div>
+                                <h3>{previewDetails.previewTitle}</h3>
+                                <p>{previewDetails.previewDescription}</p>
+                                {previewDetails.previewCtaLabel && (
+                                  <div class="banner-billboard__archive-footer">
+                                    {previewDetails.previewCtaLabel}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ) : item.sceneId === 'cookbook-billboard' ? (
+                            <div class="banner-billboard banner-billboard--cookbook">
+                              <div class="banner-billboard__cookbook-slab">
+                                <div class="banner-billboard__cookbook-topline">
+                                  {previewDetails.previewIconSVG && (
+                                    <div class="banner-title-sigil" aria-hidden="true">
+                                      <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <g set:html={previewDetails.previewIconSVG} />
+                                      </svg>
+                                    </div>
+                                  )}
+                                  <div class="banner-title-kicker">
+                                    {previewDetails.previewKicker || 'Cookbook Project'}
+                                  </div>
+                                </div>
+                                <div class="banner-billboard__cookbook-copy">
+                                  <h3>{previewDetails.previewTitle}</h3>
+                                  <p>{previewDetails.previewDescription}</p>
+                                </div>
+                                <div class="banner-billboard__cookbook-footer">
+                                  {previewDetails.previewStat && (
+                                    <span class="banner-title-stat">
+                                      {previewDetails.previewStat}
+                                    </span>
+                                  )}
+                                  {previewDetails.previewCtaLabel && (
+                                    <span class="banner-title-cta">
+                                      {previewDetails.previewCtaLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          ) : item.sceneId === 'game-billboard' ? (
+                            <div class="banner-billboard banner-billboard--game">
+                              <div class="banner-billboard__game-surface">
+                                <div class="banner-billboard__game-reticle" aria-hidden="true">
+                                  <span></span>
+                                  <span></span>
+                                  <span></span>
+                                  <span></span>
+                                </div>
+                                <div class="banner-billboard__game-copy">
+                                  <div class="banner-billboard__game-topline">
+                                    {previewDetails.previewIconSVG && (
+                                      <div class="banner-title-sigil" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="currentColor">
+                                          <g set:html={previewDetails.previewIconSVG} />
+                                        </svg>
+                                      </div>
+                                    )}
+                                    <div class="banner-title-kicker">
+                                      {previewDetails.previewKicker || 'Star Observatory'}
+                                    </div>
+                                    {previewDetails.previewStat && (
+                                      <div class="banner-billboard__game-statline">
+                                        {previewDetails.previewStat}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div class="banner-billboard__game-hero">
+                                    <div class="banner-billboard__game-watermark" aria-hidden="true">
+                                      Observatory
+                                    </div>
+                                    <h3>{previewDetails.previewTitle}</h3>
+                                  </div>
+                                  <div class="banner-billboard__game-sidecar">
+                                    <p>{previewDetails.previewDescription}</p>
+                                    <div class="banner-title-meta">
+                                      {previewDetails.previewCtaLabel && (
+                                        <span class="banner-title-cta">
+                                          {previewDetails.previewCtaLabel}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ) : item.sceneId === 'store-billboard' ? (
+                            <div class="banner-billboard banner-billboard--store">
+                              <div class="banner-billboard__store-headline">
+                                <div class="banner-title-kicker">
+                                  {previewDetails.previewKicker || 'Commercial Layer'}
+                                </div>
+                                <h3>{previewDetails.previewTitle}</h3>
+                              </div>
+                              <div class="banner-billboard__store-deck">
+                                <p>{previewDetails.previewDescription}</p>
+                                <div class="banner-billboard__store-offer">
+                                  {previewDetails.previewStat && (
+                                    <span class="banner-title-stat">
+                                      {previewDetails.previewStat}
+                                    </span>
+                                  )}
+                                  {previewDetails.previewCtaLabel && (
+                                    <span class="banner-title-cta">
+                                      {previewDetails.previewCtaLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              {previewDetails.previewIconSVG && (
+                                <div class="banner-title-sigil" aria-hidden="true">
+                                  <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <g set:html={previewDetails.previewIconSVG} />
+                                  </svg>
+                                </div>
+                              )}
+                            </div>
+                          ) : item.sceneId === 'reader-billboard' ? (
+                            <div class="banner-billboard banner-billboard--story-mode">
+                              <div class="banner-billboard__story-mode-panel">
+                                <div class="banner-billboard__story-mode-header">
+                                  {previewDetails.previewIconSVG && (
+                                    <div class="banner-title-sigil" aria-hidden="true">
+                                      <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <g set:html={previewDetails.previewIconSVG} />
+                                      </svg>
+                                    </div>
+                                  )}
+                                  <div class="banner-title-kicker">
+                                    {previewDetails.previewKicker || 'Guided Entry'}
+                                  </div>
+                                </div>
+                                <h3>{previewDetails.previewTitle}</h3>
+                                <p>{previewDetails.previewDescription}</p>
+                                <div class="banner-billboard__story-mode-footer">
+                                  {previewDetails.previewStat && (
+                                    <span class="banner-title-stat">
+                                      {previewDetails.previewStat}
+                                    </span>
+                                  )}
+                                  {previewDetails.previewCtaLabel && (
+                                    <span class="banner-title-cta">
+                                      {previewDetails.previewCtaLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          ) : item.sceneId === 'community-billboard' ? (
+                            <div class="banner-billboard banner-billboard--community">
+                              <div class="banner-billboard__community-marquee">
+                                <span>{previewDetails.previewKicker || 'Live Channels'}</span>
+                                {previewDetails.previewStat && (
+                                  <span>{previewDetails.previewStat}</span>
+                                )}
+                                {previewDetails.previewCtaLabel && (
+                                  <span>{previewDetails.previewCtaLabel}</span>
+                                )}
+                              </div>
+                              <div class="banner-billboard__community-window">
+                                <div class="banner-billboard__community-topline">
+                                  {previewDetails.previewIconSVG && (
+                                    <div class="banner-title-sigil" aria-hidden="true">
+                                      <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <g set:html={previewDetails.previewIconSVG} />
+                                      </svg>
+                                    </div>
+                                  )}
+                                  <div class="banner-title-kicker">
+                                    {previewDetails.previewKicker || 'Live Channels'}
+                                  </div>
+                                </div>
+                                <h3>{previewDetails.previewTitle}</h3>
+                                <p>{previewDetails.previewDescription}</p>
+                                {previewDetails.previewCtaLabel && (
+                                  <div class="banner-billboard__community-cta">
+                                    {previewDetails.previewCtaLabel}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            <div
+                              class="banner-title-display"
+                              data-banner-scene-id={item.sceneId || undefined}
+                            >
+                              {previewDetails.previewIconSVG && (
+                                <div class="banner-title-sigil" aria-hidden="true">
+                                  <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <g set:html={previewDetails.previewIconSVG} />
+                                  </svg>
+                                </div>
+                              )}
+                              <div class="banner-title-kicker">
+                                {previewDetails.previewKicker ||
+                                  (previewDetails.hasValidLink
+                                    ? 'Destination'
+                                    : 'Viewscreen')}
+                              </div>
+                              <h3>{previewDetails.previewTitle}</h3>
+                              <p>{previewDetails.previewDescription}</p>
+                              {(previewDetails.previewStat ||
+                                previewDetails.previewCtaLabel) && (
+                                <div class="banner-title-meta">
+                                  {previewDetails.previewStat && (
+                                    <span class="banner-title-stat">
+                                      {previewDetails.previewStat}
+                                    </span>
+                                  )}
+                                  {previewDetails.previewCtaLabel && (
+                                    <span class="banner-title-cta">
+                                      {previewDetails.previewCtaLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        )}
+                      </BannerLinkElement>
+                    </div>
+                  )
+                })
+              : !isPortalBannerMode ? <div
+                  class="w-full h-full rounded-lg"
+                  style={`background: ${bannerConfig.fallback.enabled ? bannerConfig.fallback.value : 'transparent'};`}
+                ></div> : null}
+
+            {shouldShowMobilePortraitRightRailHero && (
+              <div id="mobile-banner-right-rail-hero" class="hidden">
+                <div class="mobile-banner-right-rail-shell">
+                  <slot name="banner-mobile-right-rail" />
+                </div>
+              </div>
+            )}
+
+            {bannerConfig.visual.applyGradientOverlay && (
+              <div
+                class="absolute inset-0 w-full h-full pointer-events-none"
+                style={`background: ${bannerConfig.visual.gradientOverlay}; border-radius: ${bannerConfig.visual.borderRadius};`}
+              ></div>
+            )}
+          </div>
+          <slot name="banner-overlay-content" />
+        </div>
+      </div>
+    </div>

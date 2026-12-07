@@ -1,5 +1,5 @@
 import type { CollectionEntry } from 'astro:content'
-import { buildYouTubeEmbedUrl } from '@merkin/blog-core/utils/youtube-embed'
+import { buildYouTubeEmbedUrl } from '@/utils/youtube-embed'
 import {
   getProductHref as getContractProductHref,
   getProductSlug as getContractProductSlug,

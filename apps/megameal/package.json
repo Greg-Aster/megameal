@@ -40,7 +40,6 @@
     "@iconify-json/material-symbols": "^1.2.14",
     "@iconify-json/mdi": "^1.2.3",
     "@iconify/svelte": "^5.0.0",
-    "@merkin/blog-core": "workspace:*",
     "@merkin/docs-editor-bridge": "workspace:*",
     "@merkin/shared-audio": "workspace:*",
     "@merkin/shared-content": "workspace:*",

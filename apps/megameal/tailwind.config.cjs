@@ -4,7 +4,6 @@ module.exports = {
   content: [
     "./src/**/*.{astro,html,js,jsx,md,mdx,svelte,ts,tsx,vue,mjs}",
     "./src/components/svelte/admin/**/*.svelte",
-    "../../packages/blog-core/src/**/*.{astro,html,js,jsx,md,mdx,svelte,ts,tsx,vue,mjs}",
   ],
   darkMode: "class",
   theme: {

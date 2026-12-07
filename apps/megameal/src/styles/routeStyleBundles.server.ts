@@ -17,11 +17,8 @@ type RouteStyleBundle = {
 }
 
 const appRoot = process.cwd()
-const repositoryRoot = path.resolve(appRoot, '../..')
 const appStyle = (relativePath: string) =>
   path.join(appRoot, 'src/styles', relativePath)
-const blogCoreStyle = (relativePath: string) =>
-  path.join(repositoryRoot, 'packages/blog-core/src/styles', relativePath)
 
 const bundles: Record<RouteStyleBundleName, RouteStyleBundle> = {
   about: { sources: [appStyle('pages/about-detail.css')] },
@@ -57,7 +54,7 @@ const bundles: Record<RouteStyleBundleName, RouteStyleBundle> = {
   post: { sources: [appStyle('pages/post-detail.css')] },
   privacy: { sources: [appStyle('pages/privacy.css')] },
   quiz: {
-    sources: [blogCoreStyle('quiz/quiz.css')],
+    sources: [appStyle('features/quiz/quiz.css')],
     tailwind: true,
   },
   reader: {

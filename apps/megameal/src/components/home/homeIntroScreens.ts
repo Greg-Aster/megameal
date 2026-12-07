@@ -1,4 +1,4 @@
-import { createAssetUrlNormalizer } from '@merkin/blog-core/utils/mainGridLayoutHelpers'
+import { createAssetUrlNormalizer } from '@/utils/mainGridLayoutHelpers'
 
 const screens = [
   {

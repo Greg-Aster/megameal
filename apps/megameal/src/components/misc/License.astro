@@ -1,5 +1,5 @@
 ---
-import SharedLicense from '@merkin/blog-core/components/misc/License.astro'
+import { Icon } from 'astro-icon/components'
 import { licenseConfig, profileConfig } from '../../config/config'
 import I18nKey from '../../i18n/i18nKey'
 import { i18n } from '../../i18n/translation'
@@ -12,19 +12,37 @@ interface Props {
   class: string
 }
 
-const { title, slug, pubDate } = Astro.props
+const { title, pubDate } = Astro.props
 const className = Astro.props.class
 const postUrl = decodeURIComponent(Astro.url.toString())
+const authorLabel = i18n(I18nKey.author)
+const authorName = profileConfig.name
+const publishedAtLabel = i18n(I18nKey.publishedAt)
+const publishedAt = formatDateToYYYYMMDD(pubDate)
+const licenseLabel = i18n(I18nKey.license)
+const licenseName = licenseConfig.name
+const licenseUrl = licenseConfig.url
 ---
-<SharedLicense
-  class={className}
-  title={title}
-  postUrl={postUrl}
-  authorLabel={i18n(I18nKey.author)}
-  authorName={profileConfig.name}
-  publishedAtLabel={i18n(I18nKey.publishedAt)}
-  publishedAt={formatDateToYYYYMMDD(pubDate)}
-  licenseLabel={i18n(I18nKey.license)}
-  licenseName={licenseConfig.name}
-  licenseUrl={licenseConfig.url}
-/>
+<div class={`relative transition overflow-hidden bg-[var(--license-block-bg)] py-5 px-6 ${className || ''}`}>
+    <div class="transition font-bold text-black/75 dark:text-white/75 break-words">
+        {title}
+    </div>
+    <a href={postUrl} class="link text-[var(--primary)] break-all">
+        {postUrl}
+    </a>
+    <div class="flex flex-wrap gap-x-6 gap-y-3 mt-2">
+        <div class="min-w-0">
+            <div class="transition text-black/30 dark:text-white/30 text-sm">{authorLabel}</div>
+            <div class="transition text-black/75 dark:text-white/75 break-words">{authorName}</div>
+        </div>
+        <div class="min-w-0">
+            <div class="transition text-black/30 dark:text-white/30 text-sm">{publishedAtLabel}</div>
+            <div class="transition text-black/75 dark:text-white/75">{publishedAt}</div>
+        </div>
+        <div class="min-w-0">
+            <div class="transition text-black/30 dark:text-white/30 text-sm">{licenseLabel}</div>
+            <a href={licenseUrl} target="_blank" class="link text-[var(--primary)] break-words">{licenseName}</a>
+        </div>
+    </div>
+    <Icon name="fa6-brands:creative-commons" class="transition text-[15rem] absolute pointer-events-none right-6 top-1/2 -translate-y-1/2 text-black/5 dark:text-white/5"></Icon>
+</div>

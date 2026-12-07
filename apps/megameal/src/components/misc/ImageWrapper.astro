@@ -1,5 +1,7 @@
 ---
-import SharedImageWrapper from '@merkin/blog-core/components/misc/ImageWrapper.astro'
+import path from 'node:path'
+import { Image } from 'astro:assets'
+import { url } from '@/utils/url-utils'
 
 interface Props {
   id?: string
@@ -17,6 +19,122 @@ interface Props {
   imgStyle?: string
 }
 
-const props = Astro.props
+const {
+  id,
+  src,
+  alt,
+  position = 'center',
+  basePath = '/',
+  widths = [400, 800, 1200],
+  quality = 85,
+  format = 'webp',
+  sizes = '(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw',
+  imgClass = '',
+  imgStyle = '',
+} = Astro.props
+const className = Astro.props.class
+
+if (!src) {
+  return
+}
+
+const isLocal = !(
+  src.startsWith('/') ||
+  src.startsWith('http') ||
+  src.startsWith('https') ||
+  src.startsWith('data:')
+)
+const isPublic = src.startsWith('/')
+const lowerSrc = src.toLowerCase()
+const isVectorOrAnimated =
+  lowerSrc.endsWith('.svg') || lowerSrc.endsWith('.gif')
+
+function createRootRelativeCandidates(rootPath: string): string[] {
+  const basePrefix =
+    import.meta.env.BASE_URL && import.meta.env.BASE_URL !== '/'
+      ? import.meta.env.BASE_URL.replace(/^\/+|\/+$/g, '')
+      : ''
+  let cleanPath = rootPath.replace(/^\/+/, '')
+
+  if (basePrefix && cleanPath.startsWith(`${basePrefix}/`)) {
+    cleanPath = cleanPath.slice(basePrefix.length + 1)
+  }
+
+  const candidates = [`/src/assets/site/${cleanPath}`]
+
+  if (cleanPath.startsWith('assets/')) {
+    candidates.unshift(`/src/${cleanPath}`)
+  }
+
+  if (cleanPath.startsWith('posts/')) {
+    candidates.unshift(`/src/content/${cleanPath}`)
+  }
+
+  if (cleanPath.startsWith('src/')) {
+    candidates.unshift(`/src/${cleanPath.replace(/^src\//, '')}`)
+  }
+
+  return candidates
+}
+
+let img
+if (!isVectorOrAnimated && (isLocal || isPublic)) {
+  const files = import.meta.glob<ImageMetadata>(
+    ['/src/**/*.{avif,jpeg,jpg,png,tiff,webp}', '!/src/content/avatar/**'],
+    {
+      import: 'default',
+    },
+  )
+  const candidatePaths = isLocal
+    ? [path.normalize(path.join('/src', basePath, src)).replace(/\\/g, '/')]
+    : createRootRelativeCandidates(src).map(candidate =>
+        path.normalize(candidate).replace(/\\/g, '/'),
+      )
+  const resolvedPath = candidatePaths.find(candidate => files[candidate])
+  const file = resolvedPath ? files[resolvedPath] : undefined
+  if (!file && isLocal) {
+    console.error(`\n[ERROR] Image file not found: ${candidatePaths[0]}`)
+  } else if (file) {
+    img = await file()
+  }
+}
+
+const imageClass = ['w-full h-full object-cover', imgClass]
+  .filter(Boolean)
+  .join(' ')
+const imageStyle = [`object-position: ${position}`, imgStyle]
+  .filter(Boolean)
+  .join('; ')
+const basePrefix = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+const isBasePrefixed =
+  basePrefix && (src === basePrefix || src.startsWith(`${basePrefix}/`))
+const publicSrc = isPublic && !isBasePrefixed ? url(src) : src
 ---
-<SharedImageWrapper {...props} />
+<div id={id} class:list={[className, 'overflow-hidden relative']}>
+  <div class="transition absolute inset-0 dark:bg-black/00 bg-opacity-50 pointer-events-none"></div>
+
+  {img && (
+    <Image
+      src={img}
+      alt={alt || ''}
+      class={imageClass}
+      style={imageStyle}
+      widths={widths}
+      format={format}
+      quality={quality}
+      loading={Astro.props.loading || 'lazy'}
+      sizes={sizes}
+    />
+  )}
+
+  {!img && !isLocal && (
+    <img
+      src={publicSrc}
+      alt={alt || ''}
+      class={imageClass}
+      style={imageStyle}
+      loading={Astro.props.loading || 'lazy'}
+      decoding="async"
+    />
+  )}
+</div>

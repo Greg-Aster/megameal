@@ -3,7 +3,7 @@ import {
   buildYouTubeEmbedUrl,
   youtubeEmbedAllow,
   youtubeEmbedReferrerPolicy,
-} from '@merkin/blog-core/utils/youtube-embed'
+} from '@/utils/youtube-embed'
 import { onDestroy, onMount } from 'svelte'
 import '../../styles/features/store/media-gallery.css'
 

@@ -1,34 +1,55 @@
 import { siteConfig } from '@/config/config.ts'
+import { AUTO_MODE, DARK_MODE, LIGHT_MODE } from '@/constants/constants'
 import type { LIGHT_DARK_MODE } from '@/types/config'
-import {
-  applyThemeToDocument as applySharedThemeToDocument,
-  getDefaultHue as getSharedDefaultHue,
-  getHue as getSharedHue,
-  getStoredTheme as getSharedStoredTheme,
-  setHue as setSharedHue,
-  setTheme as setSharedTheme,
-} from '@merkin/blog-core/utils/theme-utils'
 
-export function getDefaultHue(): number {
-  return getSharedDefaultHue(250)
+export function getDefaultHue(fallback = 250): number {
+  if (typeof document === 'undefined') return fallback
+  const configCarrier = document.getElementById('config-carrier')
+  return Number.parseInt(configCarrier?.dataset.hue || String(fallback), 10)
 }
 
 export function getHue(): number {
-  return getSharedHue()
+  if (typeof localStorage === 'undefined') return getDefaultHue()
+  const stored = localStorage.getItem('hue')
+  return stored ? Number.parseInt(stored, 10) : getDefaultHue()
 }
 
 export function setHue(hue: number): void {
-  setSharedHue(hue)
+  if (typeof localStorage === 'undefined') return
+  localStorage.setItem('hue', String(hue))
+  const r = document.querySelector(':root') as HTMLElement | null
+  if (!r) return
+  r.style.setProperty('--hue', String(hue))
 }
 
 export function applyThemeToDocument(theme: LIGHT_DARK_MODE) {
-  applySharedThemeToDocument(theme)
+  if (typeof document === 'undefined') return
+
+  switch (theme) {
+    case LIGHT_MODE:
+      document.documentElement.classList.remove('dark')
+      break
+    case DARK_MODE:
+      document.documentElement.classList.add('dark')
+      break
+    case AUTO_MODE:
+      if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.classList.add('dark')
+      } else {
+        document.documentElement.classList.remove('dark')
+      }
+      break
+  }
 }
 
 export function setTheme(theme: LIGHT_DARK_MODE): void {
-  setSharedTheme(theme)
+  if (typeof localStorage === 'undefined') return
+  localStorage.setItem('theme', theme)
+  applyThemeToDocument(theme)
 }
 
 export function getStoredTheme(): LIGHT_DARK_MODE {
-  return getSharedStoredTheme(siteConfig.defaultTheme)
+  if (typeof localStorage === 'undefined') return siteConfig.defaultTheme
+  const stored = localStorage.getItem('theme') as LIGHT_DARK_MODE | null
+  return stored || siteConfig.defaultTheme
 }

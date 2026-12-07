@@ -5,7 +5,7 @@ import {
   quizSchema,
   specSchema,
   teamSchema,
-} from '@merkin/blog-core/schemas'
+} from './schemas/content'
 
 const legacyProductCategorySchema = z.enum([
   'equipment',

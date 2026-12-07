@@ -3,7 +3,7 @@ import SiteArrivalStatus from '@components/client/SiteArrivalStatus.astro'
 import SiteAudioRuntime from '@components/client/SiteAudioRuntime.svelte'
 import SiteSfxBridge from '@components/client/SiteSfxBridge.svelte'
 import UniverseHeroSlide from '@components/home/UniverseHeroSlide.astro'
-import SharedMainGridLayout from '@merkin/blog-core/layouts/MainGridLayout.astro'
+import MainGridLayoutShell from './MainGridLayoutShell.astro'
 import { routeStyleHref } from '../styles/routeStyleBundles'
 import { siteStyleHref } from '../styles/site'
 import {
@@ -77,7 +77,7 @@ const sharedProps: Omit<Props, 'homeLayout'> & {
 }
 ---
 
-<SharedMainGridLayout
+<MainGridLayoutShell
   {...sharedProps}
 >
   <Fragment slot="head">
@@ -130,7 +130,7 @@ const sharedProps: Omit<Props, 'homeLayout'> & {
       <UniverseHeroSlide />
     </Fragment>
   )}
-</SharedMainGridLayout>
+</MainGridLayoutShell>
 
 <script>
   import { initMegamealRouteTransitions } from '@/utils/megamealRouteTransitions'

@@ -1,12 +1,12 @@
 ---
-import SharedLayout from '@merkin/blog-core/layouts/Layout.astro'
+import BaseLayout from './BaseLayout.astro'
 import SiteArrivalStatus from '../components/client/SiteArrivalStatus.astro'
 import SiteAudioRuntime from '../components/client/SiteAudioRuntime.svelte'
 import SiteSfxBridge from '../components/client/SiteSfxBridge.svelte'
 import { siteStyleHref } from '../styles/site'
 ---
 
-<SharedLayout {...Astro.props}>
+<BaseLayout {...Astro.props}>
   <Fragment slot="head">
     <SiteArrivalStatus part="styles" />
     <link rel="stylesheet" href={siteStyleHref} data-site-style />
@@ -16,7 +16,7 @@ import { siteStyleHref } from '../styles/site'
   <slot />
   <SiteAudioRuntime client:load />
   <SiteSfxBridge client:load />
-</SharedLayout>
+</BaseLayout>
 
 <script>
   import { initMegamealRouteTransitions } from '@/utils/megamealRouteTransitions'

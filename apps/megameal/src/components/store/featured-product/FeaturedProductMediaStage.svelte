@@ -4,7 +4,7 @@ import {
   normalizeYouTubeEmbedUrl,
   youtubeEmbedAllow,
   youtubeEmbedReferrerPolicy,
-} from '@merkin/blog-core/utils/youtube-embed'
+} from '@/utils/youtube-embed'
 import { onMount, tick } from 'svelte'
 import ProceduralModelViewer from './ProceduralModelViewer.svelte'
 import type { FeaturedProduct, ProductMedia } from './types'

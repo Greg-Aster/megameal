@@ -1,9 +1,10 @@
 ---
-import SharedTags from '@merkin/blog-core/components/widget/Tags.astro'
 import I18nKey from '../../i18n/i18nKey'
 import { i18n } from '../../i18n/translation'
 import { getTagList } from '../../utils/content-utils'
 import { getTagUrl } from '../../utils/url-utils'
+import ButtonTag from '../control/ButtonTag.astro'
+import WidgetLayout from './WidgetLayout.astro'
 
 interface Props {
   class?: string
@@ -16,11 +17,22 @@ const tags = (await getTagList()).map(tag => ({
   href: getTagUrl(tag.name),
   ariaLabel: `View all posts with the ${tag.name} tag`,
 }))
+const isCollapsed = tags.length >= 20
 ---
 
-<SharedTags
-  tags={tags}
-  title={i18n(I18nKey.tags)}
+<WidgetLayout
+  id="tags"
+  name={i18n(I18nKey.tags)}
+  isCollapsed={isCollapsed}
+  collapsedHeight="7.5rem"
   class={className}
   style={style}
-/>
+>
+  <div class="flex gap-2 flex-wrap">
+    {tags.map((tag) => (
+      <ButtonTag href={tag.href} label={tag.ariaLabel}>
+        {tag.name}
+      </ButtonTag>
+    ))}
+  </div>
+</WidgetLayout>

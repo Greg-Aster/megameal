@@ -1,5 +1,5 @@
 <script lang="ts">
-import { extractYouTubeVideoId } from '@merkin/blog-core/utils/youtube-embed'
+import { extractYouTubeVideoId } from '@/utils/youtube-embed'
 import { onMount } from 'svelte'
 import { cart } from '../../../stores/cartStore'
 import {

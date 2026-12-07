@@ -4,7 +4,7 @@ import {
   type TimelineEvent,
   type TimelineViewConfig,
   defaultTimelineViewConfig,
-} from '@merkin/blog-core/services/TimelineConfig'
+} from '@/services/TimelineConfig'
 
 export { defaultTimelineViewConfig }
 export type { EraConfig, EraConfigMap, TimelineEvent, TimelineViewConfig }

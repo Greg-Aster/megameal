@@ -1,0 +1,622 @@
+---
+// =====================================================================
+// COMPONENT IMPORTS - CLEAN AND SIMPLE
+// =====================================================================
+import Footer from '@components/Footer.astro'
+import Navbar from '@components/Navbar.astro'
+import BackToTop from '@components/control/BackToTop.astro'
+import RightRailContent from '@components/widget/RightRailContent.astro'
+import SideBar from '@components/widget/SideBar.astro'
+import type { MarkdownHeading } from 'astro'
+import BannerStage from '../components/banner-stage/BannerStage.astro'
+import ImageWrapper from '../components/misc/ImageWrapper.astro'
+import TOC from '../components/widget/TOC.astro'
+import { siteConfig } from '@/config/config'
+import '../styles/layouts/main-grid-layout.css'
+import Layout from './BaseLayout.astro'
+import {
+  createAssetUrlNormalizer,
+  normalizeBannerConfig,
+  normalizeCssSize,
+  resolveBannerModuleHelpers,
+} from '../utils/mainGridLayoutHelpers'
+import { pathsEqual } from '../utils/url-utils'
+
+// Blog-core shared client components (relative imports)
+import PageAnimations from '../components/client/PageAnimations.svelte'
+import Profile from '../components/client/Profile.svelte'
+import ScrollEffects from '../components/client/ScrollEffects.svelte'
+import SpecialPageFeatures from '../components/client/SpecialPageFeatures.svelte'
+
+import { avatarConfig } from '@/config/avatar.config'
+// Profile and avatar configs for Svelte components
+import { profileConfig } from '@/config/config'
+
+// App-level banner configuration (supports both legacy and advanced contracts)
+import * as bannerModule from '@/config/banner.config'
+
+// =====================================================================
+// TYPESCRIPT INTERFACES
+// =====================================================================
+
+import type { SocialImageMetadata } from '@/types/config'
+
+interface Props {
+  title?: string
+  banner?: string
+  description?: string
+  lang?: string
+  setOGTypeArticle?: boolean
+  headings?: MarkdownHeading[]
+  post?: any
+  socialImage?: SocialImageMetadata
+  bannerLink?: string
+  isPostPage?: boolean
+  backgroundImage?: string | null
+  // ⭐ NEW: OneColumn layout prop
+  oneColumn?: boolean
+  disableSidebar?: boolean
+  // ⭐ NEW: Custom author data prop
+  customAuthorData?: {
+    avatarImage?: string
+    authorName?: string
+    authorBio?: string
+    authorLink?: string
+  }
+  homeLayout?: 'default' | 'portal'
+  contentMode?: 'default' | 'banner-only'
+  renderTimelineBannerSlot?: boolean
+}
+
+// =====================================================================
+// PROPS DESTRUCTURING AND SETUP
+// =====================================================================
+
+const {
+  title,
+  banner = siteConfig.banner.src,
+  description,
+  lang,
+  setOGTypeArticle,
+  headings = [],
+  post,
+  socialImage,
+  bannerLink = '',
+  isPostPage = false,
+  backgroundImage,
+  oneColumn = false, // ⭐ NEW: Accept oneColumn prop
+  disableSidebar = false,
+  customAuthorData, // ⭐ NEW: Extract custom author data
+  homeLayout = 'default',
+  contentMode = 'default',
+  renderTimelineBannerSlot,
+} = Astro.props
+
+const isBannerOnly = contentMode === 'banner-only'
+const isPortalBannerMode = homeLayout === 'portal' && isBannerOnly
+const hasTimelineBannerContent =
+  renderTimelineBannerSlot ?? Astro.slots.has('timeline-banner-content')
+
+const rawBannerConfig = (bannerModule as any).bannerConfig ?? {}
+const bannerConfig = normalizeBannerConfig(rawBannerConfig)
+const normalizeAssetUrl = createAssetUrlNormalizer(import.meta.env.BASE_URL)
+const {
+  determineBannerConfiguration,
+  getBannerAnimationSettings,
+  getDynamicBackgroundImage,
+  getShouldShowParallaxBackground,
+} = resolveBannerModuleHelpers({
+  bannerModule,
+  bannerConfig,
+  siteConfig,
+  normalizeAssetUrl,
+})
+
+// Get current path for page type determination
+const currentPath = Astro.url.pathname
+const basePath = import.meta.env.BASE_URL || '/'
+const isHomePage = pathsEqual(currentPath, basePath)
+const isPortalHome = isHomePage && homeLayout === 'portal'
+const isPostRoute = Boolean(post)
+const hasPortalDemoContent = Astro.slots.has('portal-demo-content')
+
+// =====================================================================
+// ⭐ NEW: Determine oneColumn mode from props or post data
+// =====================================================================
+const sidebarDisabled = disableSidebar || siteConfig.sidebar?.enable === false
+const oneColumnMode = sidebarDisabled || oneColumn || post?.data?.oneColumn || isPostRoute
+
+// =====================================================================
+// ⭐ RESTORED: Use working banner configuration system
+// =====================================================================
+
+// ⭐ RESTORED: Use the working banner configuration function
+const bannerConfiguration = determineBannerConfiguration(
+  post,
+  'default',
+  bannerLink,
+)
+
+const bannerAnimationSettings = getBannerAnimationSettings()
+
+// Destructure the processed configuration - WORKING STRUCTURE
+const {
+  postData,
+  bannerType,
+  bannerDataSources,
+  layout,
+  finalBannerLink,
+  currentBannerType,
+} = bannerConfiguration
+
+const tocMinHeadings = siteConfig.toc.minHeadings ?? 3
+const tocOverride =
+  typeof post?.data?.showToc === 'boolean' ? post.data.showToc : undefined
+const hasEnoughHeadingsForToc = headings.length >= tocMinHeadings
+const shouldShowToc =
+  !sidebarDisabled &&
+  siteConfig.toc.enable &&
+  (tocOverride ?? hasEnoughHeadingsForToc)
+
+const shouldShowFallbackRightRail =
+  !sidebarDisabled &&
+  !isPortalHome &&
+  siteConfig.rightRail?.enable === true &&
+  ((isHomePage && siteConfig.rightRail?.showOnHome !== false) ||
+    (isPostRoute &&
+      !shouldShowToc &&
+      siteConfig.rightRail?.showOnPostsWithoutToc === true))
+
+const shouldShowRightRail = shouldShowToc || shouldShowFallbackRightRail
+const shouldMergeRightRailIntoSidebar =
+  shouldShowFallbackRightRail && !shouldShowToc
+const rightRailStickyTop = siteConfig.rightRail?.stickyTop ?? '3.5rem'
+
+// Process custom author data with direct post-data fallbacks so avatar overrides
+// remain functional even if app banner adapters omit author fields.
+const directPostAuthorData = {
+  slug: post?.slug || '',
+  avatarImage: normalizeAssetUrl(post?.data?.avatarImage || ''),
+  authorName: post?.data?.authorName || '',
+  authorBio: post?.data?.authorBio || '',
+  authorLink: post?.data?.authorLink || '',
+}
+
+const processedAuthorData = {
+  slug: postData?.slug || directPostAuthorData.slug || '',
+  customAvatar: normalizeAssetUrl(
+    customAuthorData?.avatarImage ||
+      postData?.customAvatar ||
+      directPostAuthorData.avatarImage ||
+      '',
+  ),
+  customName:
+    customAuthorData?.authorName ||
+    postData?.customName ||
+    directPostAuthorData.authorName ||
+    '',
+  customBio:
+    customAuthorData?.authorBio ||
+    postData?.customBio ||
+    directPostAuthorData.authorBio ||
+    '',
+  customLink:
+    customAuthorData?.authorLink ||
+    postData?.customLink ||
+    directPostAuthorData.authorLink ||
+    '',
+}
+
+const { hasPostBanner } = bannerType
+
+// ⭐ RESTORED: Use working layout values
+const {
+  mainPanelTop, // This controls the overlap (WORKING)
+  mainPanelTopMobile,
+  navbarSpacing, // This controls navbar spacing (WORKING + MOBILE PORTRAIT FIX)
+  navbarSpacingMobile,
+  bannerHeight,
+  bannerHeightMobile,
+  bannerAspectRatio = 'auto',
+  bannerAspectRatioMobile,
+  mainContentOffset,
+  mainContentOffsetMobile,
+} = layout
+
+const resolvedBannerHeight = normalizeCssSize(
+  bannerHeight,
+  bannerConfig.layout.height,
+)
+const resolvedBannerHeightMobile = normalizeCssSize(
+  bannerHeightMobile,
+  bannerConfig.layout.mobileHeight ?? resolvedBannerHeight,
+)
+
+const mobileMainPanelTop =
+  mainPanelTopMobile ??
+  (currentBannerType === 'standard'
+    ? bannerConfig.panel?.top?.mobilePortrait ?? mainPanelTop
+    : mainPanelTop)
+const mobileNavbarSpacing =
+  navbarSpacingMobile ??
+  bannerConfig.navbar.mobileBannerGap ??
+  bannerConfig.navbar.mobilePortraitSpacing
+const mobileMainContentOffset = mainContentOffsetMobile ?? mainContentOffset
+const mobilePortraitRightRailHeroStyle =
+  siteConfig.rightRail?.mobilePortraitHero?.style ?? 'banner-overlay'
+const shouldShowMobilePortraitRightRailHero =
+  shouldMergeRightRailIntoSidebar &&
+  currentBannerType === 'standard' &&
+  siteConfig.rightRail?.mobilePortraitHero?.enabled === true
+
+// =====================================================================
+// ⭐ RESTORED: Background image logic (working)
+// =====================================================================
+
+const currentBackgroundImage = getDynamicBackgroundImage(backgroundImage)
+const shouldShowParallaxBackground =
+  !isPortalBannerMode && getShouldShowParallaxBackground(backgroundImage)
+
+// Conditionally create the grid classes
+const gridLayoutClasses = [
+  'transition duration-700 w-full left-0 right-0 grid mx-auto gap-4 md:gap-4 px-2 md:px-4 relative',
+  isPortalHome || isBannerOnly || sidebarDisabled
+    ? 'grid-cols-1'
+    : 'grid-cols-1 md:grid-cols-[16.5rem_auto]',
+  !isPortalHome && !isBannerOnly && !sidebarDisabled && shouldShowRightRail
+    ? '2xl:grid-cols-[16.5rem_auto_var(--toc-width)]'
+    : '',
+].join(' ')
+const initialSidebarState = oneColumnMode ? 'hidden' : 'visible'
+---
+
+<Layout
+  title={title}
+  banner={banner}
+  description={description}
+  lang={lang}
+  setOGTypeArticle={setOGTypeArticle}
+  post={post}
+  socialImage={socialImage}
+>
+
+  <!-- =============================================================== -->
+  <!-- PARALLAX BACKGROUND SECTION                                   -->
+  <!-- =============================================================== -->
+  {shouldShowParallaxBackground &&
+    <div id="parallax-banner" class="fixed top-0 left-0 w-full h-screen z-[-1] overflow-hidden">
+      {siteConfig.banner.video ? (
+        <>
+          <video
+            id="parallax-image"
+            class="parallax-bg object-cover w-full h-[120vh]"
+            autoplay
+            loop
+            muted
+            playsinline
+            aria-hidden="true"
+            data-playback-rate={siteConfig.banner.playbackRate ?? 1}
+            style={`object-position: ${siteConfig.banner.position || 'center'}`}
+          >
+            <source src={siteConfig.banner.video} type="video/webm" />
+          </video>
+          <script>
+            (function () {
+              var v = document.getElementById('parallax-image');
+              if (v && v.tagName === 'VIDEO') {
+                var configuredRate = Number(v.dataset.playbackRate);
+                var playbackRate = Number.isFinite(configuredRate) && configuredRate > 0 ? configuredRate : 1;
+                v.playbackRate = playbackRate;
+                v.addEventListener('play', function () { v.playbackRate = playbackRate; });
+              }
+            })();
+          </script>
+        </>
+      ) : (
+        <ImageWrapper
+          id="parallax-image"
+          alt="Site background image"
+          class="parallax-bg object-cover w-full h-[120vh]"
+          src={currentBackgroundImage}
+          position={siteConfig.banner.position || 'center'}
+        />
+      )}
+      {siteConfig.banner.credit?.enable &&
+        <div class="absolute bottom-4 right-4 text-white/50 text-xs bg-black/30 px-2 py-1 rounded">
+          {siteConfig.banner.credit.text &&
+            <a href={siteConfig.banner.credit.url || '#'} class="hover:text-white/80 transition">
+              {siteConfig.banner.credit.text}
+            </a>
+          }
+        </div>
+      }
+      <div class="absolute inset-0 bg-gradient-to-b from-black/20 to-black/50 pointer-events-none"></div>
+    </div>
+  }
+
+  <!-- =============================================================== -->
+  <!-- ⭐ SIMPLIFIED: NAVBAR - NOW ALWAYS VISIBLE                     -->
+  <!-- =============================================================== -->
+  <slot slot="head" name="head"></slot>
+  <div
+    id="top-row"
+    class="z-50 pointer-events-none relative transition-all duration-700 max-w-[var(--page-width)] px-2 md:px-4 mx-auto"
+    data-content-mode={isBannerOnly ? 'banner-only' : 'default'}
+  >
+    <div id="navbar-wrapper" class="pointer-events-auto sticky top-0 transition-all duration-300">
+      <Navbar></Navbar>
+    </div>
+  </div>
+
+  <BannerStage
+    title={title}
+    post={post}
+    currentBannerType={currentBannerType}
+    bannerDataSources={bannerDataSources}
+    hasPostBanner={hasPostBanner}
+    finalBannerLink={finalBannerLink}
+    bannerConfig={bannerConfig}
+    bannerAnimationSettings={bannerAnimationSettings}
+    isBannerOnly={isBannerOnly}
+    isPortalBannerMode={isPortalBannerMode}
+    renderTimelineBannerSlot={hasTimelineBannerContent}
+    shouldShowMobilePortraitRightRailHero={shouldShowMobilePortraitRightRailHero}
+    mobilePortraitRightRailHeroStyle={mobilePortraitRightRailHeroStyle}
+    currentPath={currentPath}
+    isHomePage={isHomePage}
+    navbarSpacing={navbarSpacing}
+    mobileNavbarSpacing={mobileNavbarSpacing}
+    bannerHeight={resolvedBannerHeight}
+    bannerHeightMobile={resolvedBannerHeightMobile}
+    bannerAspectRatio={bannerAspectRatio}
+    bannerAspectRatioMobile={bannerAspectRatioMobile ?? bannerAspectRatio}
+  >
+    <slot name="banner-slide-content" slot="banner-slide-content" />
+    <slot name="banner-overlay-content" slot="banner-overlay-content" />
+    {hasTimelineBannerContent && (
+      <Fragment slot="timeline-banner-content">
+        <slot name="timeline-banner-content" />
+      </Fragment>
+    )}
+    {hasPortalDemoContent && (
+      <Fragment slot="portal-demo-content">
+        <slot name="portal-demo-content" />
+      </Fragment>
+    )}
+    {!sidebarDisabled && (
+      <RightRailContent
+        slot="banner-mobile-right-rail"
+        currentPath={currentPath}
+        post={post}
+        isHomePage={isHomePage}
+      />
+    )}
+  </BannerStage>
+
+  <!-- =============================================================== -->
+  <!-- ⭐ SIMPLIFIED: One column mobile, two column desktop           -->
+  <!-- =============================================================== -->
+  <div id="page-content-surface" class={`w-full z-30 pointer-events-none relative`}>
+    <div
+      id="main-panel-wrapper"
+      class="responsive-panel-wrapper relative max-w-[var(--page-width)] mx-auto pointer-events-auto"
+      data-is-home={isHomePage ? "true" : "false"}
+      data-home-layout={isPortalHome ? 'portal' : 'default'}
+      data-content-mode={isBannerOnly ? 'banner-only' : 'default'}
+    >
+      <div
+        id="main-grid"
+        class:list={[gridLayoutClasses, { 'has-right-rail': shouldShowRightRail }]}
+        data-sidebar={initialSidebarState}
+        data-mobile-right-rail-hero={shouldShowMobilePortraitRightRailHero ? mobilePortraitRightRailHeroStyle : 'default'}
+      >
+
+        <!-- Grid Item 1: SIDEBAR -->
+        {!isPortalHome && !isBannerOnly && !sidebarDisabled && (
+        <div class="layout-sidebar contents md:block mb-4 col-span-1 md:max-w-[17.5rem] onload-animation mobile-support-column">
+          <section class="mobile-support-group mobile-support-profile-group contents md:block">
+            <div class="mobile-support-label hidden md:block">About</div>
+            <div class="contents md:block md:mb-4">
+            <Profile client:load sidebarVisible={!oneColumnMode} slug={processedAuthorData.slug} customAvatar={processedAuthorData.customAvatar} customName={processedAuthorData.customName} customBio={processedAuthorData.customBio} customLink={processedAuthorData.customLink} isHomePage={isHomePage} profileConfig={profileConfig} avatarConfig={avatarConfig} />
+            </div>
+          </section>
+          <div class="hidden md:block">
+          {shouldShowToc && (
+            <section id="sidebar-mobile-toc" class="mobile-support-group mobile-support-toc-group mb-4 block md:hidden">
+              <div class="mobile-support-label">On this page</div>
+              <div class="card-base overflow-hidden">
+                <div class="font-bold transition text-lg text-neutral-900 dark:text-neutral-100 relative ml-8 mt-4 mb-2 before:w-1 before:h-4 before:rounded-md before:bg-[var(--primary)] before:absolute before:left-[-16px] before:top-[5.5px]">
+                  Contents
+                </div>
+                <div class="px-4 pb-4">
+                  <TOC headings={headings}></TOC>
+                </div>
+              </div>
+            </section>
+          )}
+          <SideBar class="flex-1" headings={headings} postSlug={processedAuthorData.slug} customAvatar={processedAuthorData.customAvatar} customName={processedAuthorData.customName} customBio={processedAuthorData.customBio} hideProfile={true}>
+            {shouldMergeRightRailIntoSidebar && (
+              <div
+                id="sidebar-right-rail-merge"
+                class="hidden md:flex 2xl:hidden flex-col gap-4 pt-2"
+              >
+                <RightRailContent
+                  currentPath={currentPath}
+                  post={post}
+                  isHomePage={isHomePage}
+                />
+              </div>
+              )}
+          </SideBar>
+          </div>
+        </div>
+        )}
+
+        <!-- Grid Item 2: MAIN CONTENT -->
+        <main id="main" class="col-span-1 overflow-hidden">
+          <div id="main-content-wrapper" class="onload-animation">
+            <div
+              id="author-context"
+              hidden
+              aria-hidden="true"
+              data-slug={processedAuthorData.slug}
+              data-custom-avatar={processedAuthorData.customAvatar}
+              data-custom-name={processedAuthorData.customName}
+              data-custom-bio={processedAuthorData.customBio}
+              data-custom-link={processedAuthorData.customLink}
+              data-is-home-page={isHomePage}
+            ></div>
+            {!isBannerOnly && <slot />}
+            {!isBannerOnly && <div class="footer onload-animation hidden md:block">
+              <Footer></Footer>
+            </div>}
+          </div>
+        </main>
+
+        <!-- Grid Item 3: RIGHT RAIL -->
+        {shouldShowRightRail && !isBannerOnly && (
+          <div
+            id="toc-wrapper"
+            class="layout-right-rail hidden 2xl:block z-0"
+            data-rail-mode={shouldShowToc ? 'toc' : 'widget'}
+          >
+            {shouldShowToc ? (
+              <div
+                class="sticky"
+                style={`top: ${rightRailStickyTop};`}
+              >
+                <div class="card-base overflow-hidden onload-animation">
+                  <div class="font-bold transition text-lg text-neutral-900 dark:text-neutral-100 relative ml-8 mt-4 mb-2 before:w-1 before:h-4 before:rounded-md before:bg-[var(--primary)] before:absolute before:left-[-16px] before:top-[5.5px]">
+                    Contents
+                  </div>
+                  <div
+                    id="toc-inner-wrapper"
+                    class="max-h-[calc(100vh_-_12rem)] overflow-y-auto hide-scrollbar px-4 pb-4"
+                    style="mask-image: none;"
+                  >
+                    <TOC headings={headings}></TOC>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div
+                id="toc-inner-wrapper"
+                class="transition-all duration-300"
+                style="mask-image: none;"
+              >
+                <RightRailContent
+                  currentPath={currentPath}
+                  post={post}
+                  isHomePage={isHomePage}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        <!-- Mobile-only Footer -->
+        {!isBannerOnly && <div class="footer col-span-1 onload-animation block md:hidden 2xl:hidden">
+          <Footer></Footer>
+        </div>}
+      </div>
+
+      {!isBannerOnly && <BackToTop></BackToTop>}
+    </div>
+  </div>
+
+
+  <slot name="overlay" />
+
+  <!-- =============================================================== -->
+  <!-- ⭐ NEW: CLIENT-SIDE SVELTE COMPONENTS                          -->
+  <!-- =============================================================== -->
+
+  <!-- ⭐ UPDATED: Special page features with oneColumn support -->
+  {!isBannerOnly && siteConfig.enableSpecialPageFeatures !== false && (
+    <SpecialPageFeatures
+      client:idle
+      currentPath={currentPath}
+      oneColumn={oneColumnMode}
+    />
+  )}
+
+  <!-- Scroll effects and parallax -->
+  {!isBannerOnly && (
+    <ScrollEffects client:idle bannerConfig={bannerConfig} siteConfig={siteConfig} />
+  )}
+
+  <!-- Page load animations -->
+  <PageAnimations client:load />
+
+</Layout>
+
+<!-- =============================================================== -->
+<!-- ⭐ SUPER SIMPLIFIED: CSS with only essential positioning       -->
+<!-- =============================================================== -->
+<style define:vars={{
+  'main-content-offset': mainContentOffset,
+  'main-panel-top': mainPanelTop,
+  'mobile-main-panel-top': mobileMainPanelTop,
+  'navbar-spacing': navbarSpacing,
+  'mobile-navbar-spacing': mobileNavbarSpacing,
+  'banner-height': resolvedBannerHeight,
+  'banner-height-mobile': resolvedBannerHeightMobile,
+  'main-content-offset-mobile': mobileMainContentOffset,
+}}>
+  /* ⭐ CRITICAL: Explicit mobile touch scrolling enablement */
+  html, body {
+    touch-action: pan-y pan-x !important;
+    overscroll-behavior: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  /* ⭐ CRITICAL: Ensure main content areas allow scrolling on mobile */
+  @media (max-width: 767px) {
+    body, html, #main, #main-content-wrapper, #main-grid, #main-panel-wrapper {
+      touch-action: pan-y pan-x !important;
+      overscroll-behavior: auto !important;
+      -webkit-overflow-scrolling: touch !important;
+    }
+  }
+
+  /* ⭐ ESSENTIAL: Main grid margin */
+  #main-grid {
+    margin-top: var(--main-content-offset);
+  }
+
+  @media (max-width: 767px) {
+    #main-grid {
+      margin-top: var(--main-content-offset-mobile, var(--main-content-offset));
+    }
+  }
+
+  :global(html:has(#banner-container.portal-banner-mode.banner-only-mode)),
+  :global(html:has(#banner-container.portal-banner-mode.banner-only-mode) body) {
+    height: 100%;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+  }
+
+  .mobile-support-label,
+  :global(#sidebar .sidebar-group-label) {
+    display: none;
+  }
+
+  /* ⭐ ESSENTIAL: Main panel positioning */
+  .responsive-panel-wrapper {
+    top: var(--main-panel-top);
+    transition: top 0.3s ease;
+  }
+
+  #main-panel-wrapper[data-content-mode='banner-only'] {
+    display: none;
+  }
+
+  /* ⭐ SIMPLIFIED: Mobile spacing (navbar always visible now) */
+  @media (max-width: 767px) {
+    .responsive-panel-wrapper {
+      top: var(--mobile-main-panel-top);
+    }
+  }
+
+</style>
