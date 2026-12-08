@@ -75,7 +75,7 @@ export function getTimelineViewModeInstructions(
   stageActionLabel = 'Pulse Scan',
 ): string {
   if (isMapMode) {
-    return 'Deep-Space Star Chart. Pan, orbit & zoom across all 7 stages; click any signal to jump.'
+    return 'Deep-Space Star Chart. Pan, orbit & zoom across all 5 Acts; click any signal to jump.'
   }
   const formattedAction = stageActionLabel
     .toLowerCase()

@@ -1,4 +1,9 @@
 import {
+  type TimelineStageRuntime,
+  getClusterRockPosition,
+  getWatcherPosition,
+} from './timelineLevelMechanics'
+import {
   TIMELINE_REALMS,
   type TimelineBranchId,
   type TimelineRealmId,
@@ -407,6 +412,7 @@ export function stepDeepSpaceEnvironment(
   graph: TimelineSpacetimeGraph,
   animationTime: number,
   delta: number,
+  autopilotActive = false,
 ) {
   ship.cameraShake = Math.max(0, ship.cameraShake - delta * 3.2)
   ship.statusBannerTimer = Math.max(0, ship.statusBannerTimer - delta)
@@ -452,7 +458,8 @@ export function stepDeepSpaceEnvironment(
   }
 
   // 2. Check physical Warp Zones between levels / eras / alternate timelines!
-  if (animationTime - ship.lastPortalJumpAt > 3.0) {
+  // Suppress physical portal warps during autopilot so autopilot cannot ping-pong across realms.
+  if (!autopilotActive && animationTime - ship.lastPortalJumpAt > 3.0) {
     for (let i = 0; i < graph.portals.length; i++) {
       const portal = graph.portals[i]
       if (portal.fromRealmId !== ship.currentRealmId) continue
@@ -472,12 +479,178 @@ export function stepDeepSpaceEnvironment(
   }
 }
 
+function computeHumanPilotSteer(options: {
+  ship: TimelineShipState
+  goalX: number
+  goalY: number
+  dist: number
+  targetSeed: number
+  animationTime: number
+  runtime?: TimelineStageRuntime
+}): { dirX: number; dirY: number; speedScale: number } {
+  const { ship, goalX, goalY, dist, targetSeed, animationTime, runtime } =
+    options
+  const inv = 1 / Math.max(1, dist)
+  const baseX = (goalX - ship.pos[0]) * inv
+  const baseY = (goalY - ship.pos[1]) * inv
+  const perpX = -baseY
+  const perpY = baseX
+
+  // Fade organic weave & detours smoothly as we approach the destination center
+  const roamWeight = clamp((dist - 190) / 360, 0, 1)
+
+  // 1. Subtle human banking S-curve so the ship never looks stuck on a ruler-straight rail
+  const weave =
+    (Math.sin(animationTime * 0.68 + targetSeed * 1.7) * 0.28 +
+      Math.cos(animationTime * 0.31 + targetSeed * 0.9) * 0.14) *
+    roamWeight
+  let steerX = baseX + perpX * weave
+  let steerY = baseY + perpY * weave
+  let speedScale = 1
+
+  if (!runtime) {
+    const len = Math.hypot(steerX, steerY) || 1
+    return { dirX: steerX / len, dirY: steerY / len, speedScale }
+  }
+
+  // 2. Opportunistic adventure detours: bank out to grab Boost Rings, Salvage Relics & Shards!
+  if (roamWeight > 0.15) {
+    let bestPoiX = 0
+    let bestPoiY = 0
+    let bestScore = 0
+
+    for (const enc of runtime.encounters) {
+      if (enc.kind !== 'boost-ring' && enc.kind !== 'relic-cache') continue
+      if (enc.kind === 'boost-ring' && enc.cooldown > 0) continue
+      if (enc.kind === 'relic-cache' && enc.discovered) continue
+      const dx = enc.x - ship.pos[0]
+      const dy = enc.y - ship.pos[1]
+      const d = Math.hypot(dx, dy)
+      if (d < 45 || d > 760) continue
+      const forwardDot = (dx / d) * baseX + (dy / d) * baseY
+      if (forwardDot < 0.12) continue
+      const priority = enc.kind === 'relic-cache' ? 1.35 : 1.2
+      const score = (priority * (1 - d / 780) * (0.4 + forwardDot))
+      if (score > bestScore) {
+        bestScore = score
+        bestPoiX = dx / d
+        bestPoiY = dy / d
+      }
+    }
+
+    if (bestScore === 0) {
+      for (const shard of runtime.corridorShards) {
+        if (shard.collected) continue
+        const dx = shard.x - ship.pos[0]
+        const dy = shard.y - ship.pos[1]
+        const d = Math.hypot(dx, dy)
+        if (d < 40 || d > 480) continue
+        const forwardDot = (dx / d) * baseX + (dy / d) * baseY
+        if (forwardDot < 0.25) continue
+        const score = (1 - d / 500) * forwardDot * 0.8
+        if (score > bestScore) {
+          bestScore = score
+          bestPoiX = dx / d
+          bestPoiY = dy / d
+        }
+      }
+    }
+
+    if (bestScore > 0) {
+      const pull = Math.min(0.75, bestScore * 0.95) * roamWeight
+      steerX += bestPoiX * pull
+      steerY += bestPoiY * pull
+    }
+  }
+
+  // 3. Active Hazard Avoidance — dodge Asteroids, incoming Void Bolts & attacking Monsters!
+  let dodgeX = 0
+  let dodgeY = 0
+  let threatClose = false
+
+  for (const enc of runtime.encounters) {
+    if (enc.kind === 'asteroid-cluster' && enc.rocks) {
+      for (const rock of enc.rocks) {
+        const [rx, ry] = getClusterRockPosition(enc, rock, animationTime)
+        const dx = ship.pos[0] - rx
+        const dy = ship.pos[1] - ry
+        const d = Math.hypot(dx, dy)
+        const avoidR = rock.radius + 230
+        if (d > 1 && d < avoidR) {
+          const urgency = Math.pow(1 - d / avoidR, 1.35)
+          const awayX = dx / d
+          const awayY = dy / d
+          // Blend radial push + tangential swerve so the pilot carves cleanly around the rock
+          const tanSign = -awayY * baseX + awayX * baseY >= 0 ? 1 : -1
+          dodgeX += (awayX * 0.9 + -awayY * tanSign * 0.75) * urgency * 2.1
+          dodgeY += (awayY * 0.9 + awayX * tanSign * 0.75) * urgency * 2.1
+        }
+      }
+    } else if (enc.kind === 'watcher-encounter') {
+      const [wx, wy] = getWatcherPosition(enc, animationTime)
+      const dx = ship.pos[0] - wx
+      const dy = ship.pos[1] - wy
+      const d = Math.hypot(dx, dy)
+      if (d > 1 && d < 360) {
+        const urgency = 1 - d / 360
+        const awayX = dx / d
+        const awayY = dy / d
+        const tanSign = -awayY * baseX + awayX * baseY >= 0 ? 1 : -1
+        dodgeX += (awayX + -awayY * tanSign * 0.8) * urgency * 1.8
+        dodgeY += (awayY + awayX * tanSign * 0.8) * urgency * 1.8
+        if (d < 300 && (enc.stunTimer ?? 0) <= 0) threatClose = true
+      }
+    }
+  }
+
+  for (const bolt of runtime.enemyBolts) {
+    const dx = ship.pos[0] - bolt.x
+    const dy = ship.pos[1] - bolt.y
+    const d = Math.hypot(dx, dy)
+    if (d > 1 && d < 340) {
+      const bSpeed = Math.hypot(bolt.vx, bolt.vy) || 1
+      const bDirX = bolt.vx / bSpeed
+      const bDirY = bolt.vy / bSpeed
+      // Only dodge bolts heading toward us
+      const closing = (dx / d) * bDirX + (dy / d) * bDirY
+      if (closing > 0.15) {
+        const urgency = 1 - d / 340
+        // Crisp perpendicular sidestep out of the bolt's line of fire
+        const sideA_x = -bDirY
+        const sideA_y = bDirX
+        const sideSign =
+          dx * sideA_x + dy * sideA_y >= 0 ? 1 : -1
+        dodgeX += sideA_x * sideSign * urgency * 2.6
+        dodgeY += sideA_y * sideSign * urgency * 2.6
+        speedScale = Math.max(speedScale, 1.18)
+        if (d < 220) threatClose = true
+      }
+    }
+  }
+
+  // Trigger defensive Pulse Shield Shockwave if a bolt or attacking monster closes in!
+  if (threatClose && !runtime.pulseWaveActive) {
+    runtime.aiPulseRequested = true
+  }
+
+  steerX += dodgeX
+  steerY += dodgeY
+  const finalLen = Math.hypot(steerX, steerY) || 1
+  return {
+    dirX: steerX / finalLen,
+    dirY: steerY / finalLen,
+    speedScale,
+  }
+}
+
 export function stepTimelineShipFlight(options: {
   ship: TimelineShipState
   graph: TimelineSpacetimeGraph
   control: ShipControlInput
   invertControls?: boolean
   delta: number
+  animationTime?: number
+  stageRuntime?: TimelineStageRuntime
   autopilotActive: boolean
   autopilotTargetIndex: number
   autopilotPhase: 'manual' | 'travel' | 'dwell'
@@ -488,10 +661,16 @@ export function stepTimelineShipFlight(options: {
     control,
     invertControls = false,
     delta,
+    animationTime = 0,
+    stageRuntime,
     autopilotActive,
     autopilotTargetIndex,
     autopilotPhase,
   } = options
+  const speedPowerMult =
+    stageRuntime && stageRuntime.speedBoostTimer > 0
+      ? stageRuntime.speedMultiplier
+      : 1
   if (graph.nodes.length === 0) return
 
   if (!ship.initialized) {
@@ -511,42 +690,107 @@ export function stepTimelineShipFlight(options: {
   if (autopilotActive && autopilotTargetIndex >= 0) {
     const target = graph.nodes[autopilotTargetIndex] ?? graph.nodes[0]
     if (target) {
-      // If autopilot chooses a star in another realm, warp through the spacetime rift cleanly!
+      // If autopilot's next chronological target is in the next Act, physically fly through the Warp Gate!
       if (target.realmId !== ship.currentRealmId) {
-        placeShipAtNode(ship, graph, target.index, true)
-        ship.retrocausalJumpFlash = 0.85
-        ship.statusBanner = `DRIFTING INTO ${TIMELINE_REALMS[target.realmId].name.toUpperCase()}`
-        ship.statusBannerTimer = 2.6
-        return
-      }
-
-      ship.nextWaypointIndex = target.index
-      const standOffZ = realm.sceneMode === 'spiral-vortex' ? 480 : 0
-      const goalX = target.worldPos[0]
-      const goalY = target.worldPos[1]
-      const goalZ = target.worldPos[2] + standOffZ
-      const dx = goalX - ship.pos[0]
-      const dy = goalY - ship.pos[1]
-      const dz = goalZ - ship.pos[2]
-      const dist = Math.hypot(dx, dy, dz)
-
-      if (autopilotPhase === 'travel' && dist > 95) {
-        const cap = control.boosting ? 1150 : 620
-        const desiredSpeed = clamp(dist * 0.55, 110, cap)
-        const inv = 1 / dist
-        const tx = dx * inv * desiredSpeed
-        const ty = dy * inv * desiredSpeed
-        const tz = dz * inv * desiredSpeed
-        const ease = 1 - Math.exp(-delta * 2.6)
-        ship.vel[0] += (tx - ship.vel[0]) * ease
-        ship.vel[1] += (ty - ship.vel[1]) * ease
-        ship.vel[2] += (tz - ship.vel[2]) * ease
+        const portal = graph.portals.find(
+          p =>
+            p.fromRealmId === ship.currentRealmId &&
+            p.toRealmId === target.realmId,
+        )
+        if (portal) {
+          const pdx = portal.pos[0] - ship.pos[0]
+          const pdy = portal.pos[1] - ship.pos[1]
+          const pdist = Math.hypot(pdx, pdy)
+          if (pdist > 170) {
+            const pilot = computeHumanPilotSteer({
+              ship,
+              goalX: portal.pos[0],
+              goalY: portal.pos[1],
+              dist: pdist,
+              targetSeed: target.index,
+              animationTime,
+              runtime: stageRuntime,
+            })
+            const cap =
+              (control.boosting ? 1280 : 820) * speedPowerMult * pilot.speedScale
+            const desiredSpeed = clamp(pdist * 1.35, 190, cap)
+            const ease = 1 - Math.exp(-delta * 4.2)
+            ship.vel[0] += (pilot.dirX * desiredSpeed - ship.vel[0]) * ease
+            ship.vel[1] += (pilot.dirY * desiredSpeed - ship.vel[1]) * ease
+            ship.vel[2] = 0
+            if (ship.statusBannerTimer <= 0) {
+              ship.statusBanner = `ENTERING WARP GATE → ${TIMELINE_REALMS[target.realmId].name.toUpperCase()}`
+              ship.statusBannerTimer = 1.6
+            }
+          } else {
+            placeShipAtNode(ship, graph, target.index, true)
+            ship.retrocausalJumpFlash = 1
+            ship.statusBanner = `WARP ZONE → ${TIMELINE_REALMS[target.realmId].name.toUpperCase()}`
+            ship.statusBannerTimer = 2.8
+            return
+          }
+        } else {
+          placeShipAtNode(ship, graph, target.index, true)
+          ship.retrocausalJumpFlash = 0.85
+          ship.statusBanner = `DRIFTING INTO ${TIMELINE_REALMS[target.realmId].name.toUpperCase()}`
+          ship.statusBannerTimer = 2.6
+          return
+        }
       } else {
-        // Quiet, weightless drift in vast space when dwelling
-        const damp = Math.exp(-delta * 3.2)
-        ship.vel[0] *= damp
-        ship.vel[1] *= damp
-        ship.vel[2] *= damp
+        ship.nextWaypointIndex = target.index
+        const standOffZ = realm.sceneMode === 'spiral-vortex' ? 480 : 0
+        const goalX = target.worldPos[0]
+        const goalY = target.worldPos[1]
+        const goalZ = target.worldPos[2] + standOffZ
+        const dx = goalX - ship.pos[0]
+        const dy = goalY - ship.pos[1]
+        const dz = goalZ - ship.pos[2]
+        const dist = Math.hypot(dx, dy, dz)
+
+        if (autopilotPhase === 'travel' && dist > 2) {
+          if (dist <= 48) {
+            // Smoothly center onto the destination star so autopilot arrival & focus lock resolve cleanly
+            const snap = 1 - Math.exp(-delta * 6.5)
+            ship.pos[0] += dx * snap
+            ship.pos[1] += dy * snap
+            ship.pos[2] += dz * snap
+            const damp = Math.exp(-delta * 8)
+            ship.vel[0] *= damp
+            ship.vel[1] *= damp
+            ship.vel[2] *= damp
+          } else {
+            const pilot = computeHumanPilotSteer({
+              ship,
+              goalX,
+              goalY,
+              dist,
+              targetSeed: target.index,
+              animationTime,
+              runtime: stageRuntime,
+            })
+            const cap =
+              (control.boosting ? 1280 : 780) * speedPowerMult * pilot.speedScale
+            const desiredSpeed = clamp(dist * 1.35, 140, cap)
+            const tx = pilot.dirX * desiredSpeed
+            const ty = pilot.dirY * desiredSpeed
+            const tz = (dz / dist) * desiredSpeed
+            const ease = 1 - Math.exp(-delta * 4.2)
+            ship.vel[0] += (tx - ship.vel[0]) * ease
+            ship.vel[1] += (ty - ship.vel[1]) * ease
+            ship.vel[2] += (tz - ship.vel[2]) * ease
+          }
+        } else {
+          if (autopilotPhase === 'travel' && dist <= 2) {
+            ship.pos[0] = goalX
+            ship.pos[1] = goalY
+            ship.pos[2] = goalZ
+          }
+          // Quiet, weightless drift in vast space when dwelling
+          const damp = Math.exp(-delta * 3.2)
+          ship.vel[0] *= damp
+          ship.vel[1] *= damp
+          ship.vel[2] *= damp
+        }
       }
     }
   } else {
@@ -557,9 +801,9 @@ export function stepTimelineShipFlight(options: {
       Boolean(control.braking)
     if (hasInput) ship.lastManualInputAt = performance.now()
 
-    if (control.braking) {
-      // Pause / retro-brake: drift gently to stillness in the silent void
-      const brake = Math.exp(-delta * 6.5)
+    if (control.braking && Math.abs(control.steerX) <= 0.01 && Math.abs(control.steerY) <= 0.01) {
+      // Gentle inertial stabilizer when holding Space without thrusting
+      const brake = Math.exp(-delta * 3.8)
       ship.vel[0] *= brake
       ship.vel[1] *= brake
       ship.vel[2] *= brake
@@ -616,7 +860,9 @@ export function stepTimelineShipFlight(options: {
         ship.vel[0] *= tinyDrag
         ship.vel[1] *= tinyDrag
       } else {
-        const maxV = control.boosting ? physics.boostSpeed : physics.maxSpeed
+        const maxV =
+          (control.boosting ? physics.boostSpeed : physics.maxSpeed) *
+          speedPowerMult
         const accel = 1 - Math.exp(-delta * physics.accel)
         if (Math.abs(rawX) > 0.01 || Math.abs(rawY) > 0.01) {
           const mag = Math.max(1, Math.hypot(rawX, rawY))

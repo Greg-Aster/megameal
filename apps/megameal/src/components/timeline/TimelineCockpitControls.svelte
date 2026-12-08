@@ -123,7 +123,7 @@ function handleActionClick(event: MouseEvent) {
             aria-current={active ? 'step' : undefined}
             on:click={() => dispatch('selectstage', { realmId })}
           >
-            {meta.code.replace('STAGE ', '')}
+            {meta.code}
           </button>
         {/each}
       </div>

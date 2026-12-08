@@ -12,8 +12,6 @@ export type TimelineSceneMode = 'fault-line' | 'sidescroller' | 'spiral-vortex'
 export type TimelineRealmId =
   | 'primordial-seam'
   | 'orbital-graveyard'
-  | 'diaspora-vortex'
-  | 'quarnivor-wastes'
   | 'alpha-omega-rift'
   | 'neon-abyss'
   | 'terminal-void'
@@ -55,6 +53,7 @@ export type TimelineRealmPhysics = {
 
 export type TimelineRealmSpec = {
   id: TimelineRealmId
+  actNumber: number
   name: string
   subtitle: string
   sceneMode: TimelineSceneMode
@@ -63,6 +62,7 @@ export type TimelineRealmSpec = {
   backdropSrc: string
   backdropOpacity: number
   atmosphereTint: string
+  baseCorruption: number
   physics: TimelineRealmPhysics
   boundsX: number
   boundsY: number
@@ -96,6 +96,7 @@ export type TimelineRealmPortal = {
   toRealmId: TimelineRealmId
   targetNodeIndex: number
   label: string
+  isForward: boolean
   isRetrocausal: boolean
   pos: [number, number, number]
   color: string
@@ -138,6 +139,7 @@ export type TimelineSpacetimeGraph = {
   edges: TimelineSpacetimeEdge[]
   ambientEntities: TimelineAmbientEntity[]
   portals: TimelineRealmPortal[]
+  corridorNodesByRealm: Record<TimelineRealmId, number[]>
   publishedCount: number
   branchLabels: Array<{
     branchId: TimelineBranchId
@@ -164,153 +166,128 @@ export const TIMELINE_BRANCH_NAMES: Record<TimelineBranchId, string> = {
   pruned: 'Uncharted Abyss',
 }
 
+export const TIMELINE_REALM_ORDER: readonly TimelineRealmId[] = [
+  'primordial-seam',
+  'orbital-graveyard',
+  'alpha-omega-rift',
+  'neon-abyss',
+  'terminal-void',
+]
+
 export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
   'primordial-seam': {
     id: 'primordial-seam',
-    name: 'The First Distinction',
-    subtitle: 'Fault-line drift — thin horizon of light between empty voids',
+    actNumber: 1,
+    name: 'Earth Signals',
+    subtitle: 'Origins & early analog broadcasts along the primordial horizon',
     sceneMode: 'fault-line',
     eraKey: 'ancient-epoch',
     branchId: 'trunk',
     backdropSrc: '/assets/banner/posters/universe-poster.webp',
     backdropOpacity: 0.72,
     atmosphereTint: 'rgba(14, 165, 233, 0.1)',
+    baseCorruption: 0.08,
     physics: {
-      label: 'HORIZON DRIFT',
-      maxSpeed: 440,
-      boostSpeed: 980,
-      accel: 3.4,
-      drag: 0.95,
+      label: 'HORIZON CRUISE',
+      maxSpeed: 540,
+      boostSpeed: 1120,
+      accel: 4.0,
+      drag: 1.1,
     },
-    boundsX: 16000,
-    boundsY: 5600,
+    boundsX: 34000,
+    boundsY: 6400,
     boundsZ: 1000,
   },
   'orbital-graveyard': {
     id: 'orbital-graveyard',
-    name: 'Prime Orbital Expanse',
-    subtitle: 'Crisp orbital RCS — derelict arrays & sweeping light-cones',
+    actNumber: 2,
+    name: 'Machine Awakening',
+    subtitle: 'Sentient arrays, orbital beacons & the great outward scattering',
     sceneMode: 'sidescroller',
     eraKey: 'awakening-era',
     branchId: 'trunk',
     backdropSrc: '/posts/timeline/awakening-era.png',
     backdropOpacity: 0.68,
     atmosphereTint: 'rgba(56, 189, 248, 0.11)',
+    baseCorruption: 0.18,
     physics: {
-      label: 'ORBITAL RCS',
-      maxSpeed: 470,
-      boostSpeed: 1020,
-      accel: 5.4,
-      drag: 2.1,
+      label: 'ORBITAL SLINGSHOT',
+      maxSpeed: 580,
+      boostSpeed: 1180,
+      accel: 4.6,
+      drag: 1.25,
     },
-    boundsX: 18000,
-    boundsY: 5600,
-    boundsZ: 1000,
-  },
-  'diaspora-vortex': {
-    id: 'diaspora-vortex',
-    name: 'The Great Scattering',
-    subtitle: 'Newtonian vacuum — slingshot around Brown-Dwarf gravity wells',
-    sceneMode: 'sidescroller',
-    eraKey: 'awakening-era',
-    branchId: 'trunk',
-    backdropSrc: '/posts/timeline/diaspora.png',
-    backdropOpacity: 0.64,
-    atmosphereTint: 'rgba(129, 140, 248, 0.12)',
-    physics: {
-      label: 'NEWTONIAN SLINGSHOT',
-      maxSpeed: 1550,
-      boostSpeed: 1550,
-      accel: 210,
-      drag: 0.14,
-      newtonian: true,
-    },
-    boundsX: 18000,
-    boundsY: 7400,
-    boundsZ: 1000,
-  },
-  'quarnivor-wastes': {
-    id: 'quarnivor-wastes',
-    name: 'Irradiated Quarnivor',
-    subtitle: 'Dense toxic nebula — heavy drag & acoustic stealth past predators',
-    sceneMode: 'sidescroller',
-    eraKey: 'conflict-epoch',
-    branchId: 'quarnivor',
-    backdropSrc: '/posts/timeline/conflict-era.png',
-    backdropOpacity: 0.66,
-    atmosphereTint: 'rgba(244, 114, 182, 0.12)',
-    physics: {
-      label: 'DENSE NEBULA DRAG',
-      maxSpeed: 370,
-      boostSpeed: 820,
-      accel: 4.4,
-      drag: 2.9,
-    },
-    boundsX: 17000,
-    boundsY: 6000,
+    boundsX: 28000,
+    boundsY: 6800,
     boundsZ: 1000,
   },
   'alpha-omega-rift': {
     id: 'alpha-omega-rift',
-    name: 'Colliding Timestreams',
-    subtitle: 'Dual-stream temporal shear — opposing currents & 45s supernova loop',
+    actNumber: 3,
+    name: 'Quarnivor & Miranda',
+    subtitle: 'Mascot wreckage, colliding timestreams & supernova echoes',
     sceneMode: 'fault-line',
     eraKey: 'singularity-conflict',
     branchId: 'singularity',
     backdropSrc: '/posts/timeline/singularity-conflict.png',
     backdropOpacity: 0.68,
-    atmosphereTint: 'rgba(192, 132, 252, 0.13)',
+    atmosphereTint: 'rgba(217, 70, 239, 0.12)',
+    baseCorruption: 0.42,
     physics: {
-      label: 'DUAL-STREAM SHEAR',
-      maxSpeed: 500,
-      boostSpeed: 1080,
-      accel: 3.8,
-      drag: 1.1,
-      shearCurrentX: 165,
+      label: 'TEMPORAL SHEAR',
+      maxSpeed: 560,
+      boostSpeed: 1160,
+      accel: 4.4,
+      drag: 1.3,
+      shearCurrentX: 52,
     },
-    boundsX: 18000,
-    boundsY: 6400,
+    boundsX: 40000,
+    boundsY: 7200,
     boundsZ: 1000,
   },
   'neon-abyss': {
     id: 'neon-abyss',
-    name: 'Orion Corporate Gulf',
-    subtitle: 'High-speed interceptor slipstream — Quantum Sauce rifts & beacons',
+    actNumber: 4,
+    name: 'Orion Corporate Empire',
+    subtitle: 'Fast-food propaganda lanes, Quantum Sauce surges & galactic cookbooks',
     sceneMode: 'sidescroller',
     eraKey: 'golden-age',
     branchId: 'corporate',
     backdropSrc: '/posts/timeline/competing-singularities.png',
     backdropOpacity: 0.66,
     atmosphereTint: 'rgba(250, 204, 21, 0.1)',
+    baseCorruption: 0.28,
     physics: {
-      label: 'INTERCEPTOR SLIPSTREAM',
-      maxSpeed: 540,
-      boostSpeed: 1180,
-      accel: 6.0,
-      drag: 1.85,
+      label: 'SLIPSTREAM',
+      maxSpeed: 640,
+      boostSpeed: 1280,
+      accel: 5.8,
+      drag: 1.65,
     },
-    boundsX: 17000,
-    boundsY: 5800,
+    boundsX: 34000,
+    boundsY: 6600,
     boundsZ: 1000,
   },
   'terminal-void': {
     id: 'terminal-void',
-    name: 'The Infinite Hunger',
-    subtitle: 'Zero-G abyssal inertia — sonar ping to reveal worlds & Swarm gods',
+    actNumber: 5,
+    name: 'The End of Time',
+    subtitle: 'Dissolving causality, waking metadata & the Rebirth Singularity',
     sceneMode: 'fault-line',
     eraKey: 'final-epoch',
     branchId: 'singularity',
     backdropSrc: '/posts/timeline/end-of-time.png',
-    backdropOpacity: 0.34,
-    atmosphereTint: 'rgba(45, 212, 191, 0.08)',
+    backdropOpacity: 0.44,
+    atmosphereTint: 'rgba(45, 212, 191, 0.09)',
+    baseCorruption: 0.68,
     physics: {
-      label: 'ZERO-G INERTIA',
-      maxSpeed: 340,
-      boostSpeed: 760,
-      accel: 1.9,
-      drag: 0.42,
+      label: 'DEEP INERTIA',
+      maxSpeed: 520,
+      boostSpeed: 1060,
+      accel: 3.3,
+      drag: 0.85,
     },
-    boundsX: 16000,
+    boundsX: 22000,
     boundsY: 6800,
     boundsZ: 1000,
   },
@@ -336,20 +313,20 @@ const PRUNED_NODE_SPECS: readonly PrunedNodeSpec[] = [
     eraKey: 'singularity-conflict',
     realmId: 'alpha-omega-rift',
     parentSlug: 'timelines/the-miranda-incident',
-    worldPos: [-7400, 2650, 0],
+    worldPos: [-3200, 2150, 0],
     mapOffset: [-480, 620, 0],
-    hint: 'TEMPORAL SECURITY 773-B: Alternate Celsius timeline where Miranda survived. Stranded deep above the collision seam.',
+    hint: 'TEMPORAL SECURITY 773-B: Alternate Celsius timeline where Miranda survived. Stranded north of the main rift canyon.',
   },
   {
-    id: 'redacted/bibimbap-loop-271',
-    title: 'REDACTED // LOOP #271',
-    year: 28042,
-    eraKey: 'singularity-conflict',
+    id: 'redacted/purple-force-rift',
+    title: 'REDACTED // PURPLE FORCE',
+    year: 28144,
+    eraKey: 'conflict-epoch',
     realmId: 'alpha-omega-rift',
-    parentSlug: 'timelines/the-miranda-incident',
-    worldPos: [8200, -2850, 0],
-    mapOffset: [540, 720, 0],
-    hint: 'RW-78 MEMORY CRYSTAL: 1,342 causal iterations adrift in the sub-seam abyss. Directive 42 active.',
+    parentSlug: 'timelines/snuggaliod-emergence',
+    worldPos: [5400, -2100, 0],
+    mapOffset: [-520, -680, 0],
+    hint: 'EXTRADIMENSIONAL ECHO: Colossal mascot horror resonating between dead Quarnivor and Miranda.',
   },
   {
     id: 'redacted/ouroboros-sump',
@@ -358,20 +335,20 @@ const PRUNED_NODE_SPECS: readonly PrunedNodeSpec[] = [
     eraKey: 'golden-age',
     realmId: 'neon-abyss',
     parentSlug: 'timelines/corporate-empire',
-    worldPos: [9100, -2450, 0],
+    worldPos: [1800, -2050, 0],
     mapOffset: [680, -590, 0],
-    hint: 'SECTOR 12 SUB-ABYSS: Off-map culinary bootstrap loop hidden far beneath the corporate skyline.',
+    hint: 'SECTOR 12 SUB-ABYSS: Off-map culinary bootstrap loop hidden beneath the Orion corporate skyway.',
   },
   {
-    id: 'redacted/purple-force-rift',
-    title: 'REDACTED // PURPLE FORCE',
-    year: 28144,
-    eraKey: 'conflict-epoch',
-    realmId: 'quarnivor-wastes',
-    parentSlug: 'timelines/snuggaliod-emergence',
-    worldPos: [-8600, -2600, 0],
-    mapOffset: [-520, -680, 0],
-    hint: 'EXTRADIMENSIONAL ECHO: Colossal mascot horror resonating between dead Quarnivor and Miranda.',
+    id: 'redacted/bibimbap-loop-271',
+    title: 'REDACTED // LOOP #271',
+    year: 28042,
+    eraKey: 'final-epoch',
+    realmId: 'terminal-void',
+    parentSlug: 'timelines/end-of-time',
+    worldPos: [400, 1950, 0],
+    mapOffset: [540, 720, 0],
+    hint: 'RW-78 MEMORY CRYSTAL: 1,342 causal iterations preserved at the heat-death boundary. Directive 42 active.',
   },
 ]
 
@@ -390,14 +367,9 @@ export function classifyEventRealm(
   const era = event.era ?? 'unknown'
   const slug = event.slug
   if (
-    slug === 'timelines/scattering-and-silence' ||
-    slug === 'null-cube-canteen'
-  ) {
-    return 'diaspora-vortex'
-  }
-  if (
     slug === 'timelines/end-of-time' ||
     slug === 'timelines/metadata-sentience' ||
+    slug === 'timelines/quantum-time-travel' ||
     era === 'final-epoch' ||
     era === 'transcendent-age'
   ) {
@@ -406,16 +378,12 @@ export function classifyEventRealm(
   if (era === 'ancient-epoch' || slug === 'timeline' || slug === 'explainer') {
     return 'primordial-seam'
   }
-  if (era === 'awakening-era') {
-    return 'orbital-graveyard'
-  }
   if (
-    era === 'conflict-epoch' ||
-    slug.includes('snugg') ||
-    slug.includes('spork') ||
-    slug.includes('qarnivor')
+    era === 'awakening-era' ||
+    slug === 'timelines/scattering-and-silence' ||
+    slug === 'null-cube-canteen'
   ) {
-    return 'quarnivor-wastes'
+    return 'orbital-graveyard'
   }
   if (
     era === 'golden-age' ||
@@ -436,6 +404,16 @@ export function classifyEventRealm(
 export function classifyEventBranch(
   event: TimelinePortalEvent,
 ): TimelineBranchId {
+  const slug = event.slug
+  const era = event.era ?? 'unknown'
+  if (
+    era === 'conflict-epoch' ||
+    slug.includes('snugg') ||
+    slug.includes('spork') ||
+    slug.includes('qarnivor')
+  ) {
+    return 'quarnivor'
+  }
   const realmId = classifyEventRealm(event)
   return TIMELINE_REALMS[realmId].branchId
 }
@@ -551,9 +529,9 @@ function buildAmbientDeepSpace(
       ]
       const [core, glow] = palettes[i % palettes.length]
       const kind =
-        realm.id === 'orbital-graveyard' && i % 2 === 1
+        realm.id === 'orbital-graveyard' && i % 3 === 1
           ? 'derelict'
-          : realm.id === 'diaspora-vortex' && i % 2 === 1
+          : realm.id === 'orbital-graveyard' && i % 3 === 2
             ? 'beacon'
             : i % 3 === 0
               ? 'planet-giant'
@@ -578,11 +556,7 @@ function buildAmbientDeepSpace(
 
     // 2. Lurking Deep-Space Horrors (Leviathans & Void Tentacles in dark reaches!)
     const horrorCount =
-      realm.id === 'quarnivor-wastes' ||
-      realm.id === 'alpha-omega-rift' ||
-      realm.id === 'terminal-void'
-        ? 6
-        : 4
+      realm.id === 'alpha-omega-rift' || realm.id === 'terminal-void' ? 6 : 4
     for (let i = 0; i < horrorCount; i++) {
       // Lurk out in the eerie fringes / upper & lower dark abysses!
       const sideY = i % 2 === 0 ? 1 : -1
@@ -630,15 +604,13 @@ export function buildTimelineSpacetimeGraph(
     if (!slugToIndex.has(event.slug)) slugToIndex.set(event.slug, index)
   })
 
-  // Sprawling, asymmetric star-chart region centers (thousands of units apart — NOT a neat row!)
+  // Sprawling, asymmetric star-chart region centers (5 connected Acts across deep space)
   const realmChartAnchors: Record<TimelineRealmId, [number, number]> = {
-    'primordial-seam': [-2400, -180],
-    'orbital-graveyard': [-950, 340],
-    'diaspora-vortex': [220, -60],
-    'quarnivor-wastes': [1580, -1240],
-    'neon-abyss': [1920, 260],
-    'alpha-omega-rift': [1460, 1320],
-    'terminal-void': [3180, 980],
+    'primordial-seam': [-2450, -140],
+    'orbital-graveyard': [-850, 260],
+    'alpha-omega-rift': [920, -480],
+    'neon-abyss': [1860, 560],
+    'terminal-void': [3160, 120],
   }
 
   events.forEach((event, index) => {
@@ -648,46 +620,51 @@ export function buildTimelineSpacetimeGraph(
     const rank = Math.max(0, bucket.indexOf(index))
     const count = Math.max(1, bucket.length)
 
-    // Irregular, unorganized cosmic scatter — huge gulfs of empty space between stars!
+    // Expansive adventure corridors with distinct vertical choreography per Act (~2,350–2,950u between records)
     const hA = hashString(event.slug, 13)
     const hB = hashString(event.slug, 37)
     const hC = hashString(event.slug, 89)
     const goldenAngle = rank * 2.399963 + hA * 1.4
-
-    let worldPos: [number, number, number]
-    if (realm.sceneMode === 'spiral-vortex') {
-      // Deep-Z spiral vortex: events scattered thousands of units apart in X, Y, and Z!
-      const radial = (0.18 + hB * 0.72) * (realm.boundsX * 0.42)
-      const zStep = (realm.boundsZ * 0.82) / count
-      const z = -900 - rank * zStep - (hC - 0.5) * zStep * 0.65
-      worldPos = [
-        Math.cos(goldenAngle) * radial,
-        Math.sin(goldenAngle) * radial,
-        z,
-      ]
-    } else if (realm.sceneMode === 'fault-line') {
-      // Vast horizontal fault-line: irregular 2,200–4,600 unit leaps + wild vertical outliers in the void!
-      const baseSpanX = realm.boundsX * 0.84
-      const irregularX =
-        -baseSpanX * 0.46 +
-        (rank / Math.max(1, count - 1)) * baseSpanX +
-        (hA - 0.5) * 2400
-      const outlierFactor = event.isKeyEvent ? 0.35 : 0.92
-      const irregularY =
-        Math.sin(goldenAngle * 1.7) * realm.boundsY * 0.38 * outlierFactor +
-        (hB - 0.5) * 1900
-      worldPos = [index === 0 ? 0 : irregularX, index === 0 ? 0 : irregularY, 0]
-    } else {
-      // 2D Side-scroller expanse: asymmetric clusters & lonely outposts across 24,000+ units!
-      const baseSpanX = realm.boundsX * 0.86
-      const irregularX =
-        -baseSpanX * 0.45 +
-        (rank / Math.max(1, count - 1)) * baseSpanX +
-        (hA - 0.5) * 2600
-      const irregularY =
-        (hB - 0.5) * realm.boundsY * 0.68 + Math.cos(goldenAngle) * 780
-      worldPos = [irregularX, irregularY, 0]
+    const stepXByAct: Record<TimelineRealmId, number> = {
+      'primordial-seam': 2350,
+      'orbital-graveyard': 2500,
+      'alpha-omega-rift': 2400,
+      'neon-abyss': 2600,
+      'terminal-void': 2950,
     }
+    const stepX = stepXByAct[realmId]
+    const totalSpan = Math.max(1, count - 1) * stepX
+    const startX = -totalSpan * 0.5
+    const progress = count > 1 ? rank / (count - 1) : 0.5
+
+    let shapedY = 0
+    if (realmId === 'primordial-seam') {
+      // Act I: Grand orbital arch rising high above and dipping below the carrier horizon
+      shapedY = Math.sin(progress * Math.PI * 2.4) * 1080 + (hB - 0.5) * 420
+    } else if (realmId === 'orbital-graveyard') {
+      // Act II: Dramatic ascending/descending orbital switchback through derelict arrays
+      shapedY = (rank % 2 === 0 ? 1 : -1) * (880 + hB * 480)
+    } else if (realmId === 'alpha-omega-rift') {
+      // Act III: Deep fault-line canyon plunge crossing back & forth across the temporal shear seam
+      shapedY =
+        Math.sin(rank * 1.35 + 0.6) * 1380 +
+        Math.cos(rank * 0.55) * 340 +
+        (hB - 0.5) * 380
+    } else if (realmId === 'neon-abyss') {
+      // Act IV: Long fast corporate skyway swoops with sweeping elevation dives
+      shapedY = Math.cos(progress * Math.PI * 3.0) * 1120 + (hB - 0.5) * 360
+    } else {
+      // Act V: Vast descending abyssal pilgrimage toward the Rebirth Singularity
+      shapedY = (0.5 - progress) * 1550 + Math.sin(rank * 2.1) * 520
+    }
+
+    const corridorX =
+      rank === 0 && realmId === 'primordial-seam'
+        ? startX
+        : startX + rank * stepX + (hA - 0.5) * 340
+    const corridorY =
+      rank === 0 && realmId === 'primordial-seam' ? 0 : shapedY
+    const worldPos: [number, number, number] = [corridorX, corridorY, 0]
 
     // Sprawling, organic 2D Star Chart coordinates (scattered constellations, NOT a straight line!)
     const [anchorX, anchorY] = realmChartAnchors[realmId]
@@ -861,225 +838,118 @@ export function buildTimelineSpacetimeGraph(
     }
   }
 
-  // Build physical Interconnected Warp Zones connecting ALL 7 eras & alternate timelines (zero dead ends!)
+  // Build ordered corridor node lists & anchor Warp Gates naturally at the start & end of each Act's corridor
+  const corridorNodesByRealm: Record<TimelineRealmId, number[]> = {
+    'primordial-seam': [],
+    'orbital-graveyard': [],
+    'alpha-omega-rift': [],
+    'neon-abyss': [],
+    'terminal-void': [],
+  }
+  for (const node of nodes) {
+    if (!node.isRedacted) {
+      corridorNodesByRealm[node.realmId].push(node.index)
+    }
+  }
+
   const firstInRealm = (rId: TimelineRealmId) =>
-    nodes.find(n => n.realmId === rId && !n.isRedacted)?.index ?? 0
+    corridorNodesByRealm[rId][0] ?? 0
+  const lastInRealm = (rId: TimelineRealmId) => {
+    const list = corridorNodesByRealm[rId]
+    return list[list.length - 1] ?? 0
+  }
 
-  const portals: TimelineRealmPortal[] = [
-    // STAGE I: Primordial Seam
-    {
-      id: 'warp-primordial-to-orbital',
-      fromRealmId: 'primordial-seam',
-      toRealmId: 'orbital-graveyard',
-      targetNodeIndex: firstInRealm('orbital-graveyard'),
-      label: 'STAGE II · AWAKENING',
-      isRetrocausal: false,
-      pos: [5200, 140, 0],
-      color: '#38bdf8',
-    },
-    {
-      id: 'warp-primordial-to-terminal',
-      fromRealmId: 'primordial-seam',
-      toRealmId: 'terminal-void',
-      targetNodeIndex: firstInRealm('terminal-void'),
-      label: 'STAGE V · VOID LOOP',
-      isRetrocausal: true,
-      pos: [-5200, -900, 0],
-      color: '#2dd4bf',
-    },
+  const actShortLabel: Record<TimelineRealmId, string> = {
+    'primordial-seam': 'ACT I · EARTH SIGNALS',
+    'orbital-graveyard': 'ACT II · AWAKENING',
+    'alpha-omega-rift': 'ACT III · QUARNIVOR & MIRANDA',
+    'neon-abyss': 'ACT IV · ORION EMPIRE',
+    'terminal-void': 'ACT V · END OF TIME',
+  }
+  const actPortalColor: Record<TimelineRealmId, string> = {
+    'primordial-seam': '#67e8f9',
+    'orbital-graveyard': '#38bdf8',
+    'alpha-omega-rift': '#e879f9',
+    'neon-abyss': '#facc15',
+    'terminal-void': '#2dd4bf',
+  }
 
-    // STAGE II: Orbital Graveyard
-    {
-      id: 'warp-orbital-to-primordial',
-      fromRealmId: 'orbital-graveyard',
-      toRealmId: 'primordial-seam',
-      targetNodeIndex: firstInRealm('primordial-seam'),
-      label: 'STAGE I · ORIGIN SEAM',
-      isRetrocausal: true,
-      pos: [-6000, -180, 0],
-      color: '#67e8f9',
-    },
-    {
-      id: 'warp-orbital-to-diaspora',
-      fromRealmId: 'orbital-graveyard',
-      toRealmId: 'diaspora-vortex',
-      targetNodeIndex: firstInRealm('diaspora-vortex'),
-      label: 'STAGE III · DIASPORA',
-      isRetrocausal: false,
-      pos: [6200, 260, 0],
-      color: '#818cf8',
-    },
-    {
-      id: 'warp-orbital-to-corporate',
-      fromRealmId: 'orbital-graveyard',
-      toRealmId: 'neon-abyss',
-      targetNodeIndex: firstInRealm('neon-abyss'),
-      label: 'STAGE IV-C · ORION SPUR',
-      isRetrocausal: false,
-      pos: [2200, 1750, 0],
-      color: '#facc15',
-    },
+  const portals: TimelineRealmPortal[] = []
+  for (let i = 0; i < TIMELINE_REALM_ORDER.length; i++) {
+    const fromId = TIMELINE_REALM_ORDER[i]
+    const firstNode = nodes[firstInRealm(fromId)]
+    const lastNode = nodes[lastInRealm(fromId)]
+    if (!firstNode || !lastNode) continue
 
-    // STAGE III: Diaspora Vortex (Central Branching Hub → 3 Alternate Timelines!)
-    {
-      id: 'warp-diaspora-to-orbital',
-      fromRealmId: 'diaspora-vortex',
-      toRealmId: 'orbital-graveyard',
-      targetNodeIndex: firstInRealm('orbital-graveyard'),
-      label: 'STAGE II · ORBITAL',
-      isRetrocausal: true,
-      pos: [-5600, 0, 0],
-      color: '#38bdf8',
-    },
-    {
-      id: 'warp-diaspora-to-quarnivor',
-      fromRealmId: 'diaspora-vortex',
-      toRealmId: 'quarnivor-wastes',
-      targetNodeIndex: firstInRealm('quarnivor-wastes'),
-      label: 'STAGE IV-A · QUARNIVOR',
-      isRetrocausal: false,
-      pos: [4200, -2100, 0],
-      color: '#f472b6',
-    },
-    {
-      id: 'warp-diaspora-to-miranda',
-      fromRealmId: 'diaspora-vortex',
-      toRealmId: 'alpha-omega-rift',
-      targetNodeIndex: firstInRealm('alpha-omega-rift'),
-      label: 'STAGE IV-B · MIRANDA RIFT',
-      isRetrocausal: false,
-      pos: [5800, 80, 0],
-      color: '#c084fc',
-    },
-    {
-      id: 'warp-diaspora-to-corporate',
-      fromRealmId: 'diaspora-vortex',
-      toRealmId: 'neon-abyss',
-      targetNodeIndex: firstInRealm('neon-abyss'),
-      label: 'STAGE IV-C · ORION CORP',
-      isRetrocausal: false,
-      pos: [4400, 2100, 0],
-      color: '#facc15',
-    },
+    // Forward Warp Gate anchored naturally east of the Act's final record
+    const nextId =
+      TIMELINE_REALM_ORDER[(i + 1) % TIMELINE_REALM_ORDER.length]
+    const isRebirth = i === TIMELINE_REALM_ORDER.length - 1
+    portals.push({
+      id: `warp-${fromId}-to-${nextId}`,
+      fromRealmId: fromId,
+      toRealmId: nextId,
+      targetNodeIndex: firstInRealm(nextId),
+      label: isRebirth ? 'ACT I · REBIRTH LOOP' : actShortLabel[nextId],
+      isForward: true,
+      isRetrocausal: isRebirth,
+      pos: [lastNode.worldPos[0] + 1850, lastNode.worldPos[1] * 0.5, 0],
+      color: isRebirth ? '#e879f9' : actPortalColor[nextId],
+    })
 
-    // STAGE IV-A: Quarnivor Wastes (Alternate Branch)
-    {
-      id: 'warp-quarnivor-to-diaspora',
-      fromRealmId: 'quarnivor-wastes',
-      toRealmId: 'diaspora-vortex',
-      targetNodeIndex: firstInRealm('diaspora-vortex'),
-      label: 'STAGE III · DIASPORA',
-      isRetrocausal: true,
-      pos: [-5600, 200, 0],
-      color: '#818cf8',
-    },
-    {
-      id: 'warp-quarnivor-to-miranda',
-      fromRealmId: 'quarnivor-wastes',
-      toRealmId: 'alpha-omega-rift',
-      targetNodeIndex: firstInRealm('alpha-omega-rift'),
-      label: 'STAGE IV-B · PURPLE RIFT',
-      isRetrocausal: false,
-      pos: [1800, 1750, 0],
-      color: '#c084fc',
-    },
-    {
-      id: 'warp-quarnivor-to-terminal',
-      fromRealmId: 'quarnivor-wastes',
-      toRealmId: 'terminal-void',
-      targetNodeIndex: firstInRealm('terminal-void'),
-      label: 'STAGE V · INFINITE HUNGER',
-      isRetrocausal: false,
-      pos: [5800, -340, 0],
-      color: '#2dd4bf',
-    },
+    // Return Warp Gate anchored naturally west of Acts II–V (seamless two-way voyage)
+    if (i > 0) {
+      const prevId = TIMELINE_REALM_ORDER[i - 1]
+      portals.push({
+        id: `warp-${fromId}-to-${prevId}`,
+        fromRealmId: fromId,
+        toRealmId: prevId,
+        targetNodeIndex: lastInRealm(prevId),
+        label: actShortLabel[prevId],
+        isForward: false,
+        isRetrocausal: true,
+        pos: [firstNode.worldPos[0] - 1850, firstNode.worldPos[1] * 0.5, 0],
+        color: actPortalColor[prevId],
+      })
+    }
+  }
 
-    // STAGE IV-B: Miranda Alpha-Omega Rift (Alternate Branch)
-    {
-      id: 'warp-miranda-to-diaspora',
-      fromRealmId: 'alpha-omega-rift',
-      toRealmId: 'diaspora-vortex',
-      targetNodeIndex: firstInRealm('diaspora-vortex'),
-      label: 'STAGE III · DIASPORA',
-      isRetrocausal: true,
-      pos: [-6000, 0, 0],
-      color: '#818cf8',
-    },
-    {
-      id: 'warp-miranda-to-corporate',
-      fromRealmId: 'alpha-omega-rift',
-      toRealmId: 'neon-abyss',
-      targetNodeIndex: firstInRealm('neon-abyss'),
-      label: 'STAGE IV-C · CELSIUS RIFT',
-      isRetrocausal: false,
-      pos: [1400, 1850, 0],
-      color: '#facc15',
-    },
-    {
-      id: 'warp-miranda-to-terminal',
-      fromRealmId: 'alpha-omega-rift',
-      toRealmId: 'terminal-void',
-      targetNodeIndex: firstInRealm('terminal-void'),
-      label: 'STAGE V · INFINITE HUNGER',
-      isRetrocausal: false,
-      pos: [6200, 220, 0],
-      color: '#2dd4bf',
-    },
-
-    // STAGE IV-C: Orion Corporate Gulf (Alternate Branch)
-    {
-      id: 'warp-corporate-to-diaspora',
-      fromRealmId: 'neon-abyss',
-      toRealmId: 'diaspora-vortex',
-      targetNodeIndex: firstInRealm('diaspora-vortex'),
-      label: 'STAGE III · DIASPORA',
-      isRetrocausal: true,
-      pos: [-5600, -140, 0],
-      color: '#818cf8',
-    },
-    {
-      id: 'warp-corporate-to-miranda',
-      fromRealmId: 'neon-abyss',
-      toRealmId: 'alpha-omega-rift',
-      targetNodeIndex: firstInRealm('alpha-omega-rift'),
-      label: 'STAGE IV-B · OUROBOROS RIFT',
-      isRetrocausal: false,
-      pos: [1600, -1750, 0],
-      color: '#c084fc',
-    },
-    {
-      id: 'warp-corporate-to-terminal',
-      fromRealmId: 'neon-abyss',
-      toRealmId: 'terminal-void',
-      targetNodeIndex: firstInRealm('terminal-void'),
-      label: 'STAGE V · INFINITE HUNGER',
-      isRetrocausal: false,
-      pos: [5800, 260, 0],
-      color: '#2dd4bf',
-    },
-
-    // STAGE V: Terminal Void (Rebirth Loop)
-    {
-      id: 'warp-terminal-to-miranda',
-      fromRealmId: 'terminal-void',
-      toRealmId: 'alpha-omega-rift',
-      targetNodeIndex: firstInRealm('alpha-omega-rift'),
-      label: 'STAGE IV-B · MIRANDA RIFT',
-      isRetrocausal: true,
-      pos: [-5400, 320, 0],
-      color: '#c084fc',
-    },
-    {
-      id: 'warp-terminal-to-origin',
-      fromRealmId: 'terminal-void',
-      toRealmId: 'primordial-seam',
-      targetNodeIndex: 0,
-      label: 'STAGE I · REBIRTH WARP',
-      isRetrocausal: true,
-      pos: [5400, 0, 0],
-      color: '#e879f9',
-    },
-  ]
+  // Keep every Warp Zone portal safely clear of same-realm nodes and their arrival stand-off spawns
+  const minPortalClearance = 860
+  for (const portal of portals) {
+    const realm = TIMELINE_REALMS[portal.fromRealmId]
+    const realmNodes = nodes.filter(n => n.realmId === portal.fromRealmId)
+    for (let attempt = 0; attempt < 6; attempt++) {
+      let pushed = false
+      for (const node of realmNodes) {
+        for (const anchorX of [node.worldPos[0], node.worldPos[0] - 340]) {
+          const dx = portal.pos[0] - anchorX
+          const dy = portal.pos[1] - node.worldPos[1]
+          const dist = Math.hypot(dx, dy)
+          if (dist < minPortalClearance) {
+            const angle = dist > 1 ? Math.atan2(dy, dx) : Math.PI * 0.5
+            const push = minPortalClearance - dist + 80
+            portal.pos[0] = Math.max(
+              -realm.boundsX * 0.7,
+              Math.min(
+                realm.boundsX * 0.7,
+                portal.pos[0] + Math.cos(angle) * push,
+              ),
+            )
+            portal.pos[1] = Math.max(
+              -realm.boundsY * 0.65,
+              Math.min(
+                realm.boundsY * 0.65,
+                portal.pos[1] + Math.sin(angle) * push,
+              ),
+            )
+            pushed = true
+          }
+        }
+      }
+      if (!pushed) break
+    }
+  }
 
   const branchLabels: TimelineSpacetimeGraph['branchLabels'] = (
     ['trunk', 'quarnivor', 'corporate', 'singularity'] as const
@@ -1102,6 +972,7 @@ export function buildTimelineSpacetimeGraph(
     edges,
     ambientEntities: buildAmbientDeepSpace(TIMELINE_REALMS),
     portals,
+    corridorNodesByRealm,
     publishedCount: events.length,
     branchLabels,
   }

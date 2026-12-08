@@ -125,6 +125,8 @@ const timelineFlight = createTimelineFlightController({
     input.panY = clamp(y, -travelCameraPanLimit, travelCameraPanLimit)
   },
   getTargetScreenPosition: getAutopilotTargetScreenPosition,
+  getCandidateIndexes: getAutopilotCandidateIndexes,
+  getNextOrderedTargetIndex: getNextAutopilotTargetIndex,
   getMaxPosition: () => maxWheel,
   getIsMapMode: () => isMapMode,
   getIsPortraitMobile: () => portraitMobile,
@@ -423,6 +425,35 @@ function getAutopilotTargetScreenPosition(index: number) {
   return target ? { x: target.x, y: target.y, projectable: target.size > 0 } : null
 }
 
+function getAutopilotCandidateIndexes() {
+  return spacetimeGraph.corridorNodesByRealm[ship.currentRealmId] ?? []
+}
+
+function getNextAutopilotTargetIndex(
+  currentIndex: number,
+  previousTarget: number,
+) {
+  const corridor = spacetimeGraph.corridorNodesByRealm[ship.currentRealmId] ?? []
+  if (corridor.length === 0) return null
+
+  // Start cleanly on the Act's opening record when autopilot first engages
+  if (previousTarget < 0) {
+    const startIdx = corridor.includes(currentIndex) ? currentIndex : corridor[0]
+    return startIdx ?? null
+  }
+
+  const pos = corridor.indexOf(previousTarget)
+  if (pos >= 0 && pos + 1 < corridor.length) {
+    return corridor[pos + 1]
+  }
+
+  // Reached the end of this Act's corridor — aim for the Forward Warp Gate's destination Act
+  const forwardPortal = spacetimeGraph.portals.find(
+    portal => portal.fromRealmId === ship.currentRealmId && portal.isForward,
+  )
+  return forwardPortal ? forwardPortal.targetNodeIndex : corridor[0]
+}
+
 function selectStar(index: number) {
   pauseAutopilot({ preserveBoost: true })
   selectAutopilotTarget(index)
@@ -454,10 +485,15 @@ function jumpRetrocausalRift() {
 }
 
 function handleShipState(event: CustomEvent<{ nearestNodeIndex: number; activeBranchId: string; lockedRetrocausalNodeIndex: number | null; speed: number; yaw: number }>) {
+  const prevRealm = currentRealmId
   lockedRetrocausalNodeIndex = event.detail.lockedRetrocausalNodeIndex
   currentRealmId = ship.currentRealmId
   if (!autopilotEnabled && viewMode === 'travel') {
     const idx = clamp(event.detail.nearestNodeIndex, 0, maxWheel)
+    if (prevRealm !== currentRealmId) {
+      selectedScreenIndex = -1
+      selectedRedactedIndex = -1
+    }
     if (Math.abs(virtualWheel - idx) >= 0.5) {
       virtualWheel = idx
       updateScrollDrivenWheel()
@@ -528,6 +564,7 @@ const shipCockpit = createShipCockpitHandlers({
   onWheelJump: idx => {
     virtualWheel = clamp(idx, 0, maxWheel)
     updateScrollDrivenWheel()
+    selectedScreenIndex = clamp(idx, 0, maxWheel)
     selectedRedactedIndex = -1
   },
 })

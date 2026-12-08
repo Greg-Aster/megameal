@@ -1,6 +1,15 @@
-import type { TimelineStageRuntime } from './timelineLevelMechanics'
+import {
+  type TimelineStageRuntime,
+  getClusterRockPosition,
+  getWatcherPosition,
+} from './timelineLevelMechanics'
 import type { TimelineProjectedWorld } from './timelineSceneRenderer'
 import type { TimelineShipState } from './timelineShipFlight'
+import {
+  TIMELINE_BRANCH_COLORS,
+  TIMELINE_REALMS,
+  type TimelineSpacetimeGraph,
+} from './timelineSpacetimeGraph'
 import type { TimelineChrBank } from './timelineStarChr'
 import type { Vec3 } from './timelineTemporalEffects'
 
@@ -13,15 +22,565 @@ export function shouldRenderStageNode(
   if (isMapMode) return { visible: true, alphaMultiplier: 1 }
   if (ship.currentRealmId === 'primordial-seam') {
     const revealed = runtime.revealedNodes.has(nodeIndex)
-    return { visible: true, alphaMultiplier: revealed ? 1 : 0.08 }
+    return { visible: true, alphaMultiplier: revealed ? 1 : 0.56 }
   }
   if (ship.currentRealmId === 'terminal-void') {
     return {
-      visible: runtime.sonarVisibility > 0.06,
-      alphaMultiplier: runtime.sonarVisibility,
+      visible: true,
+      alphaMultiplier: Math.max(0.6, runtime.sonarVisibility),
     }
   }
   return { visible: true, alphaMultiplier: 1 }
+}
+
+function paintCorridorFilamentAndShards(
+  ctx: CanvasRenderingContext2D,
+  runtime: TimelineStageRuntime,
+  graph: TimelineSpacetimeGraph,
+  ship: TimelineShipState,
+  stageWidth: number,
+  stageHeight: number,
+  animationTime: number,
+  projectWorld: (pt: Vec3, parallax?: number) => TimelineProjectedWorld,
+) {
+  const realmId = ship.currentRealmId
+  const corridor = graph.corridorNodesByRealm[realmId] ?? []
+  const forwardPortal = graph.portals.find(
+    p => p.fromRealmId === realmId && p.isForward,
+  )
+  const accent = TIMELINE_BRANCH_COLORS[TIMELINE_REALMS[realmId].branchId]
+
+  type CorridorPoint = {
+    world: Vec3
+    tuned: boolean
+    isGate: boolean
+  }
+  const points: CorridorPoint[] = corridor
+    .map(idx => graph.nodes[idx])
+    .filter((n): n is NonNullable<typeof n> => Boolean(n))
+    .map(n => ({
+      world: n.worldPos,
+      tuned: runtime.tunedNodes.has(n.index),
+      isGate: false,
+    }))
+  if (forwardPortal) {
+    points.push({
+      world: forwardPortal.pos,
+      tuned: runtime.gateCharge >= 1,
+      isGate: true,
+    })
+  }
+
+  // 1. Continuous curved starlight corridor guiding the player chronologically from signal → signal → Warp Gate
+  let activeSegIndex = points.findIndex(p => !p.tuned)
+  if (activeSegIndex < 0) activeSegIndex = Math.max(0, points.length - 1)
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = projectWorld(points[i].world, 1)
+    const b = projectWorld(points[i + 1].world, 1)
+    if (!a.visible || !b.visible) continue
+    if (
+      Math.max(a.x, b.x) < -180 ||
+      Math.min(a.x, b.x) > stageWidth + 180 ||
+      Math.max(a.y, b.y) < -180 ||
+      Math.min(a.y, b.y) > stageHeight + 180
+    ) {
+      continue
+    }
+
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const dist = Math.hypot(dx, dy)
+    if (dist < 4) continue
+    const nx = -dy / dist
+    const ny = dx / dist
+    const arch = Math.min(90, dist * 0.14) * (i % 2 === 0 ? 1 : -1)
+    const ctrlX = (a.x + b.x) * 0.5 + nx * arch
+    const ctrlY = (a.y + b.y) * 0.5 + ny * arch
+
+    const isLit = points[i].tuned && points[i + 1].tuned
+    const isNextLeg = i + 1 === activeSegIndex || (points[i].tuned && !points[i + 1].tuned)
+    const isGateLeg = points[i + 1].isGate
+
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = isGateLeg
+      ? forwardPortal?.color ?? '#e879f9'
+      : isLit
+        ? '#fef08a'
+        : accent
+    ctx.lineWidth = isLit ? 2.2 : isNextLeg ? 2 : 1.25
+    ctx.globalAlpha = isLit ? 0.42 : isNextLeg ? 0.52 : 0.2
+    ctx.setLineDash(isLit ? [] : [8, 8])
+    if (!isLit) {
+      ctx.lineDashOffset = -animationTime * (isNextLeg ? 34 : 16)
+    }
+    ctx.beginPath()
+    ctx.moveTo(Math.round(a.x), Math.round(a.y))
+    ctx.quadraticCurveTo(
+      Math.round(ctrlX),
+      Math.round(ctrlY),
+      Math.round(b.x),
+      Math.round(b.y),
+    )
+    ctx.stroke()
+
+    // Flowing starlight motes streaming along the active/next segment to draw the eye forward
+    if (isNextLeg || isLit) {
+      ctx.setLineDash([])
+      ctx.fillStyle = isGateLeg ? '#f0abfc' : '#fef08a'
+      ctx.globalAlpha = isNextLeg ? 0.85 : 0.48
+      const moteCount = isNextLeg ? 3 : 1
+      for (let m = 0; m < moteCount; m++) {
+        const t = (animationTime * 0.36 + m / moteCount + i * 0.17) % 1
+        const omt = 1 - t
+        const mx = omt * omt * a.x + 2 * omt * t * ctrlX + t * t * b.x
+        const my = omt * omt * a.y + 2 * omt * t * ctrlY + t * t * b.y
+        ctx.beginPath()
+        ctx.arc(Math.round(mx), Math.round(my), isNextLeg ? 2.5 : 1.8, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+    ctx.restore()
+  }
+
+  // 2. Collectible Slipstream Shards along the corridor curves
+  for (const shard of runtime.corridorShards) {
+    if (shard.collected) continue
+    const pt = projectWorld([shard.x, shard.y, 0], 1)
+    if (
+      !pt.visible ||
+      pt.x < -40 ||
+      pt.x > stageWidth + 40 ||
+      pt.y < -40 ||
+      pt.y > stageHeight + 40
+    ) {
+      continue
+    }
+    const pulse = 1 + Math.sin(animationTime * 4.5 + shard.phase) * 0.18
+    const r = Math.max(5, Math.min(12, 9 * pt.pixelsPerUnit)) * pulse
+
+    ctx.save()
+    ctx.translate(Math.round(pt.x), Math.round(pt.y))
+    ctx.globalCompositeOperation = 'lighter'
+
+    // Soft halo ring
+    ctx.strokeStyle = shard.color
+    ctx.lineWidth = 1.2
+    ctx.globalAlpha = 0.42
+    ctx.beginPath()
+    ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2)
+    ctx.stroke()
+
+    // Crisp rotating diamond shard
+    ctx.rotate(animationTime * 1.8 + shard.phase)
+    ctx.fillStyle = shard.color
+    ctx.globalAlpha = 0.92
+    ctx.beginPath()
+    ctx.moveTo(0, -r)
+    ctx.lineTo(r * 0.72, 0)
+    ctx.lineTo(0, r)
+    ctx.lineTo(-r * 0.72, 0)
+    ctx.closePath()
+    ctx.fill()
+
+    ctx.fillStyle = '#ffffff'
+    ctx.globalAlpha = 0.95
+    ctx.fillRect(-1.5, -1.5, 3, 3)
+    ctx.restore()
+  }
+
+  // 3. Shard collection spark bursts
+  for (const burst of runtime.shardBursts) {
+    const pt = projectWorld([burst.x, burst.y, 0], 1)
+    if (!pt.visible) continue
+    const progress = Math.min(1, burst.age / 0.65)
+    const r = (14 + progress * 46) * Math.max(0.7, pt.pixelsPerUnit)
+    ctx.save()
+    ctx.translate(Math.round(pt.x), Math.round(pt.y))
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = burst.color
+    ctx.lineWidth = 2 * (1 - progress)
+    ctx.globalAlpha = (1 - progress) * 0.9
+    ctx.beginPath()
+    ctx.arc(0, 0, Math.round(r), 0, Math.PI * 2)
+    ctx.stroke()
+    for (let k = 0; k < 6; k++) {
+      const a = (k * Math.PI) / 3 + progress * 0.6
+      ctx.beginPath()
+      ctx.moveTo(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45)
+      ctx.lineTo(Math.cos(a) * r * 1.25, Math.sin(a) * r * 1.25)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  // 4. Signal Tuning Lock-On Beam & Expanding Harmonic Capture Ring
+  if (runtime.tuneBeamTimer > 0 && runtime.lastTunedNodeIndex !== null) {
+    const tunedNode = graph.nodes[runtime.lastTunedNodeIndex]
+    const fade = Math.min(1, runtime.tuneBeamTimer / 0.55)
+    const ringPt = projectWorld(
+      [runtime.tuneRingOrigin[0], runtime.tuneRingOrigin[1], 0],
+      1,
+    )
+    if (ringPt.visible) {
+      const ringR = runtime.tuneRingRadius * ringPt.pixelsPerUnit
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.strokeStyle = '#fef08a'
+      ctx.lineWidth = 2.2
+      ctx.globalAlpha = fade * 0.85
+      ctx.beginPath()
+      ctx.arc(
+        Math.round(ringPt.x),
+        Math.round(ringPt.y),
+        Math.round(ringR),
+        0,
+        Math.PI * 2,
+      )
+      ctx.stroke()
+      ctx.restore()
+    }
+    if (tunedNode && tunedNode.realmId === realmId) {
+      const targetPt = projectWorld(tunedNode.worldPos, 1)
+      if (targetPt.visible) {
+        const cx = Math.round(stageWidth * 0.5)
+        const cy = Math.round(stageHeight * 0.5)
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.strokeStyle = '#67e8f9'
+        ctx.lineWidth = 2.4
+        ctx.globalAlpha = fade * 0.85
+        ctx.beginPath()
+        ctx.moveTo(cx, cy)
+        ctx.lineTo(Math.round(targetPt.x), Math.round(targetPt.y))
+        ctx.stroke()
+        ctx.strokeStyle = '#fef08a'
+        ctx.lineWidth = 1
+        ctx.globalAlpha = fade * 0.95
+        ctx.stroke()
+        ctx.restore()
+      }
+    }
+  }
+}
+
+function paintAdventureEncounters(
+  ctx: CanvasRenderingContext2D,
+  chrBank: TimelineChrBank,
+  runtime: TimelineStageRuntime,
+  stageWidth: number,
+  stageHeight: number,
+  animationTime: number,
+  projectWorld: (pt: Vec3, parallax?: number) => TimelineProjectedWorld,
+) {
+  for (const enc of runtime.encounters) {
+    if (enc.kind === 'boost-ring') {
+      const pt = projectWorld([enc.x, enc.y, 0], 1)
+      const rPx = Math.max(24, Math.min(76, enc.radius * 0.48 * pt.pixelsPerUnit))
+      if (
+        !pt.visible ||
+        pt.x + rPx * 2 < 0 ||
+        pt.x - rPx * 2 > stageWidth ||
+        pt.y + rPx * 2 < 0 ||
+        pt.y - rPx * 2 > stageHeight
+      ) {
+        continue
+      }
+      ctx.save()
+      ctx.translate(Math.round(pt.x), Math.round(pt.y))
+      // Negate world angle for canvas Y-down coordinates
+      ctx.rotate(-enc.angle)
+      ctx.globalCompositeOperation = 'lighter'
+
+      // Elliptical vertical slipstream gate ring
+      const pulse = 1 + Math.sin(animationTime * 6 + enc.phase) * 0.08
+      ctx.strokeStyle = '#fef08a'
+      ctx.lineWidth = 2.2
+      ctx.globalAlpha = 0.85
+      ctx.beginPath()
+      ctx.ellipse(0, 0, Math.round(rPx * 0.36 * pulse), Math.round(rPx * pulse), 0, 0, Math.PI * 2)
+      ctx.stroke()
+
+      ctx.strokeStyle = '#67e8f9'
+      ctx.lineWidth = 1.4
+      ctx.globalAlpha = 0.65
+      ctx.beginPath()
+      ctx.ellipse(0, 0, Math.round(rPx * 0.54 * pulse), Math.round(rPx * 1.18 * pulse), 0, 0, Math.PI * 2)
+      ctx.stroke()
+
+      // Animated forward chevrons inside the ring
+      for (let c = -1; c <= 1; c++) {
+        const shift = ((animationTime * 36 + c * 12) % 36) - 18
+        ctx.strokeStyle = '#fef08a'
+        ctx.lineWidth = 1.6
+        ctx.globalAlpha = 0.72
+        ctx.beginPath()
+        ctx.moveTo(shift - 6, -10)
+        ctx.lineTo(shift + 4, 0)
+        ctx.lineTo(shift - 6, 10)
+        ctx.stroke()
+      }
+      ctx.restore()
+    } else if (enc.kind === 'relic-cache' && enc.spriteId) {
+      const pt = projectWorld([enc.x, enc.y, 0], 1)
+      const sizePx = Math.max(46, Math.min(132, 138 * pt.pixelsPerUnit))
+      if (
+        !pt.visible ||
+        pt.x + sizePx < 0 ||
+        pt.x - sizePx > stageWidth ||
+        pt.y + sizePx < 0 ||
+        pt.y - sizePx > stageHeight
+      ) {
+        continue
+      }
+      const px = Math.round(pt.x)
+      const py = Math.round(pt.y)
+
+      // Pulsing amber salvage halo when undiscovered
+      if (!enc.discovered) {
+        ctx.save()
+        ctx.translate(px, py)
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.strokeStyle = '#f59e0b'
+        ctx.lineWidth = 1.5
+        ctx.globalAlpha = 0.52 + Math.sin(animationTime * 4 + enc.phase) * 0.22
+        ctx.setLineDash([5, 4])
+        ctx.beginPath()
+        ctx.arc(0, 0, Math.round(sizePx * 0.64), 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+      }
+
+      ctx.save()
+      ctx.translate(px, py)
+      ctx.rotate(Math.sin(animationTime * 0.45 + enc.phase) * 0.14)
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = enc.discovered ? 0.72 : 0.96
+      chrBank.drawAnimatedSprite(
+        ctx,
+        enc.spriteId,
+        sizePx,
+        animationTime,
+        enc.phase,
+        { allowGlitch: false },
+      )
+      ctx.restore()
+
+      ctx.save()
+      ctx.font = 'bold 7.5px monospace'
+      ctx.textAlign = 'center'
+      ctx.fillStyle = enc.discovered ? '#94a3b8' : '#fbbf24'
+      ctx.globalAlpha = enc.discovered ? 0.6 : 0.9
+      ctx.fillText(
+        enc.discovered ? `✓ ${enc.label}` : `◆ SALVAGE · ${enc.label}`,
+        px,
+        Math.round(py + sizePx * 0.62 + 10),
+      )
+      ctx.restore()
+    } else if (enc.kind === 'asteroid-cluster' && enc.rocks) {
+      for (const rock of enc.rocks) {
+        const [rx, ry] = getClusterRockPosition(enc, rock, animationTime)
+        const pt = projectWorld([rx, ry, 0], 1)
+        const sizePx = Math.max(
+          34,
+          Math.min(118, rock.radius * 2.15 * pt.pixelsPerUnit),
+        )
+        if (
+          !pt.visible ||
+          pt.x + sizePx < 0 ||
+          pt.x - sizePx > stageWidth ||
+          pt.y + sizePx < 0 ||
+          pt.y - sizePx > stageHeight
+        ) {
+          continue
+        }
+        ctx.save()
+        ctx.translate(Math.round(pt.x), Math.round(pt.y))
+        ctx.rotate(animationTime * 0.25 + rock.phase)
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.globalAlpha = 0.94
+        chrBank.drawAnimatedSprite(
+          ctx,
+          rock.spriteId,
+          sizePx,
+          animationTime,
+          rock.phase,
+          { allowGlitch: false },
+        )
+        ctx.restore()
+      }
+    } else if (enc.kind === 'anomaly-well' && enc.spriteId) {
+      const pt = projectWorld([enc.x, enc.y, 0], 1)
+      const outerR = Math.max(48, Math.min(180, enc.radius * 0.55 * pt.pixelsPerUnit))
+      if (
+        !pt.visible ||
+        pt.x + outerR * 1.6 < 0 ||
+        pt.x - outerR * 1.6 > stageWidth ||
+        pt.y + outerR * 1.6 < 0 ||
+        pt.y - outerR * 1.6 > stageHeight
+      ) {
+        continue
+      }
+      const px = Math.round(pt.x)
+      const py = Math.round(pt.y)
+      ctx.save()
+      ctx.translate(px, py)
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.strokeStyle = '#c084fc'
+      ctx.lineWidth = 1.25
+      ctx.setLineDash([6, 6])
+      ctx.globalAlpha = 0.36
+      ctx.beginPath()
+      ctx.arc(0, 0, Math.round(outerR), 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.globalAlpha = 0.52
+      ctx.beginPath()
+      ctx.arc(0, 0, Math.round(outerR * 0.62), 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+
+      ctx.save()
+      ctx.translate(px, py)
+      ctx.rotate(animationTime * 0.4 + enc.phase)
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = 0.94
+      chrBank.drawAnimatedSprite(
+        ctx,
+        enc.spriteId,
+        outerR * 1.15,
+        animationTime,
+        enc.phase,
+        { allowGlitch: false },
+      )
+      ctx.restore()
+    } else if (enc.kind === 'watcher-encounter' && enc.spriteId) {
+      const [wx, wy] = getWatcherPosition(enc, animationTime)
+      const pt = projectWorld([wx, wy, 0], 1)
+      const sizePx = Math.max(72, Math.min(220, 210 * pt.pixelsPerUnit))
+      if (
+        !pt.visible ||
+        pt.x + sizePx < 0 ||
+        pt.x - sizePx > stageWidth ||
+        pt.y + sizePx < 0 ||
+        pt.y - sizePx > stageHeight
+      ) {
+        continue
+      }
+      const px = Math.round(pt.x)
+      const py = Math.round(pt.y)
+
+      // Attack telegraph contracting crimson ring!
+      const charge = enc.attackCharge ?? 0
+      if (charge > 0.05) {
+        ctx.save()
+        ctx.translate(px, py)
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.strokeStyle = '#fb7185'
+        ctx.lineWidth = 2.4
+        ctx.globalAlpha = 0.45 + charge * 0.5
+        ctx.beginPath()
+        ctx.arc(0, 0, Math.round(sizePx * (0.85 - charge * 0.38)), 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+      }
+
+      // Stunned cyan ring after Pulse Shockwave!
+      if ((enc.stunTimer ?? 0) > 0) {
+        ctx.save()
+        ctx.translate(px, py)
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.strokeStyle = '#67e8f9'
+        ctx.lineWidth = 1.8
+        ctx.setLineDash([4, 4])
+        ctx.globalAlpha = 0.72
+        ctx.beginPath()
+        ctx.arc(0, 0, Math.round(sizePx * 0.58), 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+      }
+
+      ctx.save()
+      ctx.translate(px, py)
+      ctx.rotate(Math.sin(animationTime * 0.32 + enc.phase) * 0.1)
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = (enc.stunTimer ?? 0) > 0 ? 0.65 : 0.94
+      chrBank.drawAnimatedSprite(
+        ctx,
+        enc.spriteId,
+        sizePx,
+        animationTime,
+        enc.phase,
+        { allowGlitch: false },
+      )
+      ctx.restore()
+
+      ctx.save()
+      ctx.font = 'bold 7.5px monospace'
+      ctx.textAlign = 'center'
+      ctx.fillStyle =
+        charge > 0.2
+          ? '#fb7185'
+          : (enc.stunTimer ?? 0) > 0
+            ? '#67e8f9'
+            : enc.discovered
+              ? '#94a3b8'
+              : '#f472b6'
+      ctx.globalAlpha = enc.discovered && charge <= 0.2 ? 0.6 : 0.9
+      ctx.fillText(
+        charge > 0.2
+          ? `⚠ ${enc.label} CHARGING`
+          : (enc.stunTimer ?? 0) > 0
+            ? `◈ ${enc.label} STUNNED`
+            : enc.discovered
+              ? `✓ ${enc.label}`
+              : `◎ ${enc.label}`,
+        px,
+        Math.round(py + sizePx * 0.54 + 10),
+      )
+      ctx.restore()
+    }
+  }
+
+  // Render active hostile Void Bolts fired by Watchers!
+  for (const bolt of runtime.enemyBolts) {
+    const pt = projectWorld([bolt.x, bolt.y, 0], 1)
+    if (
+      !pt.visible ||
+      pt.x < -40 ||
+      pt.x > stageWidth + 40 ||
+      pt.y < -40 ||
+      pt.y > stageHeight + 40
+    ) {
+      continue
+    }
+    const tailPt = projectWorld(
+      [bolt.x - bolt.vx * 0.065, bolt.y - bolt.vy * 0.065, 0],
+      1,
+    )
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = bolt.color
+    ctx.lineWidth = 4
+    ctx.globalAlpha = 0.72
+    ctx.beginPath()
+    ctx.moveTo(Math.round(tailPt.x), Math.round(tailPt.y))
+    ctx.lineTo(Math.round(pt.x), Math.round(pt.y))
+    ctx.stroke()
+
+    ctx.fillStyle = '#fb7185'
+    ctx.globalAlpha = 0.92
+    ctx.beginPath()
+    ctx.arc(Math.round(pt.x), Math.round(pt.y), 6.5, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.fillStyle = '#ffffff'
+    ctx.globalAlpha = 1
+    ctx.beginPath()
+    ctx.arc(Math.round(pt.x), Math.round(pt.y), 2.8, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
 }
 
 export function paintStageWorldMechanics(
@@ -29,6 +588,7 @@ export function paintStageWorldMechanics(
   runtime: TimelineStageRuntime,
   options: {
     chrBank: TimelineChrBank
+    graph: TimelineSpacetimeGraph
     ship: TimelineShipState
     stageWidth: number
     stageHeight: number
@@ -36,13 +596,43 @@ export function paintStageWorldMechanics(
     projectWorld: (pt: Vec3, parallax?: number) => TimelineProjectedWorld
   },
 ) {
-  const { chrBank, ship, stageWidth, stageHeight, animationTime, projectWorld } =
-    options
+  const {
+    chrBank,
+    graph,
+    ship,
+    stageWidth,
+    stageHeight,
+    animationTime,
+    projectWorld,
+  } = options
   const realmId = ship.currentRealmId
 
   ctx.save()
 
-  // --- Shared expanding 2D Scan / Sonar Pulse Ring ---
+  // --- Shared Chronological Corridor Filament, Shards & Signal-Lock Effects ---
+  paintCorridorFilamentAndShards(
+    ctx,
+    runtime,
+    graph,
+    ship,
+    stageWidth,
+    stageHeight,
+    animationTime,
+    projectWorld,
+  )
+
+  // --- Varied Mid-Leg Adventure Encounters (Boost Rings, Relics, Asteroids, Anomalies, Watchers) ---
+  paintAdventureEncounters(
+    ctx,
+    chrBank,
+    runtime,
+    stageWidth,
+    stageHeight,
+    animationTime,
+    projectWorld,
+  )
+
+  // --- Shared Expanding 2D Pulse Scan Ring ---
   if (runtime.pulseWaveActive) {
     const origin = projectWorld(
       [runtime.pulseWaveOrigin[0], runtime.pulseWaveOrigin[1], 0],
@@ -53,7 +643,7 @@ export function paintStageWorldMechanics(
     ctx.globalCompositeOperation = 'lighter'
     ctx.strokeStyle = realmId === 'terminal-void' ? '#5eead4' : '#67e8f9'
     ctx.lineWidth = 2
-    ctx.globalAlpha = Math.max(0, 1 - runtime.pulseWaveRadius / 3400) * 0.85
+    ctx.globalAlpha = Math.max(0, 1 - runtime.pulseWaveRadius / 3600) * 0.85
     ctx.setLineDash([6, 4])
     ctx.beginPath()
     ctx.arc(
@@ -67,19 +657,19 @@ export function paintStageWorldMechanics(
     ctx.restore()
   }
 
-  // --- STAGE I: Rippling Quantum Seam + Retrocausal Echo Wave ---
+  // --- ACT I: Earth Signals — Rippling Carrier Horizon + Passing Echo ---
   if (realmId === 'primordial-seam') {
     const seamCenter = projectWorld([ship.pos[0], 0, 0], 1)
     if (seamCenter.y > -80 && seamCenter.y < stageHeight + 80) {
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
       ctx.strokeStyle = '#67e8f9'
-      ctx.lineWidth = 2
-      ctx.globalAlpha = 0.52
+      ctx.lineWidth = 1.6
+      ctx.globalAlpha = 0.42
       ctx.beginPath()
       for (let sx = 0; sx <= stageWidth; sx += 12) {
         const wy =
-          Math.sin(sx * 0.03 + animationTime * 3.2 + ship.pos[0] * 0.01) * 8
+          Math.sin(sx * 0.03 + animationTime * 3.0 + ship.pos[0] * 0.01) * 7
         const sy = Math.round(seamCenter.y + wy)
         if (sx === 0) ctx.moveTo(sx, sy)
         else ctx.lineTo(sx, sy)
@@ -93,18 +683,18 @@ export function paintStageWorldMechanics(
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
       ctx.strokeStyle = '#e879f9'
-      ctx.lineWidth = 3
-      ctx.globalAlpha = 0.65
+      ctx.lineWidth = 2.5
+      ctx.globalAlpha = 0.55
       ctx.beginPath()
-      ctx.moveTo(Math.round(echoPt.x), Math.round(seamCenter.y - 220))
-      ctx.lineTo(Math.round(echoPt.x - 28), Math.round(seamCenter.y))
-      ctx.lineTo(Math.round(echoPt.x), Math.round(seamCenter.y + 220))
+      ctx.moveTo(Math.round(echoPt.x), Math.round(seamCenter.y - 200))
+      ctx.lineTo(Math.round(echoPt.x - 24), Math.round(seamCenter.y))
+      ctx.lineTo(Math.round(echoPt.x), Math.round(seamCenter.y + 200))
       ctx.stroke()
       ctx.restore()
     }
   }
 
-  // --- STAGE II: Sweeping Pioneer Singularity Light-Cones ---
+  // --- ACT II: Machine Awakening — Sweeping Satellite Scanner Cones + Brown-Dwarf Gravity Rings ---
   if (realmId === 'orbital-graveyard') {
     for (const cone of runtime.lightCones) {
       const origin = projectWorld([cone.x, cone.y, 0], 1)
@@ -119,12 +709,11 @@ export function paintStageWorldMechanics(
       }
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.18)'
-      ctx.strokeStyle = 'rgba(103, 232, 249, 0.55)'
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)'
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.48)'
       ctx.lineWidth = 1
       ctx.beginPath()
       ctx.moveTo(Math.round(origin.x), Math.round(origin.y))
-      // Canvas Y is inverted vs world +Y, so negate angle
       ctx.arc(
         Math.round(origin.x),
         Math.round(origin.y),
@@ -136,12 +725,12 @@ export function paintStageWorldMechanics(
       ctx.fill()
       ctx.stroke()
       ctx.restore()
-      // Animated derelict beacon emitter at the light-cone origin
+
       ctx.save()
       ctx.translate(Math.round(origin.x), Math.round(origin.y))
       ctx.globalCompositeOperation = 'source-over'
       ctx.globalAlpha = 0.95
-      const emitterSize = Math.max(28, Math.min(68, Math.round(rPx * 0.24)))
+      const emitterSize = Math.max(28, Math.min(64, Math.round(rPx * 0.24)))
       const drewEmitter = chrBank.drawAnimatedSprite(
         ctx,
         'derelict-satellite',
@@ -156,10 +745,7 @@ export function paintStageWorldMechanics(
       }
       ctx.restore()
     }
-  }
 
-  // --- STAGE III: Brown-Dwarf Gravity-Well Rings & Ballistic Trajectory Vector ---
-  if (realmId === 'diaspora-vortex') {
     ctx.save()
     ctx.setLineDash([4, 6])
     ctx.strokeStyle = '#fb923c'
@@ -167,7 +753,7 @@ export function paintStageWorldMechanics(
       const pt = projectWorld([well.x, well.y, 0], 1)
       const rOuter = well.wellRadius * pt.pixelsPerUnit
       if (pt.x + rOuter < 0 || pt.x - rOuter > stageWidth) continue
-      ctx.globalAlpha = 0.24
+      ctx.globalAlpha = 0.2
       ctx.beginPath()
       ctx.arc(
         Math.round(pt.x),
@@ -177,7 +763,7 @@ export function paintStageWorldMechanics(
         Math.PI * 2,
       )
       ctx.stroke()
-      ctx.globalAlpha = 0.38
+      ctx.globalAlpha = 0.34
       ctx.beginPath()
       ctx.arc(
         Math.round(pt.x),
@@ -188,49 +774,39 @@ export function paintStageWorldMechanics(
       )
       ctx.stroke()
     }
-    // Ballistic drift vector from center ship
-    const cx = stageWidth * 0.5
-    const cy = stageHeight * 0.5
-    ctx.strokeStyle = '#67e8f9'
-    ctx.globalAlpha = 0.55
-    ctx.beginPath()
-    ctx.moveTo(cx, cy)
-    ctx.lineTo(cx + ship.vel[0] * 0.14, cy - ship.vel[1] * 0.14)
-    ctx.stroke()
     ctx.restore()
   }
 
-  // --- STAGE IV-A: Dense Irradiated Quarnivor Nebula Drag Bands ---
-  if (realmId === 'quarnivor-wastes') {
+  // --- ACT III: Quarnivor & Miranda — Nebula Bands, Temporal Shear, Tachyon Shelters & Supernova Wave ---
+  if (realmId === 'alpha-omega-rift') {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       const bandOffset =
-        ((((i * 210 - ship.pos[1] * 0.08 + Math.sin(animationTime * 0.4 + i) * 24) %
+        ((((i * 250 - ship.pos[1] * 0.08 + Math.sin(animationTime * 0.4 + i) * 20) %
           (stageHeight + 160)) +
           stageHeight +
           160) %
           (stageHeight + 160)) -
         80
-      const bandGrad = ctx.createLinearGradient(0, bandOffset - 36, 0, bandOffset + 36)
+      const bandGrad = ctx.createLinearGradient(
+        0,
+        bandOffset - 36,
+        0,
+        bandOffset + 36,
+      )
       bandGrad.addColorStop(0, 'rgba(244, 114, 182, 0)')
-      bandGrad.addColorStop(0.5, 'rgba(244, 114, 182, 0.055)')
+      bandGrad.addColorStop(0.5, 'rgba(244, 114, 182, 0.05)')
       bandGrad.addColorStop(1, 'rgba(244, 114, 182, 0)')
       ctx.fillStyle = bandGrad
       ctx.fillRect(0, Math.round(bandOffset - 36), stageWidth, 72)
     }
-    ctx.restore()
-  }
 
-  // --- STAGE IV-B: Opposing Alpha (+X) / Omega (-X) Temporal Shear Currents ---
-  if (realmId === 'alpha-omega-rift') {
     const seamY = projectWorld([ship.pos[0], 0, 0], 1).y
-    ctx.save()
-    ctx.globalCompositeOperation = 'lighter'
     if (seamY > -40 && seamY < stageHeight + 40) {
       ctx.strokeStyle = '#c084fc'
       ctx.lineWidth = 1.25
-      ctx.globalAlpha = 0.4
+      ctx.globalAlpha = 0.36
       ctx.setLineDash([8, 8])
       ctx.lineDashOffset = -animationTime * 22
       ctx.beginPath()
@@ -239,34 +815,30 @@ export function paintStageWorldMechanics(
       ctx.stroke()
       ctx.setLineDash([])
     }
-    // Subtle directional current dashes showing Alpha (+X above seam) vs Omega (-X below seam)
     const streakSpan = stageWidth + 120
-    for (let row = 0; row < 6; row++) {
-      const sy = ((row + 0.5) / 6) * stageHeight
+    for (let row = 0; row < 5; row++) {
+      const sy = ((row + 0.5) / 5) * stageHeight
       const isAlpha = sy < seamY
       const dir = isAlpha ? 1 : -1
       ctx.strokeStyle = isAlpha ? '#67e8f9' : '#e879f9'
-      ctx.lineWidth = 1.2
-      ctx.globalAlpha = 0.24
+      ctx.lineWidth = 1.15
+      ctx.globalAlpha = 0.2
       for (let col = 0; col < 4; col++) {
         const raw =
           (col * (streakSpan / 4) +
             row * 93 +
-            animationTime * 95 * dir -
+            animationTime * 85 * dir -
             ship.pos[0] * 0.12) %
           streakSpan
         const sx = ((raw + streakSpan) % streakSpan) - 60
         ctx.beginPath()
         ctx.moveTo(Math.round(sx), Math.round(sy))
-        ctx.lineTo(Math.round(sx + 26 * dir), Math.round(sy))
+        ctx.lineTo(Math.round(sx + 24 * dir), Math.round(sy))
         ctx.stroke()
       }
     }
     ctx.restore()
-  }
 
-  // --- STAGE IV-B: Animated Violet Tachyon Shelters & Expanding Iron Supernova Wall! ---
-  if (realmId === 'alpha-omega-rift') {
     for (let sIdx = 0; sIdx < runtime.shelters.length; sIdx++) {
       const shelter = runtime.shelters[sIdx]
       const pt = projectWorld([shelter.x, shelter.y, 0], 1)
@@ -275,31 +847,26 @@ export function paintStageWorldMechanics(
       ctx.save()
       ctx.translate(Math.round(pt.x), Math.round(pt.y))
       ctx.globalCompositeOperation = 'source-over'
-      ctx.globalAlpha = 0.92
+      ctx.globalAlpha = 0.88
       const drewShelter = chrBank.drawAnimatedSprite(
         ctx,
         'stage-tachyon-shelter',
-        rPx * 2.08,
+        rPx * 2.02,
         animationTime,
         sIdx * 0.9,
         { allowGlitch: false },
       )
       if (!drewShelter) {
         ctx.globalCompositeOperation = 'lighter'
-        ctx.fillStyle = 'rgba(168, 85, 247, 0.16)'
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.14)'
         ctx.strokeStyle = '#e879f9'
-        ctx.lineWidth = 2
+        ctx.lineWidth = 1.8
         ctx.setLineDash([5, 3])
         ctx.beginPath()
         ctx.arc(0, 0, Math.round(rPx), 0, Math.PI * 2)
         ctx.fill()
         ctx.stroke()
       }
-      ctx.font = 'bold 8px monospace'
-      ctx.fillStyle = '#f0abfc'
-      ctx.textAlign = 'center'
-      ctx.globalAlpha = 0.92
-      ctx.fillText('TACHYON SHELTER', 0, Math.round(-rPx - 6))
       ctx.restore()
     }
 
@@ -309,8 +876,8 @@ export function paintStageWorldMechanics(
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
       ctx.strokeStyle = '#fef08a'
-      ctx.lineWidth = 18
-      ctx.globalAlpha = 0.88
+      ctx.lineWidth = 14
+      ctx.globalAlpha = 0.72
       ctx.beginPath()
       ctx.arc(
         Math.round(core.x),
@@ -321,14 +888,14 @@ export function paintStageWorldMechanics(
       )
       ctx.stroke()
       ctx.strokeStyle = '#fb7185'
-      ctx.lineWidth = 34
-      ctx.globalAlpha = 0.45
+      ctx.lineWidth = 28
+      ctx.globalAlpha = 0.35
       ctx.stroke()
       ctx.restore()
     }
   }
 
-  // --- STAGE IV-C: High-Speed Slipstream Lanes & Quantum Sauce Spatial Rifts ---
+  // --- ACT IV: Orion Corporate Empire — High-Speed Slipstream Lanes & Quantum Sauce Surges ---
   if (realmId === 'neon-abyss') {
     const slipAlpha = Math.min(0.28, 0.08 + (ship.speed / 1200) * 0.2)
     const laneSpan = stageWidth + 160
@@ -359,17 +926,17 @@ export function paintStageWorldMechanics(
     for (const haz of runtime.sauceHazards) {
       const pt = projectWorld([haz.x, haz.y, 0], 1)
       const rPx =
-        (haz.radius + Math.sin(animationTime * 3 + haz.phase) * 14) *
+        (haz.radius + Math.sin(animationTime * 3 + haz.phase) * 12) *
         pt.pixelsPerUnit
       if (pt.x + rPx < 0 || pt.x - rPx > stageWidth) continue
       ctx.save()
       ctx.translate(Math.round(pt.x), Math.round(pt.y))
       ctx.globalCompositeOperation = 'source-over'
-      ctx.globalAlpha = 0.95
+      ctx.globalAlpha = 0.92
       const drewHazard = chrBank.drawAnimatedSprite(
         ctx,
         haz.isPurifier ? 'stage-purifier-beacon' : 'stage-sauce-rift',
-        rPx * 2.1,
+        rPx * 2.05,
         animationTime,
         haz.phase,
         { allowGlitch: false },
@@ -377,10 +944,10 @@ export function paintStageWorldMechanics(
       if (!drewHazard) {
         ctx.globalCompositeOperation = 'lighter'
         ctx.fillStyle = haz.isPurifier
-          ? 'rgba(34, 211, 238, 0.2)'
-          : 'rgba(232, 121, 249, 0.24)'
+          ? 'rgba(34, 211, 238, 0.18)'
+          : 'rgba(232, 121, 249, 0.2)'
         ctx.strokeStyle = haz.isPurifier ? '#22d3ee' : '#e879f9'
-        ctx.lineWidth = 2
+        ctx.lineWidth = 1.8
         ctx.beginPath()
         ctx.arc(0, 0, Math.round(rPx), 0, Math.PI * 2)
         ctx.fill()
@@ -390,11 +957,11 @@ export function paintStageWorldMechanics(
     }
   }
 
-  // --- STAGE V: Total Heat-Death Darkness Veil ---
+  // --- ACT V: Soft Deep-Void Atmospheric Veil (clears on Pulse Scan) ---
   if (realmId === 'terminal-void') {
     const darkness = Math.max(
-      0,
-      Math.min(0.92, 0.94 - runtime.sonarVisibility * 0.72),
+      0.04,
+      Math.min(0.34, 0.38 - runtime.sonarVisibility * 0.32),
     )
     if (darkness > 0.02) {
       ctx.fillStyle = `rgba(1, 2, 7, ${darkness.toFixed(3)})`
@@ -405,67 +972,231 @@ export function paintStageWorldMechanics(
   ctx.restore()
 }
 
+function drawEdgeWaypoint(
+  ctx: CanvasRenderingContext2D,
+  options: {
+    targetX: number
+    targetY: number
+    stageWidth: number
+    stageHeight: number
+    color: string
+    label: string
+    alpha: number
+    isWarp: boolean
+  },
+) {
+  const {
+    targetX,
+    targetY,
+    stageWidth,
+    stageHeight,
+    color,
+    label,
+    alpha,
+    isWarp,
+  } = options
+  const padX = Math.min(72, Math.max(36, stageWidth * 0.08))
+  const padTop = Math.min(76, Math.max(52, stageHeight * 0.12))
+  const padBottom = Math.min(112, Math.max(76, stageHeight * 0.16))
+
+  if (
+    targetX >= padX &&
+    targetX <= stageWidth - padX &&
+    targetY >= padTop &&
+    targetY <= stageHeight - padBottom
+  ) {
+    return
+  }
+
+  const cx = stageWidth * 0.5
+  const cy = stageHeight * 0.5
+  const dx = targetX - cx
+  const dy = targetY - cy
+  const angle = Math.atan2(dy, dx)
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+
+  const maxRx = Math.max(24, stageWidth * 0.5 - padX)
+  const maxRyTop = Math.max(24, cy - padTop)
+  const maxRyBot = Math.max(24, stageHeight - padBottom - cy)
+  const tx =
+    Math.abs(cos) > 0.001 ? maxRx / Math.abs(cos) : Number.POSITIVE_INFINITY
+  const ty =
+    sin < -0.001
+      ? maxRyTop / -sin
+      : sin > 0.001
+        ? maxRyBot / sin
+        : Number.POSITIVE_INFINITY
+  const distToEdge = Math.min(tx, ty)
+  const px = Math.round(cx + cos * distToEdge)
+  const py = Math.round(cy + sin * distToEdge)
+
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.translate(px, py)
+
+  ctx.save()
+  ctx.rotate(angle)
+  ctx.fillStyle = color
+  ctx.strokeStyle = '#050814'
+  ctx.lineWidth = 1.25
+  ctx.beginPath()
+  if (isWarp) {
+    ctx.moveTo(7, 0)
+    ctx.lineTo(0, 5)
+    ctx.lineTo(-5, 0)
+    ctx.lineTo(0, -5)
+  } else {
+    ctx.moveTo(7, 0)
+    ctx.lineTo(-4, 4.5)
+    ctx.lineTo(-1.5, 0)
+    ctx.lineTo(-4, -4.5)
+  }
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+
+  ctx.font = 'bold 8px monospace'
+  const alignRight = px > stageWidth * 0.68
+  const alignLeft = px < stageWidth * 0.32
+  ctx.textAlign = alignRight ? 'right' : alignLeft ? 'left' : 'center'
+  const labelOffsetX = alignRight ? -10 : alignLeft ? 10 : 0
+  const labelOffsetY = alignRight || alignLeft ? 3 : py < cy ? 15 : -10
+  ctx.fillStyle = 'rgba(5, 8, 20, 0.78)'
+  const textW = Math.min(148, label.length * 5.2 + 6)
+  const boxX = alignRight
+    ? labelOffsetX - textW
+    : alignLeft
+      ? labelOffsetX - 3
+      : -textW * 0.5
+  ctx.fillRect(
+    Math.round(boxX),
+    Math.round(labelOffsetY - 8),
+    Math.round(textW),
+    11,
+  )
+  ctx.fillStyle = color
+  ctx.fillText(label, labelOffsetX, labelOffsetY)
+  ctx.restore()
+}
+
 export function paintStageHudOverlay(
   ctx: CanvasRenderingContext2D,
   runtime: TimelineStageRuntime,
   ship: TimelineShipState,
   stageWidth: number,
   stageHeight: number,
+  options?: {
+    graph: TimelineSpacetimeGraph
+    visitedScreenIndexes: ReadonlySet<number>
+    projectWorld: (pt: Vec3, parallax?: number) => TimelineProjectedWorld
+  },
 ) {
   const cx = Math.round(stageWidth * 0.5)
   const realmId = ship.currentRealmId
 
   ctx.save()
 
-  // 1. Bespoke per-stage mechanic telemetry gauge!
-  ctx.font = 'bold 9px monospace'
-  ctx.textAlign = 'center'
+  // 1. Unified on-screen directional waypoints for Next Chronological Signal & Act Warp Gates
+  if (options) {
+    const { graph, projectWorld } = options
+    const scanBoost = runtime.scanHighlightTimer > 0
+    const corridor = graph.corridorNodesByRealm[realmId] ?? []
+    const untunedInOrder = corridor
+      .filter(idx => !runtime.tunedNodes.has(idx))
+      .map(idx => graph.nodes[idx])
+      .filter((n): n is NonNullable<typeof n> => Boolean(n))
 
-  if (realmId === 'quarnivor-wastes') {
-    const barW = 112
-    const barX = cx - barW / 2
-    const barY = 42
-    ctx.fillStyle = 'rgba(6, 10, 20, 0.8)'
-    ctx.fillRect(barX, barY, barW, 8)
-    ctx.strokeStyle = runtime.noiseSignature > 48 ? '#fb7185' : '#5eead4'
-    ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, 7)
-    const fill = Math.round((runtime.noiseSignature / 100) * (barW - 4))
-    ctx.fillStyle = runtime.noiseSignature > 48 ? '#fb7185' : '#facc15'
-    ctx.fillRect(barX + 2, barY + 2, fill, 4)
-    ctx.fillStyle = runtime.silentRunning ? '#5eead4' : '#cbd5e1'
-    ctx.fillText(
-      runtime.silentRunning
-        ? 'SILENT RUNNING ENGAGED'
-        : 'THRUST NOISE SIGNATURE',
-      cx,
-      barY + 18,
-    )
-  } else if (realmId === 'alpha-omega-rift') {
-    const urgent = runtime.mirandaTimer <= 8.7 || runtime.supernovaActive
-    ctx.fillStyle = runtime.inTachyonShelter
-      ? '#d8b4fe'
-      : urgent
-        ? '#fb7185'
-        : '#fef08a'
-    ctx.font = 'bold 11px monospace'
-    const label = runtime.supernovaActive
-      ? 'IRON SUPERNOVA DETONATION!'
-      : `SUPERNOVA T-${runtime.mirandaTimer.toFixed(1)}s · LOOP #${runtime.mirandaLoopCount}${runtime.inTachyonShelter ? ' [SHELTERED]' : ''}`
-    ctx.fillText(label, cx, 48)
-  } else if (realmId === 'neon-abyss' && runtime.sauceInvertTimer > 0) {
-    ctx.fillStyle = '#e879f9'
-    ctx.font = 'bold 10px monospace'
-    ctx.fillText(
-      `CONSUME THE DIP — CONTROLS INVERTED (${runtime.sauceInvertTimer.toFixed(1)}s)`,
-      cx,
-      48,
-    )
+    const signalTargets = untunedInOrder.slice(0, scanBoost ? 3 : 1)
+    for (let i = 0; i < signalTargets.length; i++) {
+      const node = signalTargets[i]
+      const dist = Math.hypot(
+        node.worldPos[0] - ship.pos[0],
+        node.worldPos[1] - ship.pos[1],
+      )
+      if (dist < 280) continue
+      const pt = projectWorld(node.worldPos, 1)
+      if (!pt.visible) continue
+      const au = Math.max(1, Math.round(dist / 10))
+      drawEdgeWaypoint(ctx, {
+        targetX: pt.x,
+        targetY: pt.y,
+        stageWidth,
+        stageHeight,
+        color: i === 0 ? '#67e8f9' : '#94a3b8',
+        label: `${i === 0 ? 'NEXT SIGNAL' : 'SIGNAL'} · ${au} AU`,
+        alpha: i === 0 ? 0.9 : 0.56,
+        isWarp: false,
+      })
+    }
+
+    // During Pulse Scan, also ping the nearest undiscovered Relic / Watcher for side-adventure discovery!
+    if (scanBoost) {
+      const nextDiscovery = runtime.encounters
+        .filter(
+          e =>
+            !e.discovered &&
+            (e.kind === 'relic-cache' || e.kind === 'watcher-encounter'),
+        )
+        .map(e => ({
+          enc: e,
+          dist: Math.hypot(e.x - ship.pos[0], e.y - ship.pos[1]),
+        }))
+        .sort((a, b) => a.dist - b.dist)[0]
+      if (nextDiscovery && nextDiscovery.dist >= 320) {
+        const pt = projectWorld([nextDiscovery.enc.x, nextDiscovery.enc.y, 0], 1)
+        if (pt.visible) {
+          const au = Math.max(1, Math.round(nextDiscovery.dist / 10))
+          drawEdgeWaypoint(ctx, {
+            targetX: pt.x,
+            targetY: pt.y,
+            stageWidth,
+            stageHeight,
+            color: nextDiscovery.enc.color,
+            label: `${nextDiscovery.enc.kind === 'relic-cache' ? 'RELIC' : 'WATCHER'} · ${au} AU`,
+            alpha: 0.78,
+            isWarp: false,
+          })
+        }
+      }
+    }
+
+    // Prioritize the Forward Warp Gate (especially bright when Act signals are complete!)
+    const realmPortals = graph.portals
+      .filter(portal => portal.fromRealmId === realmId)
+      .sort((a, b) => Number(b.isForward) - Number(a.isForward))
+
+    const portalSlots = scanBoost ? realmPortals.length : 1
+    for (let i = 0; i < Math.min(portalSlots, realmPortals.length); i++) {
+      const portal = realmPortals[i]
+      const dist = Math.hypot(
+        portal.pos[0] - ship.pos[0],
+        portal.pos[1] - ship.pos[1],
+      )
+      if (dist < 280) continue
+      const pt = projectWorld(portal.pos, 1)
+      if (!pt.visible) continue
+      const au = Math.max(1, Math.round(dist / 10))
+      const shortName = portal.label.split('·')[0]?.trim() || 'WARP'
+      const gateReady = portal.isForward && runtime.gateCharge >= 1
+      drawEdgeWaypoint(ctx, {
+        targetX: pt.x,
+        targetY: pt.y,
+        stageWidth,
+        stageHeight,
+        color: gateReady ? '#fef08a' : portal.color || '#e879f9',
+        label: `${gateReady ? '★ ' : ''}${portal.isForward ? 'WARP ' : 'BACK '}${shortName} · ${au} AU`,
+        alpha: gateReady ? 0.96 : i === 0 ? 0.85 : 0.62,
+        isWarp: true,
+      })
+    }
   }
 
-  // 2. Retro 16-bit Stage Intro Title Card when entering a new stage!
+  // 2. Retro 16-bit Act Intro Title Card when entering a new Act
   if (runtime.stageBannerTimer > 0) {
     const alpha = Math.min(1, runtime.stageBannerTimer * 0.9)
-    const boxW = Math.min(stageWidth - 32, 420)
+    const boxW = Math.min(stageWidth - 32, 430)
     const boxH = 58
     const boxX = cx - Math.round(boxW / 2)
     const boxY = Math.round(stageHeight * 0.18)
@@ -480,6 +1211,7 @@ export function paintStageHudOverlay(
     ctx.globalAlpha = alpha
     ctx.fillStyle = '#fef08a'
     ctx.font = 'bold 11px monospace'
+    ctx.textAlign = 'center'
     ctx.fillText(runtime.stageBannerTitle, cx, boxY + 19)
 
     ctx.fillStyle = '#67e8f9'

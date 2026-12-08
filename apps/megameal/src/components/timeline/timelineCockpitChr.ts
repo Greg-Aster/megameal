@@ -3,6 +3,7 @@ import {
   defaultPortalChrFaultSettings,
   portalChrTileRows,
 } from '../home/homeIntroChrSettings'
+import { STAGE_METADATA } from './timelineLevelMechanics'
 import type { TimelineShipState } from './timelineShipFlight'
 import {
   TIMELINE_BRANCH_COLORS,
@@ -209,6 +210,14 @@ export function createTimelineCockpitChr() {
       autopilotEnabled: boolean
       corruptionIntensity: number
       eraAccent: string
+      tunedInRealm?: number
+      totalInRealm?: number
+      relicsInRealm?: number
+      totalRelicsInRealm?: number
+      gateCharge?: number
+      shield?: number
+      maxShield?: number
+      speedBoostTimer?: number
     },
   ) {
     const {
@@ -221,6 +230,14 @@ export function createTimelineCockpitChr() {
       autopilotEnabled,
       corruptionIntensity,
       eraAccent,
+      tunedInRealm = 0,
+      totalInRealm = 0,
+      relicsInRealm = 0,
+      totalRelicsInRealm = 0,
+      gateCharge = 0,
+      shield = 100,
+      maxShield = 100,
+      speedBoostTimer = 0,
     } = options
     const cx = Math.round(width / 2)
     const cy = Math.round(height / 2)
@@ -280,32 +297,69 @@ export function createTimelineCockpitChr() {
       bracketSize,
     )
 
-    // 2. Quiet top realm & level physics readout
+    // 2. Quiet top realm & sector progress readout
+    const stageMeta = STAGE_METADATA[ship.currentRealmId]
     const modeLabel = realm.physics.label
     ctx.globalAlpha = 0.84
     ctx.font = 'bold 9px monospace'
     ctx.textAlign = 'center'
     ctx.fillStyle = TIMELINE_BRANCH_COLORS[ship.activeBranchId]
     ctx.fillText(
-      `${realm.name.toUpperCase()} · ${modeLabel}${autopilotEnabled ? ' · AUTO' : ''}`,
+      `${stageMeta.code} · ${realm.name.toUpperCase()} · ${modeLabel}${autopilotEnabled ? ' · AUTO' : ''}`,
       cx,
       isPortrait ? 20 : 22,
     )
 
-    // Faint off-screen bearing chevron toward nearest unvisited signal in this realm (optional discovery cue)
-    const nearest = graph.nodes[ship.nearestNodeIndex]
-    if (nearest && nearest.realmId === ship.currentRealmId) {
-      const dx = nearest.worldPos[0] - ship.pos[0]
-      const dy =
-        realm.sceneMode === 'spiral-vortex'
-          ? ship.pos[2] - nearest.worldPos[2]
-          : nearest.worldPos[1] - ship.pos[1]
-      const dist = Math.round(Math.hypot(dx, dy) / 10)
-      ctx.globalAlpha = 0.58
-      ctx.fillStyle = '#94a3b8'
-      ctx.font = '8px monospace'
-      ctx.fillText(`NEAREST SIGNAL ${dist} AU`, cx, isPortrait ? 31 : 34)
+    // Unified Act telemetry: signals tuned + expedition discoveries + Warp Gate charge state
+    const gateStatus =
+      gateCharge >= 1
+        ? 'WARP GATE OVERCHARGED'
+        : `WARP GATE ${Math.round(gateCharge * 100)}%`
+    const relicText =
+      totalRelicsInRealm > 0
+        ? ` · DISCOVERIES ${relicsInRealm}/${totalRelicsInRealm}`
+        : ''
+    ctx.globalAlpha = 0.72
+    ctx.fillStyle = gateCharge >= 1 ? '#fef08a' : '#94a3b8'
+    ctx.font = '8px monospace'
+    ctx.fillText(
+      `SIGNALS ${tunedInRealm}/${totalInRealm}${relicText} · ${gateStatus}`,
+      cx,
+      isPortrait ? 31 : 34,
+    )
+
+    // Crisp retro Ship Shield bar + active Overdrive Speed indicator
+    const shieldRatio = Math.max(0, Math.min(1, shield / Math.max(1, maxShield)))
+    const barW = isPortrait ? 86 : 112
+    const barH = 6
+    const barX = cx - Math.round(barW * 0.5)
+    const barY = isPortrait ? 38 : 41
+    const shieldColor =
+      shieldRatio > 0.55
+        ? '#67e8f9'
+        : shieldRatio > 0.3
+          ? '#facc15'
+          : '#fb7185'
+    ctx.globalAlpha = 0.82
+    ctx.fillStyle = 'rgba(5, 8, 20, 0.78)'
+    ctx.fillRect(barX, barY, barW, barH)
+    ctx.fillStyle = shieldColor
+    ctx.fillRect(barX + 1, barY + 1, Math.round((barW - 2) * shieldRatio), barH - 2)
+    ctx.strokeStyle = shieldColor
+    ctx.lineWidth = 0.9
+    ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, barH - 1)
+
+    ctx.font = 'bold 7.5px monospace'
+    ctx.textAlign = 'right'
+    ctx.fillStyle = shieldColor
+    ctx.fillText(`SHD ${Math.round(shield)}%`, barX - 6, barY + 6)
+
+    if (speedBoostTimer > 0.05) {
+      ctx.textAlign = 'left'
+      ctx.fillStyle = '#fef08a'
+      ctx.fillText(`⚡ OVERDRIVE ${speedBoostTimer.toFixed(1)}s`, barX + barW + 6, barY + 6)
     }
+    ctx.textAlign = 'center'
 
     // 3. Subtle center reticle in Spiral Vortex mode only (in 2D modes, the tiny survey vessel sits at center)
     if (realm.sceneMode === 'spiral-vortex') {

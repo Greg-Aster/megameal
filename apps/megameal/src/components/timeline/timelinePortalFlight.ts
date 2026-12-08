@@ -32,6 +32,11 @@ type TimelineFlightControllerOptions = {
     y: number
     projectable: boolean
   } | null
+  getCandidateIndexes?: () => number[]
+  getNextOrderedTargetIndex?: (
+    currentIndex: number,
+    previousTarget: number,
+  ) => number | null
   getMaxPosition: () => number
   getIsMapMode: () => boolean
   getIsPortraitMobile: () => boolean
@@ -100,21 +105,28 @@ export function createTimelineFlightController(
 
     const currentIndex = Math.round(options.getPosition())
     const previousTarget = get(state).autopilotTargetIndex
-    const candidates = Array.from(
-      { length: maximumIndex + 1 },
-      (_, index) => index,
-    ).filter(index => index !== currentIndex && index !== previousTarget)
-    const fallbackCandidates = Array.from(
-      { length: maximumIndex + 1 },
-      (_, index) => index,
-    ).filter(index => index !== currentIndex)
+    const rawPool = options.getCandidateIndexes?.()
+    const pool =
+      rawPool && rawPool.length > 0
+        ? rawPool.filter(index => index >= 0 && index <= maximumIndex)
+        : Array.from({ length: maximumIndex + 1 }, (_, index) => index)
+    if (pool.length === 0) return currentIndex
+
+    const candidates = pool.filter(
+      index => index !== currentIndex && index !== previousTarget,
+    )
+    const fallbackCandidates = pool.filter(index => index !== currentIndex)
     const availableTargets =
-      candidates.length > 0 ? candidates : fallbackCandidates
+      candidates.length > 0
+        ? candidates
+        : fallbackCandidates.length > 0
+          ? fallbackCandidates
+          : pool
     const randomIndex = Math.min(
       availableTargets.length - 1,
       Math.floor(Math.random() * availableTargets.length),
     )
-    return availableTargets[randomIndex] ?? currentIndex
+    return availableTargets[randomIndex] ?? pool[0] ?? currentIndex
   }
 
   function scheduleNextAutopilotLeg() {
@@ -233,11 +245,21 @@ export function createTimelineFlightController(
 
     clearAutopilotDwell()
     clearFrame()
+    const currentIndex = Math.round(options.getPosition())
+    const orderedTarget = options.getNextOrderedTargetIndex?.(
+      currentIndex,
+      current.autopilotTargetIndex,
+    )
     const targetIndex =
       preferredTargetIndex >= 0 &&
       preferredTargetIndex <= options.getMaxPosition()
         ? preferredTargetIndex
-        : getRandomTargetIndex()
+        : orderedTarget !== null &&
+            orderedTarget !== undefined &&
+            orderedTarget >= 0 &&
+            orderedTarget <= options.getMaxPosition()
+          ? orderedTarget
+          : getRandomTargetIndex()
     options.selectTarget(targetIndex)
     patchState({
       autopilotPhase: 'travel',

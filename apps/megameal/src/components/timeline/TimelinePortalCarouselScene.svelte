@@ -195,13 +195,20 @@ function paintFrame(now: number) {
       ship,
       graph,
       control: shipControl,
-      invertControls: stageRuntime.sauceInvertTimer > 0,
       delta,
+      animationTime,
+      stageRuntime,
       autopilotActive: autopilotEnabled,
       autopilotTargetIndex,
       autopilotPhase,
     })
-    stepDeepSpaceEnvironment(ship, graph, animationTime, delta)
+    stepDeepSpaceEnvironment(
+      ship,
+      graph,
+      animationTime,
+      delta,
+      autopilotEnabled,
+    )
     stepTimelineStageMechanics({
       runtime: stageRuntime,
       ship,
@@ -248,11 +255,13 @@ function paintFrame(now: number) {
   )
 
   const nearestNode = graph.nodes[ship.nearestNodeIndex]
+  const activeRealmSpec = TIMELINE_REALMS[ship.currentRealmId]
   const localCorruption = clampSceneValue(
-    (nearestNode?.corruptionLevel ?? 0.2) * 0.45 +
-      ship.horrorProximity * 0.85 +
-      currentTravelEffectStrength * 0.3 +
-      ship.retrocausalJumpFlash * 0.6,
+    (activeRealmSpec?.baseCorruption ?? 0.12) * 0.55 +
+      (nearestNode?.corruptionLevel ?? 0.2) * 0.25 +
+      ship.horrorProximity * 0.7 +
+      currentTravelEffectStrength * 0.22 +
+      ship.retrocausalJumpFlash * 0.55,
     0,
     1,
   )
@@ -461,6 +470,7 @@ function paintFrame(now: number) {
   if (viewMode === 'travel') {
     paintStageWorldMechanics(context, stageRuntime, {
       chrBank,
+      graph,
       ship,
       stageWidth,
       stageHeight,
@@ -472,6 +482,14 @@ function paintFrame(now: number) {
       stageWidth,
       stageHeight,
       animationTime,
+      gateCharge: stageRuntime.gateCharge,
+      tunedInRealm: stageRuntime.tunedInRealm,
+      totalInRealm: stageRuntime.totalInRealm,
+      shardSurgeActive: stageRuntime.shardSurgeTimer > 0,
+      shieldRatio: stageRuntime.shield / Math.max(1, stageRuntime.maxShield),
+      shieldHitFlash: stageRuntime.shieldHitFlash,
+      shieldInvulnActive: stageRuntime.shieldInvulnTimer > 0,
+      speedBoostTimer: stageRuntime.speedBoostTimer,
       projectWorld,
     })
   }
@@ -501,8 +519,20 @@ function paintFrame(now: number) {
       autopilotEnabled,
       corruptionIntensity: localCorruption,
       eraAccent: TIMELINE_BRANCH_COLORS[ship.activeBranchId] ?? activeEraAccent,
+      tunedInRealm: stageRuntime.tunedInRealm,
+      totalInRealm: stageRuntime.totalInRealm,
+      relicsInRealm: stageRuntime.relicsInRealm,
+      totalRelicsInRealm: stageRuntime.totalRelicsInRealm,
+      gateCharge: stageRuntime.gateCharge,
+      shield: stageRuntime.shield,
+      maxShield: stageRuntime.maxShield,
+      speedBoostTimer: stageRuntime.speedBoostTimer,
     })
-    paintStageHudOverlay(context, stageRuntime, ship, stageWidth, stageHeight)
+    paintStageHudOverlay(context, stageRuntime, ship, stageWidth, stageHeight, {
+      graph,
+      visitedScreenIndexes: visitedScreenIndexSet,
+      projectWorld,
+    })
   }
 
   const signature = screenPositions

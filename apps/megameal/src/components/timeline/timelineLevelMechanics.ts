@@ -1,16 +1,12 @@
 import type { TimelineShipState } from './timelineShipFlight'
 import {
+  TIMELINE_BRANCH_COLORS,
   TIMELINE_REALMS,
+  TIMELINE_REALM_ORDER,
   type TimelineRealmId,
   type TimelineSpacetimeGraph,
 } from './timelineSpacetimeGraph'
-
-export type StagePillar = {
-  x: number
-  gapY: number
-  gapHalfH: number
-  width: number
-}
+import type { TimelineAnimatedSpriteId } from './timelineStarChr'
 
 export type StageLightCone = {
   x: number
@@ -43,12 +39,69 @@ export type StageSauceHazard = {
   phase: number
 }
 
-export type StageLaserGate = {
+export type StageCorridorShard = {
+  id: string
   x: number
-  yMin: number
-  yMax: number
-  period: number
+  y: number
+  collected: boolean
   phase: number
+  color: string
+}
+
+export type StageShardBurst = {
+  x: number
+  y: number
+  age: number
+  color: string
+}
+
+export type StageEncounterKind =
+  | 'boost-ring'
+  | 'relic-cache'
+  | 'asteroid-cluster'
+  | 'anomaly-well'
+  | 'watcher-encounter'
+
+export type StageClusterRock = {
+  offsetX: number
+  offsetY: number
+  radius: number
+  spriteId: TimelineAnimatedSpriteId
+  driftX: number
+  driftY: number
+  phase: number
+}
+
+export type StageEnemyBolt = {
+  id: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  age: number
+  maxAge: number
+  color: string
+}
+
+export type StageAdventureEncounter = {
+  id: string
+  kind: StageEncounterKind
+  x: number
+  y: number
+  /** World heading angle (rad) for boost rings or creature glide direction */
+  angle: number
+  radius: number
+  color: string
+  spriteId?: TimelineAnimatedSpriteId
+  label: string
+  loreLog: string
+  discovered: boolean
+  cooldown: number
+  phase: number
+  /** Monster telegraph (0..1) and stun timer after Pulse Shockwave */
+  attackCharge?: number
+  stunTimer?: number
+  rocks?: StageClusterRock[]
 }
 
 export type TimelineStageRuntime = {
@@ -58,28 +111,53 @@ export type TimelineStageRuntime = {
   stageBannerTimer: number
   activeRealmId: TimelineRealmId | null
 
-  // Shared special-action pulse (Space / Action button: Scan / Cloak / Ping)
+  // Unified Pulse Scan action across all 5 Acts
   pulseWaveOrigin: [number, number]
   pulseWaveRadius: number
   pulseWaveActive: boolean
+  scanHighlightTimer: number
   lastActionPressed: boolean
 
-  // Stage I (primordial-seam): Revealed node indices & retrocausal echo X
+  // Core expedition loop: signal tuning, shards, varied mid-leg encounters & Warp Gate charge
   revealedNodes: Set<number>
+  tunedNodes: Set<number>
+  discoveredEncounters: Set<string>
+  lastTunedNodeIndex: number | null
+  tuneBeamTimer: number
+  tuneRingOrigin: [number, number]
+  tuneRingRadius: number
+  corridorShards: StageCorridorShard[]
+  shardBursts: StageShardBurst[]
+  encounters: StageAdventureEncounter[]
+  enemyBolts: StageEnemyBolt[]
+  nextBoltId: number
+  shardStreak: number
+  shardSurgeTimer: number
+
+  // Ship Shields & Active Speed Power-Up
+  shield: number
+  maxShield: number
+  shieldHitFlash: number
+  shieldInvulnTimer: number
+  shieldRechargeDelay: number
+  speedBoostTimer: number
+  speedMultiplier: number
+  aiPulseRequested: boolean
+
+  tunedInRealm: number
+  totalInRealm: number
+  relicsInRealm: number
+  totalRelicsInRealm: number
+  gateCharge: number
+
+  // Act I (primordial-seam): Retrocausal horizon echo X
   echoWaveX: number
 
-  // Stage II (orbital-graveyard): Server pillars & sweeping Light-Cones
-  pillars: StagePillar[]
+  // Act II (orbital-graveyard): Sweeping satellite scanner cones + gentle brown-dwarf gravity assists
   lightCones: StageLightCone[]
-
-  // Stage III (diaspora-vortex): Newtonian Brown-Dwarf Gravity Wells
   gravityWells: StageGravityWell[]
 
-  // Stage IV-A (quarnivor-wastes): Acoustic Thrust Signature (0..100) & Silent Running
-  noiseSignature: number
-  silentRunning: boolean
-
-  // Stage IV-B (alpha-omega-rift): 45s Miranda Supernova Time-Loop + Tachyon Shelters
+  // Act III (alpha-omega-rift): Atmospheric Tachyon Shelters & periodic supernova light-wave
   mirandaTimer: number
   mirandaLoopCount: number
   supernovaWaveRadius: number
@@ -87,74 +165,239 @@ export type TimelineStageRuntime = {
   inTachyonShelter: boolean
   shelters: StageTachyonShelter[]
 
-  // Stage IV-C (neon-abyss): Skyscraper Pillars, Laser Gates & Quantum Sauce Control-Invert
-  sauceInvertTimer: number
+  // Act IV (neon-abyss): Quantum Sauce speed surges & Clean Plate purifier beacons
   sauceHazards: StageSauceHazard[]
-  laserGates: StageLaserGate[]
 
-  // Stage V (terminal-void): Pitch-Black Sonar Ping visibility map (nodeIndex -> alpha)
+  // Act V (terminal-void): Deep-void illumination floor (brightens on Pulse Scan)
   sonarVisibility: number
 }
 
-export const STAGE_ORDER: readonly TimelineRealmId[] = [
-  'primordial-seam',
-  'orbital-graveyard',
-  'diaspora-vortex',
-  'quarnivor-wastes',
-  'alpha-omega-rift',
-  'neon-abyss',
-  'terminal-void',
-]
+export const STAGE_ORDER: readonly TimelineRealmId[] = TIMELINE_REALM_ORDER
 
 export const STAGE_METADATA: Record<
   TimelineRealmId,
   { code: string; title: string; rule: string; actionLabel: string }
 > = {
   'primordial-seam': {
-    code: 'STAGE I',
-    title: 'THE FIRST DISTINCTION',
-    rule: 'Hunger pulls you into the void. Press [SPACE] to Pulse-Scan hidden stars into existence.',
+    code: 'ACT I',
+    title: 'EARTH SIGNALS',
+    rule: 'Chart the orbital broadcast arc — hit slipstream rings, salvage stray relics, and tune signals to charge Act II.',
     actionLabel: 'PULSE SCAN',
   },
   'orbital-graveyard': {
-    code: 'STAGE II',
-    title: 'DIGITAL AWAKENING',
-    rule: 'Navigate the orbital graveyard & evade sweeping Pioneer Singularity Light-Cones.',
-    actionLabel: 'BRAKE',
-  },
-  'diaspora-vortex': {
-    code: 'STAGE III',
-    title: 'THE GREAT SCATTERING',
-    rule: 'Weak thrusters in deep void — slingshot around giant Brown-Dwarf gravity wells to reach branch rifts!',
-    actionLabel: 'STABILIZE',
-  },
-  'quarnivor-wastes': {
-    code: 'STAGE IV-A',
-    title: 'QUARNIVOR: EXTINCTION',
-    rule: 'Thrusters attract colossal Snuggloids! Hold [SPACE] for Silent Running when horrors prowl near.',
-    actionLabel: 'SILENT RUN',
+    code: 'ACT II',
+    title: 'MACHINE AWAKENING',
+    rule: 'Weave the derelict switchback past server hulks, asteroid belts & brown-dwarf slingshot wells.',
+    actionLabel: 'PULSE SCAN',
   },
   'alpha-omega-rift': {
-    code: 'STAGE IV-B',
-    title: 'MIRANDA: 8.7s TO SUPERNOVA',
-    rule: '45s Iron-Bombing Time Loop! Reach violet Tachyon Shelters before the supernova shockwave hits.',
-    actionLabel: 'BRAKE',
+    code: 'ACT III',
+    title: 'QUARNIVOR & MIRANDA',
+    rule: 'Plunge across the temporal shear canyon amid cosmic watchers, Tachyon Shelters & fractured anomalies.',
+    actionLabel: 'PULSE SCAN',
   },
   'neon-abyss': {
-    code: 'STAGE IV-C',
+    code: 'ACT IV',
     title: 'ORION CORPORATE EMPIRE',
-    rule: 'Ride the high-speed slipstream & dodge magenta Quantum Sauce rifts (inverts controls!). Cyan beacons purify.',
-    actionLabel: 'BRAKE',
+    rule: 'Tear down the corporate skyway through booster gates, roadside megastructures & Quantum Sauce surges.',
+    actionLabel: 'PULSE SCAN',
   },
   'terminal-void': {
-    code: 'STAGE V',
-    title: 'THE INFINITE HUNGER',
-    rule: 'Total heat-death darkness. Press [SPACE] for Sonar Ping to reveal stars — and waking Terminal Swarm gods.',
-    actionLabel: 'SONAR PING',
+    code: 'ACT V',
+    title: 'THE END OF TIME',
+    rule: 'Voyage across dissolving reality, log deep-void watchers with Pulse Scan, and enter the Rebirth Singularity.',
+    actionLabel: 'PULSE SCAN',
   },
 }
 
-const MIRANDA_CYCLE_SECONDS = 45
+const MIRANDA_CYCLE_SECONDS = 42
+
+const RELIC_CATALOG: Record<
+  TimelineRealmId,
+  Array<{ sprite: TimelineAnimatedSpriteId; label: string; log: string }>
+> = {
+  'primordial-seam': [
+    {
+      sprite: 'derelict-satellite',
+      label: 'UHF RELAY DISH',
+      log: 'SALVAGED: CRATECLIP PROTOTYPE MASTER TAPE',
+    },
+    {
+      sprite: 'derelict-freighter',
+      label: 'ANALOG ARCHIVE POD',
+      log: 'SALVAGED: PORTLAND BROADCAST CARRIER LOG',
+    },
+    {
+      sprite: 'landmark-quarry',
+      label: 'ORBITAL TEST RIG',
+      log: 'SALVAGED: UNRELEASED STEAMBOAT SIGNAL REEL',
+    },
+    {
+      sprite: 'derelict-crescent',
+      label: 'PIONEER BEACON',
+      log: 'SALVAGED: EARLY EARTH TIMECODE CALIBRATOR',
+    },
+  ],
+  'orbital-graveyard': [
+    {
+      sprite: 'derelict-cruiser',
+      label: 'SERVER HULK',
+      log: 'SALVAGED: BLACK-BOX AI AWAKENING PRAYER',
+    },
+    {
+      sprite: 'derelict-gantry',
+      label: 'DOCKING GANTRY',
+      log: 'SALVAGED: FIRST CONTACT PROTOCOL FRAGMENT',
+    },
+    {
+      sprite: 'derelict-fighter',
+      label: 'SCOUT INTERCEPTOR',
+      log: 'SALVAGED: DIASPORA JUMP-DRIVE TELEMETRY',
+    },
+  ],
+  'alpha-omega-rift': [
+    {
+      sprite: 'landmark-diner',
+      label: 'DRIFTING DINER',
+      log: 'SALVAGED: RECALLED SNUGGLOID JINGLE CASSETTE',
+    },
+    {
+      sprite: 'derelict-cruiser',
+      label: 'MIRANDA ESCORT',
+      log: 'SALVAGED: LOOP #1341 BLACK-BOX VOICE NOTE',
+    },
+    {
+      sprite: 'landmark-ouroboros',
+      label: 'TEMPORAL RING',
+      log: 'SALVAGED: SPORK REBELLION FIELD MANIFESTO',
+    },
+    {
+      sprite: 'derelict-fighter',
+      label: 'RIFT COURIER',
+      log: 'SALVAGED: UNOPENED PUPPY RESCUE RATION TIN',
+    },
+  ],
+  'neon-abyss': [
+    {
+      sprite: 'landmark-burger-train',
+      label: 'BURGER FREIGHT',
+      log: 'SALVAGED: SECRET QUANTUM DIP BATCH #42',
+    },
+    {
+      sprite: 'landmark-ecumenopolis',
+      label: 'ORION BILLBOARD',
+      log: 'SALVAGED: GOLDEN AGE FRANCHISE CHARTER',
+    },
+    {
+      sprite: 'landmark-diner',
+      label: 'DRIVE-THRU BUOY',
+      log: 'SALVAGED: ZELEPHANT TRUFFLE MENU PROOF',
+    },
+    {
+      sprite: 'derelict-freighter',
+      label: 'SNACK HAULER',
+      log: 'SALVAGED: SAD SNAX QUALITY ASSURANCE MEMO',
+    },
+  ],
+  'terminal-void': [
+    {
+      sprite: 'landmark-ouroboros',
+      label: 'ENTROPY ENGINE',
+      log: 'SALVAGED: PRE-COLLAPSE METADATA SEED',
+    },
+    {
+      sprite: 'derelict-gantry',
+      label: 'LAST OBSERVATORY',
+      log: 'SALVAGED: FINAL TIMESTAMP BEFORE REBIRTH',
+    },
+  ],
+}
+
+const WATCHER_CATALOG: Record<
+  TimelineRealmId,
+  Array<{ sprite: TimelineAnimatedSpriteId; label: string; log: string }>
+> = {
+  'primordial-seam': [
+    {
+      sprite: 'landmark-void-manta',
+      label: 'CARRIER MANTA',
+      log: 'SIGHTING: SIGNAL-WINGED VOID MANTA GLIDING EAST',
+    },
+    {
+      sprite: 'horror-jellyfish',
+      label: 'ION MEDUSA',
+      log: 'SIGHTING: BIO-STATIC MEDUSA IN UPPER ORBIT',
+    },
+  ],
+  'orbital-graveyard': [
+    {
+      sprite: 'horror-nautilus',
+      label: 'CHROME NAUTILUS',
+      log: 'SIGHTING: SENTIENT ARCHIVE NAUTILUS MIGRATION',
+    },
+    {
+      sprite: 'horror-manta',
+      label: 'DATA RAY',
+      log: 'SIGHTING: HARVEST RAY SWEEPING DERELICT LANE',
+    },
+  ],
+  'alpha-omega-rift': [
+    {
+      sprite: 'horror-eye-ring',
+      label: 'WATCHER RING',
+      log: 'SIGHTING: TRANSTEMPORAL EYE-RING OBSERVING SHIP',
+    },
+    {
+      sprite: 'horror-worm',
+      label: 'RIFT LEVIATHAN',
+      log: 'SIGHTING: QUARNIVOR COLOSSUS BREACHING SEAM',
+    },
+    {
+      sprite: 'horror-dreadnought',
+      label: 'MASCOT HULK',
+      log: 'SIGHTING: SNUGGLOID DREADNOUGHT SHADOW DETECTED',
+    },
+  ],
+  'neon-abyss': [
+    {
+      sprite: 'horror-jellyfish',
+      label: 'NEON JELLY',
+      log: 'SIGHTING: SAUCE-LUMINOUS MEDUSA SWARM',
+    },
+    {
+      sprite: 'landmark-void-manta',
+      label: 'SKYWAY MANTA',
+      log: 'SIGHTING: CORPORATE SLIPSTREAM MANTA',
+    },
+  ],
+  'terminal-void': [
+    {
+      sprite: 'horror-eye-ring',
+      label: 'TERMINAL EYE',
+      log: 'SIGHTING: TERMINAL SWARM OBSERVER AWAKENED',
+    },
+    {
+      sprite: 'horror-dreadnought',
+      label: 'HEAT-DEATH TITAN',
+      log: 'SIGHTING: LAST LEVIATHAN AT THE EDGE OF TIME',
+    },
+  ],
+}
+
+const ASTEROID_SPRITES: readonly TimelineAnimatedSpriteId[] = [
+  'asteroid-crater',
+  'asteroid-crystal',
+  'asteroid-comet',
+  'asteroid-magma',
+  'asteroid-shard',
+  'asteroid-sponge',
+]
+
+const ANOMALY_SPRITES: readonly TimelineAnimatedSpriteId[] = [
+  'singularity-tilted',
+  'singularity-quasar',
+  'singularity-binary',
+]
 
 export function createTimelineStageRuntime(): TimelineStageRuntime {
   return {
@@ -166,24 +409,405 @@ export function createTimelineStageRuntime(): TimelineStageRuntime {
     pulseWaveOrigin: [0, 0],
     pulseWaveRadius: 0,
     pulseWaveActive: false,
+    scanHighlightTimer: 0,
     lastActionPressed: false,
     revealedNodes: new Set([0]),
-    echoWaveX: 9000,
-    pillars: [],
+    tunedNodes: new Set(),
+    discoveredEncounters: new Set(),
+    lastTunedNodeIndex: null,
+    tuneBeamTimer: 0,
+    tuneRingOrigin: [0, 0],
+    tuneRingRadius: 0,
+    corridorShards: [],
+    shardBursts: [],
+    encounters: [],
+    enemyBolts: [],
+    nextBoltId: 1,
+    shardStreak: 0,
+    shardSurgeTimer: 0,
+    shield: 100,
+    maxShield: 100,
+    shieldHitFlash: 0,
+    shieldInvulnTimer: 0,
+    shieldRechargeDelay: 0,
+    speedBoostTimer: 0,
+    speedMultiplier: 1,
+    aiPulseRequested: false,
+    tunedInRealm: 0,
+    totalInRealm: 0,
+    relicsInRealm: 0,
+    totalRelicsInRealm: 0,
+    gateCharge: 0,
+    echoWaveX: 11000,
     lightCones: [],
     gravityWells: [],
-    noiseSignature: 0,
-    silentRunning: false,
     mirandaTimer: MIRANDA_CYCLE_SECONDS,
     mirandaLoopCount: 1342,
     supernovaWaveRadius: 0,
     supernovaActive: false,
     inTachyonShelter: false,
     shelters: [],
-    sauceInvertTimer: 0,
     sauceHazards: [],
-    laserGates: [],
-    sonarVisibility: 0.25,
+    sonarVisibility: 0.72,
+  }
+}
+
+function updateRealmProgress(
+  runtime: TimelineStageRuntime,
+  realmId: TimelineRealmId,
+  graph: TimelineSpacetimeGraph,
+) {
+  const corridor = graph.corridorNodesByRealm[realmId] ?? []
+  let tuned = 0
+  for (const idx of corridor) {
+    if (runtime.tunedNodes.has(idx)) tuned++
+  }
+  runtime.tunedInRealm = tuned
+  runtime.totalInRealm = corridor.length
+  runtime.gateCharge =
+    corridor.length > 0 ? Math.min(1, tuned / corridor.length) : 1
+
+  let relicsFound = 0
+  let totalRelics = 0
+  for (const enc of runtime.encounters) {
+    if (enc.kind === 'relic-cache' || enc.kind === 'watcher-encounter') {
+      totalRelics++
+      if (enc.discovered || runtime.discoveredEncounters.has(enc.id)) {
+        enc.discovered = true
+        relicsFound++
+      }
+    }
+  }
+  runtime.relicsInRealm = relicsFound
+  runtime.totalRelicsInRealm = totalRelics
+}
+
+function lockSignalNode(
+  runtime: TimelineStageRuntime,
+  ship: TimelineShipState,
+  graph: TimelineSpacetimeGraph,
+  nodeIndex: number,
+  announce = true,
+) {
+  const node = graph.nodes[nodeIndex]
+  if (!node || node.isRedacted || runtime.tunedNodes.has(nodeIndex))
+    return false
+  runtime.tunedNodes.add(nodeIndex)
+  runtime.revealedNodes.add(nodeIndex)
+  runtime.lastTunedNodeIndex = nodeIndex
+  runtime.tuneBeamTimer = 1.15
+  runtime.tuneRingOrigin = [node.worldPos[0], node.worldPos[1]]
+  runtime.tuneRingRadius = 28
+  ship.horrorProximity = Math.max(0, ship.horrorProximity - 0.25)
+  updateRealmProgress(runtime, ship.currentRealmId, graph)
+
+  if (announce) {
+    const complete =
+      runtime.totalInRealm > 0 && runtime.tunedInRealm >= runtime.totalInRealm
+    ship.statusBanner = complete
+      ? `ACT SIGNALS COMPLETE · WARP GATE OVERCHARGED`
+      : `SIGNAL TUNED · ${node.title.slice(0, 28).toUpperCase()} (${runtime.tunedInRealm}/${runtime.totalInRealm})`
+    ship.statusBannerTimer = complete ? 3.0 : 2.1
+  }
+  return true
+}
+
+function buildCorridorShardsAndEncounters(
+  realmId: TimelineRealmId,
+  graph: TimelineSpacetimeGraph,
+  discoveredEncounters: Set<string>,
+): {
+  shards: StageCorridorShard[]
+  encounters: StageAdventureEncounter[]
+} {
+  const shards: StageCorridorShard[] = []
+  const encounters: StageAdventureEncounter[] = []
+  const corridor = graph.corridorNodesByRealm[realmId] ?? []
+  const forwardPortal = graph.portals.find(
+    p => p.fromRealmId === realmId && p.isForward,
+  )
+  const waypoints: Array<[number, number]> = corridor
+    .map(idx => graph.nodes[idx])
+    .filter((n): n is NonNullable<typeof n> => Boolean(n))
+    .map(n => [n.worldPos[0], n.worldPos[1]])
+  if (forwardPortal) {
+    waypoints.push([forwardPortal.pos[0], forwardPortal.pos[1]])
+  }
+
+  let seed = realmId.length * 13337 + TIMELINE_REALMS[realmId].actNumber * 997
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+
+  // Act-tailored adventure encounter choreography so each leg feels distinct!
+  const actPatterns: Record<TimelineRealmId, readonly StageEncounterKind[]> = {
+    'primordial-seam': [
+      'boost-ring',
+      'relic-cache',
+      'asteroid-cluster',
+      'watcher-encounter',
+      'boost-ring',
+      'relic-cache',
+      'anomaly-well',
+      'asteroid-cluster',
+      'boost-ring',
+    ],
+    'orbital-graveyard': [
+      'asteroid-cluster',
+      'relic-cache',
+      'anomaly-well',
+      'boost-ring',
+      'watcher-encounter',
+      'relic-cache',
+    ],
+    'alpha-omega-rift': [
+      'watcher-encounter',
+      'relic-cache',
+      'anomaly-well',
+      'asteroid-cluster',
+      'boost-ring',
+      'watcher-encounter',
+      'relic-cache',
+      'asteroid-cluster',
+      'anomaly-well',
+      'relic-cache',
+      'boost-ring',
+    ],
+    'neon-abyss': [
+      'boost-ring',
+      'relic-cache',
+      'boost-ring',
+      'asteroid-cluster',
+      'relic-cache',
+      'watcher-encounter',
+      'boost-ring',
+      'relic-cache',
+    ],
+    'terminal-void': ['watcher-encounter', 'anomaly-well', 'relic-cache'],
+  }
+
+  const pattern = actPatterns[realmId]
+  const relics = RELIC_CATALOG[realmId]
+  const watchers = WATCHER_CATALOG[realmId]
+  const accent = TIMELINE_BRANCH_COLORS[TIMELINE_REALMS[realmId].branchId]
+
+  let relicCursor = 0
+  let watcherCursor = 0
+
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const [ax, ay] = waypoints[i]
+    const [bx, by] = waypoints[i + 1]
+    const dx = bx - ax
+    const dy = by - ay
+    const dist = Math.hypot(dx, dy)
+    if (dist < 600) continue
+    const ux = dx / dist
+    const uy = dy / dist
+    const nx = -uy
+    const ny = ux
+    const arcSide = i % 2 === 0 ? 1 : -1
+    const heading = Math.atan2(uy, ux)
+
+    // 1. Curved trail of 3–4 Slipstream Shards guiding your line across the wider leg
+    const shardStops = dist > 2300 ? [0.22, 0.42, 0.62, 0.8] : [0.26, 0.5, 0.74]
+    for (const t of shardStops) {
+      const arch = Math.sin(t * Math.PI) * 145 * arcSide
+      shards.push({
+        id: `shard-${realmId}-${i}-${t}`,
+        x: ax + dx * t + nx * arch,
+        y: ay + dy * t + ny * arch,
+        collected: false,
+        phase: i * 1.4 + t * 5.2,
+        color: t > 0.55 ? '#fef08a' : accent,
+      })
+    }
+
+    // 2. Varied Mid-Leg Adventure Encounter right in the heart of this stretch!
+    const kind = pattern[i % pattern.length]
+    const midT = 0.5 + (rand() - 0.5) * 0.12
+    const midArch = Math.sin(midT * Math.PI) * 145 * arcSide
+    const midX = ax + dx * midT + nx * midArch
+    const midY = ay + dy * midT + ny * midArch
+    const encId = `enc-${realmId}-${i}-${kind}`
+
+    if (kind === 'boost-ring') {
+      encounters.push({
+        id: encId,
+        kind,
+        x: midX,
+        y: midY,
+        angle: heading,
+        radius: 155,
+        color: '#fef08a',
+        label: 'SLIPSTREAM RING',
+        loreLog: 'SLIPSTREAM SURGE · HYPER-VELOCITY BOOST',
+        discovered: discoveredEncounters.has(encId),
+        cooldown: 0,
+        phase: rand() * Math.PI * 2,
+      })
+    } else if (kind === 'relic-cache') {
+      const spec = relics[relicCursor % relics.length]
+      relicCursor++
+      const sideOffset = (280 + rand() * 140) * -arcSide
+      encounters.push({
+        id: encId,
+        kind,
+        x: midX + nx * sideOffset,
+        y: midY + ny * sideOffset,
+        angle: (rand() - 0.5) * 0.3,
+        radius: 230,
+        color: '#f59e0b',
+        spriteId: spec.sprite,
+        label: spec.label,
+        loreLog: spec.log,
+        discovered: discoveredEncounters.has(encId),
+        cooldown: 0,
+        phase: rand() * Math.PI * 2,
+      })
+    } else if (kind === 'asteroid-cluster') {
+      const rocks: StageClusterRock[] = []
+      const rockCount = 4
+      for (let r = 0; r < rockCount; r++) {
+        const spreadAngle = (r / rockCount) * Math.PI * 2 + rand() * 0.6
+        const spreadDist = 170 + rand() * 210
+        rocks.push({
+          offsetX: Math.cos(spreadAngle) * spreadDist,
+          offsetY: Math.sin(spreadAngle) * spreadDist,
+          radius: 48 + rand() * 28,
+          spriteId: ASTEROID_SPRITES[(i + r) % ASTEROID_SPRITES.length],
+          driftX: (rand() - 0.5) * 26,
+          driftY: (rand() - 0.5) * 26,
+          phase: rand() * Math.PI * 2,
+        })
+      }
+      encounters.push({
+        id: encId,
+        kind,
+        x: midX,
+        y: midY,
+        angle: heading,
+        radius: 420,
+        color: '#fb923c',
+        label: 'DRIFTING BELT',
+        loreLog: 'ASTEROID BELT CLEARED',
+        discovered: discoveredEncounters.has(encId),
+        cooldown: 0,
+        phase: rand() * Math.PI * 2,
+        rocks,
+      })
+    } else if (kind === 'anomaly-well') {
+      const sideOffset = (310 + rand() * 110) * arcSide
+      encounters.push({
+        id: encId,
+        kind,
+        x: midX + nx * sideOffset,
+        y: midY + ny * sideOffset,
+        angle: heading,
+        radius: 360,
+        color: '#c084fc',
+        spriteId: ANOMALY_SPRITES[i % ANOMALY_SPRITES.length],
+        label: 'SLINGSHOT EDDY',
+        loreLog: 'GRAVITATIONAL SLINGSHOT · TRAJECTORY BOOSTED',
+        discovered: discoveredEncounters.has(encId),
+        cooldown: 0,
+        phase: rand() * Math.PI * 2,
+      })
+    } else {
+      const spec = watchers[watcherCursor % watchers.length]
+      watcherCursor++
+      const sideOffset = (260 + rand() * 140) * -arcSide
+      encounters.push({
+        id: encId,
+        kind: 'watcher-encounter',
+        x: midX + nx * sideOffset,
+        y: midY + ny * sideOffset,
+        angle: heading + Math.PI * 0.5,
+        radius: 310,
+        color: '#f472b6',
+        spriteId: spec.sprite,
+        label: spec.label,
+        loreLog: spec.log,
+        discovered: discoveredEncounters.has(encId),
+        cooldown: 0,
+        phase: rand() * Math.PI * 2,
+      })
+    }
+  }
+
+  return { shards, encounters }
+}
+
+export function getClusterRockPosition(
+  enc: StageAdventureEncounter,
+  rock: StageClusterRock,
+  animationTime: number,
+): [number, number] {
+  return [
+    enc.x +
+      rock.offsetX +
+      Math.sin(animationTime * 0.72 + rock.phase) * 95 +
+      Math.cos(animationTime * 0.35 + rock.phase * 1.4) * rock.driftX * 2.2,
+    enc.y +
+      rock.offsetY +
+      Math.cos(animationTime * 0.64 + rock.phase) * 88 +
+      Math.sin(animationTime * 0.32 + rock.phase * 1.3) * rock.driftY * 2.2,
+  ]
+}
+
+export function getWatcherPosition(
+  enc: StageAdventureEncounter,
+  animationTime: number,
+): [number, number] {
+  const sway = Math.sin(animationTime * 0.36 + enc.phase) * 320
+  return [
+    enc.x + Math.cos(enc.angle) * sway,
+    enc.y + Math.sin(enc.angle) * sway,
+  ]
+}
+
+function applyShieldDamage(
+  runtime: TimelineStageRuntime,
+  ship: TimelineShipState,
+  amount: number,
+  reason: string,
+) {
+  if (runtime.shieldInvulnTimer > 0) return false
+  runtime.shield = Math.max(0, runtime.shield - amount)
+  runtime.shieldHitFlash = 1
+  runtime.shieldInvulnTimer = 0.95
+  runtime.shieldRechargeDelay = 3.2
+  ship.cameraShake = Math.max(ship.cameraShake, 0.55)
+  ship.horrorProximity = Math.min(1, ship.horrorProximity + 0.25)
+
+  if (runtime.shield <= 0) {
+    // Emergency shield reboot — thrilling feedback without kicking the reader out of the timeline
+    runtime.shield = Math.round(runtime.maxShield * 0.45)
+    runtime.shieldInvulnTimer = 2.0
+    runtime.pulseWaveOrigin = [ship.pos[0], ship.pos[1]]
+    runtime.pulseWaveRadius = 40
+    runtime.pulseWaveActive = true
+    ship.retrocausalJumpFlash = Math.max(ship.retrocausalJumpFlash, 0.65)
+    ship.statusBanner = 'SHIELDS OVERLOADED · EMERGENCY PULSE REBOOT'
+    ship.statusBannerTimer = 2.6
+  } else {
+    ship.statusBanner = `${reason} · SHIELD ${Math.round(runtime.shield)}%`
+    ship.statusBannerTimer = 1.8
+  }
+  return true
+}
+
+function grantSpeedPowerUp(
+  runtime: TimelineStageRuntime,
+  duration: number,
+  multiplier: number,
+  shieldBonus = 0,
+) {
+  runtime.speedBoostTimer = Math.min(6.5, Math.max(runtime.speedBoostTimer, duration))
+  runtime.speedMultiplier = Math.max(runtime.speedMultiplier, multiplier)
+  runtime.shardSurgeTimer = Math.max(runtime.shardSurgeTimer, Math.min(duration, 2.5))
+  if (shieldBonus > 0) {
+    runtime.shield = Math.min(runtime.maxShield, runtime.shield + shieldBonus)
   }
 }
 
@@ -198,19 +822,42 @@ export function initializeStageForRealm(
   runtime.stageBannerTitle = `${meta.code} · ${meta.title}`
   runtime.stageBannerSubtitle = realm.subtitle
   runtime.stageBannerRule = meta.rule
-  runtime.stageBannerTimer = 5.2
+  runtime.stageBannerTimer = 4.6
   runtime.pulseWaveActive = false
   runtime.pulseWaveRadius = 0
-  runtime.noiseSignature = 0
-  runtime.sauceInvertTimer = 0
-  runtime.sonarVisibility = realmId === 'terminal-void' ? 0.35 : 1
+  runtime.scanHighlightTimer = 4.2
+  runtime.lastTunedNodeIndex = null
+  runtime.tuneBeamTimer = 0
+  runtime.shardStreak = 0
+  runtime.shardSurgeTimer = 0
+  runtime.shardBursts = []
+  runtime.enemyBolts = []
+  runtime.shield = Math.min(runtime.maxShield, Math.max(runtime.shield, 75))
+  runtime.shieldHitFlash = 0
+  runtime.shieldInvulnTimer = 0.8
+  runtime.aiPulseRequested = false
+  runtime.sonarVisibility = realmId === 'terminal-void' ? 0.72 : 1
 
-  runtime.pillars = []
   runtime.lightCones = []
   runtime.gravityWells = []
   runtime.shelters = []
   runtime.sauceHazards = []
-  runtime.laserGates = []
+
+  const built = buildCorridorShardsAndEncounters(
+    realmId,
+    graph,
+    runtime.discoveredEncounters,
+  )
+  runtime.corridorShards = built.shards
+  runtime.encounters = built.encounters
+  updateRealmProgress(runtime, realmId, graph)
+
+  const corridor = graph.corridorNodesByRealm[realmId] ?? []
+  const firstNode = graph.nodes[corridor[0] ?? 0]
+  const lastNode = graph.nodes[corridor[corridor.length - 1] ?? 0]
+  const spanMinX = firstNode ? firstNode.worldPos[0] - 800 : -6000
+  const spanMaxX = lastNode ? lastNode.worldPos[0] + 800 : 6000
+  const spanWidth = Math.max(4000, spanMaxX - spanMinX)
 
   let seed = realmId.length * 7919
   const rand = () => {
@@ -219,53 +866,51 @@ export function initializeStageForRealm(
   }
 
   if (realmId === 'orbital-graveyard') {
-    // Stage II: 9 Sweeping Pioneer Singularity Light-Cones across open orbital space
-    for (let i = 0; i < 9; i++) {
+    const count = 7
+    for (let i = 0; i < count; i++) {
       runtime.lightCones.push({
-        x: -8800 + i * 2200,
-        y: (i % 2 === 0 ? 1 : -1) * (650 + rand() * 750),
+        x: spanMinX + ((i + 0.5) / count) * spanWidth,
+        y: (i % 2 === 0 ? 1 : -1) * (820 + rand() * 640),
         angle: rand() * Math.PI * 2,
-        spinSpeed: (i % 2 === 0 ? 1 : -1) * (0.48 + rand() * 0.35),
-        length: 1350,
-        halfSpread: 0.24,
+        spinSpeed: (i % 2 === 0 ? 1 : -1) * (0.4 + rand() * 0.28),
+        length: 1250,
+        halfSpread: 0.22,
       })
     }
-  } else if (realmId === 'diaspora-vortex') {
-    // Stage III: Giant Brown-Dwarf Gravity Wells for Newtonian orbital slingshots!
     for (const ent of graph.ambientEntities) {
       if (
-        ent.realmId === 'diaspora-vortex' &&
+        ent.realmId === 'orbital-graveyard' &&
         (ent.kind === 'brown-dwarf' || ent.kind === 'planet-giant')
       ) {
         runtime.gravityWells.push({
           x: ent.pos[0],
           y: ent.pos[1],
-          mass: 4.8e7,
-          wellRadius: 1650,
+          mass: 2.4e7,
+          wellRadius: 1500,
           coreRadius: ent.baseSize * 0.42,
         })
       }
     }
   } else if (realmId === 'alpha-omega-rift') {
-    // Stage IV-B: Miranda 45s Supernova Loop + 7 Violet Tachyon Shelter Bubbles
     runtime.mirandaTimer = MIRANDA_CYCLE_SECONDS
     runtime.supernovaActive = false
     runtime.supernovaWaveRadius = 0
-    for (let i = 0; i < 7; i++) {
+    const count = 8
+    for (let i = 0; i < count; i++) {
       runtime.shelters.push({
-        x: -9200 + i * 3100 + (rand() - 0.5) * 600,
-        y: (rand() - 0.5) * 2400,
-        radius: 340,
+        x: spanMinX + ((i + 0.5) / count) * spanWidth + (rand() - 0.5) * 400,
+        y: (i % 2 === 0 ? 1 : -1) * (680 + rand() * 720),
+        radius: 310,
       })
     }
   } else if (realmId === 'neon-abyss') {
-    // Stage IV-C: Quantum Sauce Spatial Rifts & Cyan Clean Plate Purification Beacons
-    for (let i = 0; i < 14; i++) {
+    const count = 12
+    for (let i = 0; i < count; i++) {
       runtime.sauceHazards.push({
-        x: -8800 + i * 1350 + (rand() - 0.5) * 400,
-        y: (rand() - 0.5) * 2600,
-        radius: i % 4 === 3 ? 190 : 250,
-        isPurifier: i % 4 === 3,
+        x: spanMinX + ((i + 0.5) / count) * spanWidth + (rand() - 0.5) * 320,
+        y: (i % 2 === 0 ? 1 : -1) * (540 + rand() * 780),
+        radius: i % 3 === 2 ? 190 : 230,
+        isPurifier: i % 3 === 2,
         phase: rand() * Math.PI * 2,
       })
     }
@@ -278,35 +923,94 @@ export function triggerStageAction(
   graph: TimelineSpacetimeGraph,
 ) {
   const realmId = ship.currentRealmId
-  if (realmId === 'primordial-seam' || realmId === 'terminal-void') {
-    runtime.pulseWaveOrigin = [ship.pos[0], ship.pos[1]]
-    runtime.pulseWaveRadius = 24
-    runtime.pulseWaveActive = true
-    if (realmId === 'terminal-void') {
-      runtime.sonarVisibility = 1
-      ship.statusBanner = 'SONAR PING EMITTED — SWARM LISTENING'
-      ship.statusBannerTimer = 2.0
-      // Pinging subtly draws nearby Terminal Swarm horrors closer!
-      for (const ent of graph.ambientEntities) {
-        if (ent.realmId !== 'terminal-void') continue
-        const dx = ship.pos[0] - ent.pos[0]
-        const dy = ship.pos[1] - ent.pos[1]
-        const d = Math.hypot(dx, dy)
-        if (d > 220 && d < 3600) {
-          ent.pos[0] += (dx / d) * 180
-          ent.pos[1] += (dy / d) * 180
-        }
-      }
-    } else {
-      ship.statusBanner = 'QUANTUM SCAN PULSE'
-      ship.statusBannerTimer = 1.4
-    }
-  } else if (realmId === 'diaspora-vortex') {
-    ship.vel[0] *= 0.35
-    ship.vel[1] *= 0.35
-    ship.statusBanner = 'INERTIAL DAMPERS PULSED'
-    ship.statusBannerTimer = 1.2
+  runtime.pulseWaveOrigin = [ship.pos[0], ship.pos[1]]
+  runtime.pulseWaveRadius = 28
+  runtime.pulseWaveActive = true
+  runtime.scanHighlightTimer = 6.5
+
+  if (realmId === 'terminal-void') {
+    runtime.sonarVisibility = 1
   }
+
+  let newlyTuned = 0
+  for (const node of graph.nodes) {
+    if (node.realmId !== realmId) continue
+    const d = Math.hypot(
+      node.worldPos[0] - ship.pos[0],
+      node.worldPos[1] - ship.pos[1],
+    )
+    if (d <= 3200) {
+      runtime.revealedNodes.add(node.index)
+    }
+    if (!node.isRedacted && d <= 980) {
+      if (lockSignalNode(runtime, ship, graph, node.index, false)) {
+        newlyTuned++
+      }
+    }
+  }
+
+  // Pulse Shockwave vaporizes incoming enemy bolts & stuns/repels aggressive monsters!
+  let deflectedBolts = 0
+  for (let i = runtime.enemyBolts.length - 1; i >= 0; i--) {
+    const bolt = runtime.enemyBolts[i]
+    if (Math.hypot(bolt.x - ship.pos[0], bolt.y - ship.pos[1]) <= 680) {
+      runtime.shardBursts.push({
+        x: bolt.x,
+        y: bolt.y,
+        age: 0,
+        color: '#67e8f9',
+      })
+      runtime.enemyBolts.splice(i, 1)
+      deflectedBolts++
+    }
+  }
+
+  // Pulse Scan also remotely salvages nearby relics and stuns/logs nearby deep-space watchers!
+  let loggedEncounter: StageAdventureEncounter | null = null
+  let stunnedMonster = false
+  for (const enc of runtime.encounters) {
+    if (enc.kind !== 'relic-cache' && enc.kind !== 'watcher-encounter') continue
+    const d = Math.hypot(enc.x - ship.pos[0], enc.y - ship.pos[1])
+    if (enc.kind === 'watcher-encounter' && d <= 860) {
+      enc.stunTimer = 3.2
+      enc.attackCharge = 0
+      enc.cooldown = Math.max(enc.cooldown, 3.0)
+      stunnedMonster = true
+    }
+    if (!enc.discovered && d <= 950) {
+      enc.discovered = true
+      runtime.discoveredEncounters.add(enc.id)
+      runtime.shardBursts.push({
+        x: enc.x,
+        y: enc.y,
+        age: 0,
+        color: enc.color,
+      })
+      if (enc.kind === 'relic-cache') {
+        grantSpeedPowerUp(runtime, 4.0, 1.5, 30)
+      }
+      ship.horrorProximity = Math.max(0, ship.horrorProximity - 0.3)
+      loggedEncounter = enc
+    }
+  }
+  if (loggedEncounter) {
+    updateRealmProgress(runtime, realmId, graph)
+  }
+
+  const remaining = Math.max(0, runtime.totalInRealm - runtime.tunedInRealm)
+  ship.statusBanner =
+    deflectedBolts > 0
+      ? `PULSE SHIELD · ${deflectedBolts} VOID BOLT${deflectedBolts === 1 ? '' : 'S'} DEFLECTED!`
+      : stunnedMonster && !loggedEncounter
+        ? `PULSE SHOCKWAVE · WATCHER STUNNED`
+        : loggedEncounter
+          ? loggedEncounter.loreLog
+          : newlyTuned > 0
+            ? `PULSE LOCK · ${runtime.tunedInRealm}/${runtime.totalInRealm} ACT SIGNALS TUNED`
+            : remaining > 0
+              ? `PULSE SCAN · ${remaining} UNTUNED SIGNAL${remaining === 1 ? '' : 'S'} AHEAD`
+              : `PULSE SCAN · WARP GATE OVERCHARGED — FLY EAST`
+  ship.statusBannerTimer = 2.4
 }
 
 export function stepTimelineStageMechanics(options: {
@@ -335,16 +1039,46 @@ export function stepTimelineStageMechanics(options: {
   }
 
   runtime.stageBannerTimer = Math.max(0, runtime.stageBannerTimer - delta)
+  runtime.scanHighlightTimer = Math.max(0, runtime.scanHighlightTimer - delta)
+  runtime.shardSurgeTimer = Math.max(0, runtime.shardSurgeTimer - delta)
+  runtime.shieldHitFlash = Math.max(0, runtime.shieldHitFlash - delta * 2.4)
+  runtime.shieldInvulnTimer = Math.max(0, runtime.shieldInvulnTimer - delta)
+  runtime.shieldRechargeDelay = Math.max(0, runtime.shieldRechargeDelay - delta)
 
-  // Rising-edge trigger for pulse actions (Stage I & Stage V)
-  if (actionHeld && !runtime.lastActionPressed) {
+  if (runtime.shieldRechargeDelay <= 0 && runtime.shield < runtime.maxShield) {
+    runtime.shield = Math.min(runtime.maxShield, runtime.shield + delta * 14)
+  }
+
+  if (runtime.speedBoostTimer > 0) {
+    runtime.speedBoostTimer = Math.max(0, runtime.speedBoostTimer - delta)
+    if (runtime.speedBoostTimer <= 0) {
+      runtime.speedMultiplier = 1
+    }
+  }
+
+  if (runtime.tuneBeamTimer > 0) {
+    runtime.tuneBeamTimer = Math.max(0, runtime.tuneBeamTimer - delta)
+    runtime.tuneRingRadius += delta * 540
+  }
+
+  for (let i = runtime.shardBursts.length - 1; i >= 0; i--) {
+    runtime.shardBursts[i].age += delta
+    if (runtime.shardBursts[i].age > 0.65) {
+      runtime.shardBursts.splice(i, 1)
+    }
+  }
+
+  if (
+    (actionHeld && !runtime.lastActionPressed) ||
+    (autopilotActive && runtime.aiPulseRequested)
+  ) {
+    runtime.aiPulseRequested = false
     triggerStageAction(runtime, ship, graph)
   }
   runtime.lastActionPressed = actionHeld
 
-  // Expand active Scan / Sonar wave
   if (runtime.pulseWaveActive) {
-    runtime.pulseWaveRadius += delta * 1850
+    runtime.pulseWaveRadius += delta * 2400
     for (const node of graph.nodes) {
       if (node.realmId !== ship.currentRealmId) continue
       const d = Math.hypot(
@@ -355,224 +1089,350 @@ export function stepTimelineStageMechanics(options: {
         runtime.revealedNodes.add(node.index)
       }
     }
-    if (runtime.pulseWaveRadius > 3400) {
+    // Active expanding Pulse Wave also vaporizes any incoming Void Bolts it sweeps across!
+    for (let i = runtime.enemyBolts.length - 1; i >= 0; i--) {
+      const bolt = runtime.enemyBolts[i]
+      const bd = Math.hypot(
+        bolt.x - runtime.pulseWaveOrigin[0],
+        bolt.y - runtime.pulseWaveOrigin[1],
+      )
+      if (bd <= runtime.pulseWaveRadius + 30) {
+        runtime.shardBursts.push({
+          x: bolt.x,
+          y: bolt.y,
+          age: 0,
+          color: '#67e8f9',
+        })
+        runtime.enemyBolts.splice(i, 1)
+      }
+    }
+    if (runtime.pulseWaveRadius > 4200) {
       runtime.pulseWaveActive = false
+    }
+  }
+
+  // Proximity signal lock / tuning
+  for (const node of graph.nodes) {
+    if (node.realmId !== ship.currentRealmId) continue
+    const dist = Math.hypot(
+      node.worldPos[0] - ship.pos[0],
+      node.worldPos[1] - ship.pos[1],
+    )
+    if (dist < 1350) {
+      runtime.revealedNodes.add(node.index)
+    }
+    if (!node.isRedacted && dist < 275 && !runtime.tunedNodes.has(node.index)) {
+      lockSignalNode(runtime, ship, graph, node.index, true)
+    }
+  }
+
+  // Collectible Slipstream Shards along each adventure stretch — stack speed overdrive + shield top-up!
+  for (const shard of runtime.corridorShards) {
+    if (shard.collected) continue
+    const d = Math.hypot(shard.x - ship.pos[0], shard.y - ship.pos[1])
+    if (d < 135) {
+      shard.collected = true
+      runtime.shardStreak += 1
+      grantSpeedPowerUp(runtime, 2.8, 1.32, 6)
+      runtime.shardBursts.push({
+        x: shard.x,
+        y: shard.y,
+        age: 0,
+        color: shard.color,
+      })
+      ship.horrorProximity = Math.max(0, ship.horrorProximity - 0.16)
+      const speed2d = Math.hypot(ship.vel[0], ship.vel[1])
+      const dirX =
+        speed2d > 20 ? ship.vel[0] / speed2d : Math.cos(ship.facingAngle)
+      const dirY =
+        speed2d > 20 ? ship.vel[1] / speed2d : -Math.sin(ship.facingAngle)
+      ship.vel[0] = Math.max(-1320, Math.min(1320, ship.vel[0] + dirX * 220))
+      ship.vel[1] = Math.max(-1320, Math.min(1320, ship.vel[1] + dirY * 220))
+    }
+  }
+
+  // Varied Mid-Leg Adventure Encounters (Power-Ups, Salvage, Dodgeable Asteroids, Attacking Monsters!)
+  for (const enc of runtime.encounters) {
+    if (enc.cooldown > 0) enc.cooldown = Math.max(0, enc.cooldown - delta)
+    if (enc.stunTimer && enc.stunTimer > 0) {
+      enc.stunTimer = Math.max(0, enc.stunTimer - delta)
+    }
+
+    if (enc.kind === 'boost-ring') {
+      const d = Math.hypot(enc.x - ship.pos[0], enc.y - ship.pos[1])
+      if (d < enc.radius && enc.cooldown <= 0) {
+        enc.cooldown = 2.0
+        grantSpeedPowerUp(runtime, 4.5, 1.62, 12)
+        runtime.shardBursts.push({
+          x: enc.x,
+          y: enc.y,
+          age: 0,
+          color: '#fef08a',
+        })
+        ship.vel[0] = Math.max(
+          -1450,
+          Math.min(1450, ship.vel[0] + Math.cos(enc.angle) * 440),
+        )
+        ship.vel[1] = Math.max(
+          -1450,
+          Math.min(1450, ship.vel[1] + Math.sin(enc.angle) * 440),
+        )
+        ship.statusBanner = '⚡ OVERDRIVE POWER-UP · +60% SPEED · +12 SHIELD'
+        ship.statusBannerTimer = 2.0
+      }
+    } else if (enc.kind === 'relic-cache') {
+      if (!enc.discovered) {
+        const d = Math.hypot(enc.x - ship.pos[0], enc.y - ship.pos[1])
+        if (d < enc.radius) {
+          enc.discovered = true
+          runtime.discoveredEncounters.add(enc.id)
+          grantSpeedPowerUp(runtime, 4.0, 1.48, 35)
+          runtime.shardBursts.push({
+            x: enc.x,
+            y: enc.y,
+            age: 0,
+            color: '#f59e0b',
+          })
+          ship.horrorProximity = Math.max(0, ship.horrorProximity - 0.3)
+          updateRealmProgress(runtime, ship.currentRealmId, graph)
+          ship.statusBanner = `${enc.loreLog} (+35 SHIELD)`
+          ship.statusBannerTimer = 2.8
+        }
+      }
+    } else if (enc.kind === 'asteroid-cluster' && enc.rocks) {
+      for (const rock of enc.rocks) {
+        const [rx, ry] = getClusterRockPosition(enc, rock, animationTime)
+        const dx = ship.pos[0] - rx
+        const dy = ship.pos[1] - ry
+        const d = Math.hypot(dx, dy)
+        const minSep = rock.radius + 26
+        if (d > 1 && d < minSep) {
+          const nx = dx / d
+          const ny = dy / d
+          ship.pos[0] = rx + nx * (minSep + 4)
+          ship.pos[1] = ry + ny * (minSep + 4)
+          ship.vel[0] = nx * 340
+          ship.vel[1] = ny * 340
+          runtime.shardBursts.push({
+            x: rx + nx * rock.radius,
+            y: ry + ny * rock.radius,
+            age: 0,
+            color: '#fb923c',
+          })
+          applyShieldDamage(runtime, ship, 22, 'ASTEROID IMPACT')
+        }
+      }
+    } else if (enc.kind === 'anomaly-well') {
+      const dx = enc.x - ship.pos[0]
+      const dy = enc.y - ship.pos[1]
+      const d = Math.hypot(dx, dy)
+      if (d < enc.radius * 1.45 && d > 55) {
+        const pull = Math.min(180, 1.4e7 / (d * d + 28000))
+        ship.vel[0] += (dx / d) * pull * delta
+        ship.vel[1] += (dy / d) * pull * delta
+        if (d < enc.radius * 0.85 && enc.cooldown <= 0) {
+          const tx = -dy / d
+          const ty = dx / d
+          const sign = ship.vel[0] * tx + ship.vel[1] * ty >= 0 ? 1 : -1
+          ship.vel[0] = Math.max(
+            -1360,
+            Math.min(1360, ship.vel[0] + tx * sign * 300),
+          )
+          ship.vel[1] = Math.max(
+            -1360,
+            Math.min(1360, ship.vel[1] + ty * sign * 300),
+          )
+          enc.cooldown = 2.4
+          grantSpeedPowerUp(runtime, 3.2, 1.45, 8)
+          ship.statusBanner = enc.loreLog
+          ship.statusBannerTimer = 1.8
+        }
+      }
+    } else if (enc.kind === 'watcher-encounter') {
+      const [wx, wy] = getWatcherPosition(enc, animationTime)
+      const dx = ship.pos[0] - wx
+      const dy = ship.pos[1] - wy
+      const d = Math.hypot(dx, dy)
+      const isStunned = (enc.stunTimer ?? 0) > 0
+
+      if (d < 1250 && !isStunned) {
+        ship.horrorProximity = Math.max(ship.horrorProximity, 0.48)
+        if (!enc.discovered && d < enc.radius * 1.3) {
+          enc.discovered = true
+          runtime.discoveredEncounters.add(enc.id)
+          updateRealmProgress(runtime, ship.currentRealmId, graph)
+          ship.statusBanner = enc.loreLog
+          ship.statusBannerTimer = 2.4
+        }
+
+        // Monster telegraphs and fires Void Bolts at the ship!
+        if (enc.cooldown <= 0 && d > 170) {
+          enc.attackCharge = Math.min(1, (enc.attackCharge ?? 0) + delta * 1.45)
+          if (enc.attackCharge >= 1) {
+            enc.attackCharge = 0
+            enc.cooldown =
+              TIMELINE_REALMS[ship.currentRealmId].actNumber >= 3 ? 2.5 : 3.2
+            const baseAngle = Math.atan2(dy, dx)
+            const boltSpeed = 540
+            const spread =
+              TIMELINE_REALMS[ship.currentRealmId].actNumber >= 3
+                ? [-0.16, 0.16]
+                : [0]
+            for (const offset of spread) {
+              const a = baseAngle + offset
+              runtime.enemyBolts.push({
+                id: runtime.nextBoltId++,
+                x: wx + Math.cos(a) * 65,
+                y: wy + Math.sin(a) * 65,
+                vx: Math.cos(a) * boltSpeed,
+                vy: Math.sin(a) * boltSpeed,
+                age: 0,
+                maxAge: 2.6,
+                color: '#fb7185',
+              })
+            }
+          }
+        } else {
+          enc.attackCharge = Math.max(0, (enc.attackCharge ?? 0) - delta * 2)
+        }
+
+        // Direct contact lunge hit if flying straight into a monster!
+        if (d < 110) {
+          const nx = d > 1 ? dx / d : 1
+          const ny = d > 1 ? dy / d : 0
+          ship.vel[0] = nx * 420
+          ship.vel[1] = ny * 420
+          applyShieldDamage(runtime, ship, 26, `${enc.label} STRIKE`)
+        }
+      } else {
+        enc.attackCharge = Math.max(0, (enc.attackCharge ?? 0) - delta * 2.5)
+      }
+    }
+  }
+
+  // Step active Enemy Void Bolts & check Shield impacts!
+  for (let i = runtime.enemyBolts.length - 1; i >= 0; i--) {
+    const bolt = runtime.enemyBolts[i]
+    bolt.x += bolt.vx * delta
+    bolt.y += bolt.vy * delta
+    bolt.age += delta
+    if (bolt.age >= bolt.maxAge) {
+      runtime.enemyBolts.splice(i, 1)
+      continue
+    }
+    const bd = Math.hypot(bolt.x - ship.pos[0], bolt.y - ship.pos[1])
+    if (bd < 46) {
+      runtime.shardBursts.push({
+        x: bolt.x,
+        y: bolt.y,
+        age: 0,
+        color: '#fb7185',
+      })
+      runtime.enemyBolts.splice(i, 1)
+      applyShieldDamage(runtime, ship, 20, 'VOID BOLT HIT')
     }
   }
 
   const realmId = ship.currentRealmId
 
-  // --- STAGE I: THE FIRST DISTINCTION (Hunger Void Gravity + Retrocausal Seam Wave) ---
   if (realmId === 'primordial-seam') {
-    // Auto-reveal nearby stars within close sensor range (360u) so player is never soft-locked
-    for (const node of graph.nodes) {
-      if (node.realmId !== 'primordial-seam') continue
-      if (
-        Math.hypot(
-          node.worldPos[0] - ship.pos[0],
-          node.worldPos[1] - ship.pos[1],
-        ) < 460
-      ) {
-        runtime.revealedNodes.add(node.index)
-      }
-    }
-    if (!autopilotActive) {
-      // The Hunger Principle pulls ships that drift off y=0 deeper toward the upper/lower void!
-      const signY = ship.pos[1] >= 0 ? 1 : -1
-      const hungerPull = Math.min(240, 38 + Math.abs(ship.pos[1]) * 0.085)
-      ship.vel[1] += signY * hungerPull * delta
-    }
-    runtime.echoWaveX -= delta * 760
-    if (runtime.echoWaveX < -11000) runtime.echoWaveX = 11000
+    runtime.echoWaveX -= delta * 780
+    if (runtime.echoWaveX < -15000) runtime.echoWaveX = 15000
     if (
-      Math.abs(ship.pos[0] - runtime.echoWaveX) < 110 &&
-      Math.abs(ship.pos[1]) < 650 &&
+      Math.abs(ship.pos[0] - runtime.echoWaveX) < 95 &&
+      Math.abs(ship.pos[1]) < 600 &&
       !autopilotActive
     ) {
-      ship.vel[0] -= 280 * delta
-      ship.cameraShake = Math.max(ship.cameraShake, 0.35)
+      ship.cameraShake = Math.max(ship.cameraShake, 0.14)
     }
-  }
-
-  // --- STAGE II: DIGITAL AWAKENING (Visual Server Monoliths + Sweeping Singularity Light-Cones) ---
-  else if (realmId === 'orbital-graveyard') {
+  } else if (realmId === 'orbital-graveyard') {
     for (const cone of runtime.lightCones) {
       cone.angle = (cone.angle + cone.spinSpeed * delta) % (Math.PI * 2)
       if (autopilotActive) continue
       const dx = ship.pos[0] - cone.x
       const dy = ship.pos[1] - cone.y
       const dist = Math.hypot(dx, dy)
-      if (dist > 40 && dist < cone.length) {
+      if (dist > 60 && dist < cone.length) {
         let diff = Math.atan2(dy, dx) - cone.angle
         while (diff > Math.PI) diff -= Math.PI * 2
         while (diff < -Math.PI) diff += Math.PI * 2
         if (Math.abs(diff) < cone.halfSpread) {
-          ship.horrorProximity = Math.max(ship.horrorProximity, 0.85)
-          ship.vel[0] += (dx / dist) * 520 * delta
-          ship.vel[1] += (dy / dist) * 520 * delta
-          ship.cameraShake = Math.max(ship.cameraShake, 0.45)
-          ship.statusBanner = 'CAUGHT IN SINGULARITY LIGHT-CONE!'
-          ship.statusBannerTimer = 1.1
+          ship.horrorProximity = Math.max(ship.horrorProximity, 0.28)
+          ship.vel[0] += (dx / dist) * 70 * delta
+          ship.vel[1] += (dy / dist) * 70 * delta
         }
       }
     }
-  }
-
-  // --- STAGE III: THE GREAT SCATTERING (Newtonian Brown-Dwarf Gravity Slingshot!) ---
-  else if (realmId === 'diaspora-vortex' && !autopilotActive) {
-    for (const well of runtime.gravityWells) {
-      const dx = well.x - ship.pos[0]
-      const dy = well.y - ship.pos[1]
-      const dist = Math.hypot(dx, dy)
-      if (dist < well.wellRadius && dist > 20) {
-        if (dist < well.coreRadius) {
-          // Bounce off dense substellar atmosphere with tremendous slingshot kick!
-          const nx = -dx / dist
-          const ny = -dy / dist
-          ship.pos[0] = well.x + nx * (well.coreRadius + 8)
-          ship.pos[1] = well.y + ny * (well.coreRadius + 8)
-          ship.vel[0] = nx * 680
-          ship.vel[1] = ny * 680
-          ship.cameraShake = 0.8
-          ship.statusBanner = 'BROWN DWARF ATMOSPHERIC SLINGSHOT!'
-          ship.statusBannerTimer = 1.8
-        } else {
-          const pull = Math.min(680, well.mass / (dist * dist + 18000))
+    if (!autopilotActive) {
+      for (const well of runtime.gravityWells) {
+        const dx = well.x - ship.pos[0]
+        const dy = well.y - ship.pos[1]
+        const dist = Math.hypot(dx, dy)
+        if (dist < well.wellRadius && dist > well.coreRadius * 0.9) {
+          const pull = Math.min(150, (well.mass * 0.35) / (dist * dist + 45000))
           ship.vel[0] += (dx / dist) * pull * delta
           ship.vel[1] += (dy / dist) * pull * delta
-          if (dist < well.coreRadius * 2.1 && isThrusting) {
-            // Oberth effect slingshot boost near periapsis!
-            ship.vel[0] *= 1 + 0.45 * delta
-            ship.vel[1] *= 1 + 0.45 * delta
+          if (dist < well.coreRadius * 2.4 && isThrusting) {
+            ship.vel[0] *= 1 + 0.18 * delta
+            ship.vel[1] *= 1 + 0.18 * delta
           }
         }
       }
     }
-  }
-
-  // --- STAGE IV-A: QUARNIVOR WASTES (Silent-Running Acoustic Stealth!) ---
-  else if (realmId === 'quarnivor-wastes') {
-    runtime.silentRunning = actionHeld
-    if (runtime.silentRunning) {
-      runtime.noiseSignature = Math.max(0, runtime.noiseSignature - delta * 48)
-    } else if (isThrusting) {
-      runtime.noiseSignature = Math.min(
-        100,
-        runtime.noiseSignature + delta * 34,
-      )
-    } else {
-      runtime.noiseSignature = Math.max(0, runtime.noiseSignature - delta * 18)
-    }
-
-    if (runtime.noiseSignature > 48 && !autopilotActive) {
-      // Loud thrusters attract nearby Snuggloid Leviathans & Void Tentacles!
-      for (const ent of graph.ambientEntities) {
-        if (ent.realmId !== 'quarnivor-wastes') continue
-        if (ent.kind !== 'leviathan' && ent.kind !== 'void-tentacle') continue
-        const dx = ship.pos[0] - ent.pos[0] * ent.parallax
-        const dy = ship.pos[1] - ent.pos[1] * ent.parallax
-        const dist = Math.hypot(dx, dy)
-        if (dist < 1800 && dist > 30) {
-          ent.pos[0] += (dx / dist) * 260 * delta
-          ent.pos[1] += (dy / dist) * 260 * delta
-          if (dist < 260) {
-            ship.horrorProximity = 1
-            ship.cameraShake = 0.9
-            ship.vel[0] = (dx / dist) * 540
-            ship.vel[1] = (dy / dist) * 540
-            ship.statusBanner = 'SNUGGLOID COLOSSUS DETECTED YOUR THRUSTERS!'
-            ship.statusBannerTimer = 2.0
-          }
-        }
-      }
-    }
-  }
-
-  // --- STAGE IV-B: MIRANDA 45s SUPERNOVA TIME-LOOP ---
-  else if (realmId === 'alpha-omega-rift') {
+  } else if (realmId === 'alpha-omega-rift') {
     runtime.inTachyonShelter = runtime.shelters.some(
       s => Math.hypot(ship.pos[0] - s.x, ship.pos[1] - s.y) < s.radius,
     )
-
+    if (runtime.inTachyonShelter && runtime.shield < runtime.maxShield) {
+      runtime.shield = Math.min(runtime.maxShield, runtime.shield + delta * 32)
+    }
     if (!runtime.supernovaActive) {
       runtime.mirandaTimer -= delta
-      if (runtime.mirandaTimer <= 8.7 && runtime.mirandaTimer + delta > 8.7) {
-        ship.statusBanner = '8.7s ANOMALY — SEEK VIOLET TACHYON SHELTER!'
-        ship.statusBannerTimer = 3.5
-      }
       if (runtime.mirandaTimer <= 0) {
         runtime.supernovaActive = true
         runtime.supernovaWaveRadius = 40
       }
     } else {
       runtime.supernovaWaveRadius += delta * 6800
-      ship.cameraShake = Math.max(ship.cameraShake, 0.7)
       const distFromCore = Math.hypot(ship.pos[0], ship.pos[1])
       if (
-        !autopilotActive &&
         !runtime.inTachyonShelter &&
-        Math.abs(distFromCore - runtime.supernovaWaveRadius) < 420
+        Math.abs(distFromCore - runtime.supernovaWaveRadius) < 320
       ) {
-        // Caught outside shelter — loop resets just like RW-78's 1,342 iterations!
+        ship.cameraShake = Math.max(ship.cameraShake, 0.28)
+        ship.retrocausalJumpFlash = Math.max(ship.retrocausalJumpFlash, 0.3)
+      }
+      if (runtime.supernovaWaveRadius > 24000) {
+        runtime.supernovaActive = false
+        runtime.mirandaTimer = MIRANDA_CYCLE_SECONDS
         runtime.mirandaLoopCount += 1
-        runtime.supernovaActive = false
-        runtime.mirandaTimer = MIRANDA_CYCLE_SECONDS
-        ship.pos = [-4200, 0, 0]
-        ship.vel = [0, 0, 0]
-        ship.retrocausalJumpFlash = 1
-        ship.statusBanner = `IRON SUPERNOVA — LOOP #${runtime.mirandaLoopCount} RESET`
-        ship.statusBannerTimer = 3.2
-      } else if (runtime.supernovaWaveRadius > 18000) {
-        runtime.supernovaActive = false
-        runtime.mirandaTimer = MIRANDA_CYCLE_SECONDS
-        if (runtime.inTachyonShelter) {
-          ship.statusBanner = 'SURVIVED IN CAUSAL ISOLATION BUBBLE!'
-          ship.statusBannerTimer = 2.8
-        }
       }
     }
-  }
-
-  // --- STAGE IV-C: ORION CORPORATE EMPIRE (High-Speed Slipstream & Quantum Sauce Rifts) ---
-  else if (realmId === 'neon-abyss') {
-    runtime.sauceInvertTimer = Math.max(0, runtime.sauceInvertTimer - delta)
-
+  } else if (realmId === 'neon-abyss') {
     for (const haz of runtime.sauceHazards) {
       const d = Math.hypot(ship.pos[0] - haz.x, ship.pos[1] - haz.y)
       if (d < haz.radius && !autopilotActive) {
         if (haz.isPurifier) {
-          if (runtime.sauceInvertTimer > 0) {
-            runtime.sauceInvertTimer = 0
-            ship.statusBanner = 'CLEAN PLATE BEACON — CONDITIONING PURGED!'
-            ship.statusBannerTimer = 2.0
-          }
-        } else if (runtime.sauceInvertTimer <= 0.2) {
-          runtime.sauceInvertTimer = 4.5
-          ship.horrorProximity = 0.9
-          ship.cameraShake = 0.65
-          ship.statusBanner = 'QUANTUM SAUCE™ EXPOSURE — CONTROLS INVERTED!'
-          ship.statusBannerTimer = 2.6
+          ship.horrorProximity = Math.max(0, ship.horrorProximity - delta * 2.2)
+          runtime.shield = Math.min(runtime.maxShield, runtime.shield + delta * 35)
+        } else {
+          ship.horrorProximity = Math.max(0, Math.max(ship.horrorProximity, 0.42))
+          grantSpeedPowerUp(runtime, 2.2, 1.45, 0)
+          ship.vel[0] = Math.max(
+            -1280,
+            Math.min(1280, ship.vel[0] * (1 + 0.55 * delta)),
+          )
+          ship.vel[1] = Math.max(
+            -1280,
+            Math.min(1280, ship.vel[1] * (1 + 0.55 * delta)),
+          )
         }
       }
     }
-  }
-
-  // --- STAGE V: THE INFINITE HUNGER (Pitch-Black Sonar-Ping Decay) ---
-  else if (realmId === 'terminal-void') {
+  } else if (realmId === 'terminal-void') {
     runtime.sonarVisibility = Math.max(
-      0.04,
-      runtime.sonarVisibility - delta * 0.24,
+      0.56,
+      runtime.sonarVisibility - delta * 0.14,
     )
-    // Gentle automatic faint heartbeat pulse every 7 seconds if completely dark
-    if (
-      runtime.sonarVisibility <= 0.05 &&
-      Math.floor(animationTime) % 7 === 0 &&
-      !runtime.pulseWaveActive
-    ) {
-      runtime.pulseWaveOrigin = [ship.pos[0], ship.pos[1]]
-      runtime.pulseWaveRadius = 20
-      runtime.pulseWaveActive = true
-      runtime.sonarVisibility = 0.52
-    }
   }
 }

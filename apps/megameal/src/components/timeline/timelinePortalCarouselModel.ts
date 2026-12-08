@@ -201,7 +201,14 @@ export function getEraMarkerColor(eraKey: string) {
 }
 
 export function sortTimelinePortalEvents(events: TimelinePortalEvent[]) {
-  return [...events].sort(
+  const seenSlugs = new Set<string>()
+  const unique = events.filter(event => {
+    if (!event.slug) return true
+    if (seenSlugs.has(event.slug)) return false
+    seenSlugs.add(event.slug)
+    return true
+  })
+  return unique.sort(
     (a, b) => a.year - b.year || a.slug.localeCompare(b.slug),
   )
 }

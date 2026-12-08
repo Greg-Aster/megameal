@@ -528,18 +528,34 @@ export function paintRealmPortalsAndShip(
     stageWidth: number
     stageHeight: number
     animationTime: number
+    gateCharge?: number
+    tunedInRealm?: number
+    totalInRealm?: number
+    shardSurgeActive?: boolean
+    shieldRatio?: number
+    shieldHitFlash?: number
+    shieldInvulnActive?: boolean
+    speedBoostTimer?: number
     projectWorld: (point: Vec3, parallax?: number) => TimelineProjectedWorld
   },
 ) {
-  const { ship, stageWidth, stageHeight, animationTime, projectWorld } = options
+  const {
+    ship,
+    stageWidth,
+    stageHeight,
+    animationTime,
+    gateCharge = 0,
+    tunedInRealm = 0,
+    totalInRealm = 0,
+    shardSurgeActive = false,
+    shieldRatio = 1,
+    shieldHitFlash = 0,
+    shieldInvulnActive = false,
+    speedBoostTimer = 0,
+    projectWorld,
+  } = options
 
-  // 1. Inter-realm Warp Zone Gates & off-screen compass indicators
-  const offscreenWarps: Array<{
-    portal: (typeof graph.portals)[number]
-    projected: TimelineProjectedWorld
-    dist: number
-  }> = []
-
+  // 1. Inter-Act Warp Zone Gates (with live Act Signal Charge progress ring on Forward Gate)
   for (let i = 0; i < graph.portals.length; i++) {
     const portal = graph.portals[i]
     if (portal.fromRealmId !== ship.currentRealmId) continue
@@ -551,17 +567,10 @@ export function paintRealmPortalsAndShip(
 
     if (
       !projected.visible ||
-      Math.abs(projected.ndcX) > 0.96 ||
-      Math.abs(projected.ndcY) > 0.96
+      Math.abs(projected.ndcX) > 1.35 ||
+      Math.abs(projected.ndcY) > 1.35
     ) {
-      offscreenWarps.push({ portal, projected, dist })
-      if (
-        !projected.visible ||
-        Math.abs(projected.ndcX) > 1.35 ||
-        Math.abs(projected.ndcY) > 1.35
-      ) {
-        continue
-      }
+      continue
     }
 
     const sizePx = clampSceneValue(
@@ -571,6 +580,7 @@ export function paintRealmPortalsAndShip(
     )
     const gateRadius = Math.max(sizePx * 0.58, 26)
     const proximity = clampSceneValue(1 - (dist - 220) / 420, 0, 1)
+    const isOvercharged = portal.isForward && gateCharge >= 1
     const px = Math.round(projected.x)
     const py = Math.round(projected.y)
 
@@ -579,18 +589,36 @@ export function paintRealmPortalsAndShip(
     ctx.translate(px, py)
     ctx.globalCompositeOperation = 'lighter'
 
-    if (proximity > 0.02) {
-      ctx.fillStyle = portal.color
-      ctx.globalAlpha = 0.08 + proximity * 0.14
+    if (proximity > 0.02 || isOvercharged) {
+      ctx.fillStyle = isOvercharged ? '#fef08a' : portal.color
+      ctx.globalAlpha =
+        (isOvercharged ? 0.14 : 0.08) + proximity * 0.14
       ctx.beginPath()
       ctx.arc(0, 0, gateRadius * (1 + proximity * 0.12), 0, Math.PI * 2)
       ctx.fill()
     }
 
+    // Live Act Charge Progress Arc around Forward Warp Gate
+    if (portal.isForward && totalInRealm > 0 && gateCharge > 0) {
+      ctx.strokeStyle = isOvercharged ? '#fef08a' : '#67e8f9'
+      ctx.lineWidth = isOvercharged ? 3 : 2.2
+      ctx.globalAlpha = isOvercharged ? 0.95 : 0.78
+      ctx.setLineDash([])
+      ctx.beginPath()
+      ctx.arc(
+        0,
+        0,
+        Math.round(gateRadius + 6),
+        -Math.PI * 0.5,
+        -Math.PI * 0.5 + Math.PI * 2 * Math.min(1, gateCharge),
+      )
+      ctx.stroke()
+    }
+
     ctx.rotate(animationTime * (portal.isRetrocausal ? 0.3 : -0.25))
-    ctx.strokeStyle = portal.color
-    ctx.lineWidth = proximity > 0.2 ? 2 : 1.35
-    ctx.globalAlpha = 0.56 + proximity * 0.36
+    ctx.strokeStyle = isOvercharged ? '#fef08a' : portal.color
+    ctx.lineWidth = proximity > 0.2 || isOvercharged ? 2 : 1.35
+    ctx.globalAlpha = 0.58 + proximity * 0.36
     ctx.setLineDash(portal.isRetrocausal ? [6, 4] : [8, 5])
     ctx.beginPath()
     ctx.arc(0, 0, Math.round(gateRadius), 0, Math.PI * 2)
@@ -611,7 +639,7 @@ export function paintRealmPortalsAndShip(
     }
     ctx.restore()
 
-    // Inner rotating animated vortex rift core (alternating emerald & blue debris rifts)
+    // Inner rotating animated vortex rift core
     ctx.save()
     ctx.translate(px, py)
     ctx.rotate(animationTime * (portal.isRetrocausal ? -0.45 : 0.35))
@@ -641,95 +669,27 @@ export function paintRealmPortalsAndShip(
     ctx.save()
     ctx.textAlign = 'center'
     ctx.font = 'bold 7.5px monospace'
-    ctx.fillStyle = proximity > 0.35 ? '#fef08a' : '#cbd5e1'
-    ctx.globalAlpha = 0.76 + proximity * 0.24
-    ctx.fillText(
-      proximity > 0.35 ? 'WARP LOCK · FLY IN' : 'WARP ZONE',
-      px,
-      Math.round(py + gateRadius + 11),
-    )
+    ctx.fillStyle =
+      isOvercharged || proximity > 0.35 ? '#fef08a' : '#cbd5e1'
+    ctx.globalAlpha = 0.78 + proximity * 0.22
+    const topCaption =
+      proximity > 0.35
+        ? 'WARP LOCK · FLY IN'
+        : isOvercharged
+          ? 'OVERCHARGED · FLY IN'
+          : portal.isForward && totalInRealm > 0
+            ? `WARP GATE · ${tunedInRealm}/${totalInRealm} TUNED`
+            : 'RETURN WARP'
+    ctx.fillText(topCaption, px, Math.round(py + gateRadius + 13))
     ctx.font = 'bold 9px monospace'
-    ctx.fillStyle = portal.color
-    ctx.globalAlpha = 0.92
+    ctx.fillStyle = isOvercharged ? '#fef08a' : portal.color
+    ctx.globalAlpha = 0.94
     ctx.fillText(
       `◊ ${portal.label}`,
       px,
-      Math.round(py + gateRadius + 22),
+      Math.round(py + gateRadius + 24),
     )
     ctx.restore()
-  }
-
-  // Quiet off-screen edge compass pointers for up to 3 nearest Warp Zones in this realm
-  if (offscreenWarps.length > 0 && stageWidth > 220 && stageHeight > 180) {
-    offscreenWarps.sort((a, b) => a.dist - b.dist)
-    const cx = stageWidth * 0.5
-    const cy = stageHeight * 0.5
-    const padX = 28
-    const padTop = 52
-    const padBottom = 86
-    const maxW = Math.max(40, cx - padX)
-    const maxHTop = Math.max(30, cy - padTop)
-    const maxHBot = Math.max(30, stageHeight - padBottom - cy)
-
-    const limit = Math.min(3, offscreenWarps.length)
-    for (let i = 0; i < limit; i++) {
-      const { portal, projected, dist } = offscreenWarps[i]
-      const dx = projected.x - cx
-      const dy = projected.y - cy
-      const len = Math.hypot(dx, dy)
-      if (len < 1) continue
-      const ux = dx / len
-      const uy = dy / len
-
-      const scaleX = Math.abs(ux) > 1e-4 ? maxW / Math.abs(ux) : Infinity
-      const scaleY =
-        Math.abs(uy) > 1e-4
-          ? (uy < 0 ? maxHTop : maxHBot) / Math.abs(uy)
-          : Infinity
-      const edgeScale = Math.min(scaleX, scaleY)
-      const ex = cx + ux * edgeScale
-      const ey = cy + uy * edgeScale
-      const angle = Math.atan2(uy, ux)
-
-      ctx.save()
-      ctx.translate(Math.round(ex), Math.round(ey))
-      ctx.rotate(angle)
-      ctx.fillStyle = portal.color
-      ctx.globalAlpha = 0.85
-      ctx.beginPath()
-      ctx.moveTo(7, 0)
-      ctx.lineTo(-4, -4.5)
-      ctx.lineTo(-2, 0)
-      ctx.lineTo(-4, 4.5)
-      ctx.closePath()
-      ctx.fill()
-      ctx.restore()
-
-      // Short destination label tucked neatly inside the viewport margin
-      const shortLabel = portal.label.replace(/^WARP\s*→\s*/i, '').trim()
-      const distAu = Math.round(dist / 10)
-      const alignRight = ux > 0.35
-      const alignLeft = ux < -0.35
-      const labelX = alignRight
-        ? ex - 12
-        : alignLeft
-          ? ex + 12
-          : clampSceneValue(ex, 78, stageWidth - 78)
-      const labelY =
-        uy < -0.35
-          ? ey + 14
-          : uy > 0.35
-            ? ey - 10
-            : ey + 3
-
-      ctx.save()
-      ctx.font = 'bold 8px monospace'
-      ctx.textAlign = alignRight ? 'right' : alignLeft ? 'left' : 'center'
-      ctx.fillStyle = portal.color
-      ctx.globalAlpha = 0.8
-      ctx.fillText(`${shortLabel} ${distAu}AU`, Math.round(labelX), Math.round(labelY))
-      ctx.restore()
-    }
   }
 
   // 2. Animated 16-bit Survey Interceptor Vessel in 2D sidescroller & fault-line modes
@@ -739,10 +699,62 @@ export function paintRealmPortalsAndShip(
     const shipSize = 54
     const thrustTime =
       ship.speed > 28
-        ? animationTime * (ship.speed > 550 ? 1.85 : 1.15)
+        ? animationTime * (ship.speed > 550 || shardSurgeActive ? 1.95 : 1.15)
         : 0
     ctx.save()
     ctx.translate(cx, cy)
+
+    // Ship Energy Shield Bubble (shimmers softly, flashes rose/gold on impact)
+    if (shieldRatio > 0 || shieldHitFlash > 0) {
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      const shieldColor =
+        shieldHitFlash > 0.15
+          ? '#fb7185'
+          : shieldRatio < 0.35
+            ? '#f59e0b'
+            : '#67e8f9'
+      const bubbleR = 31 + shieldHitFlash * 5
+      ctx.strokeStyle = shieldColor
+      ctx.lineWidth = shieldHitFlash > 0.15 ? 2.4 : 1.2
+      ctx.globalAlpha =
+        shieldHitFlash > 0.15
+          ? 0.35 + shieldHitFlash * 0.55
+          : shieldInvulnActive
+            ? 0.45 + Math.sin(animationTime * 28) * 0.25
+            : 0.18 + shieldRatio * 0.16
+      ctx.beginPath()
+      ctx.arc(0, 0, Math.round(bubbleR), 0, Math.PI * 2)
+      ctx.stroke()
+      if (shieldHitFlash > 0.1) {
+        ctx.fillStyle = shieldColor
+        ctx.globalAlpha = shieldHitFlash * 0.22
+        ctx.fill()
+      }
+      ctx.restore()
+    }
+
+    // Active Speed Power-Up Overdrive aura + slipstream trail
+    if (shardSurgeActive || speedBoostTimer > 0) {
+      ctx.save()
+      ctx.rotate(ship.facingAngle)
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.strokeStyle = '#fef08a'
+      ctx.lineWidth = 1.8
+      ctx.globalAlpha = 0.62
+      ctx.beginPath()
+      ctx.moveTo(-18, -10)
+      ctx.lineTo(-42 - Math.sin(animationTime * 22) * 8, 0)
+      ctx.lineTo(-18, 10)
+      ctx.stroke()
+      ctx.strokeStyle = '#67e8f9'
+      ctx.lineWidth = 1.2
+      ctx.globalAlpha = 0.48
+      ctx.beginPath()
+      ctx.arc(0, 0, 26 + Math.sin(animationTime * 16) * 3, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+    }
     ctx.rotate(ship.facingAngle)
     ctx.globalCompositeOperation = 'source-over'
     ctx.globalAlpha = 0.98
