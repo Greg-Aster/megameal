@@ -51,7 +51,7 @@ async function encodeSprite(rgba, width, height, fragmentCount = 0) {
     const rgb = quantized.readUIntBE(offset, 3)
     if (!slots.has(rgb)) {
       const slot = slots.size + 1
-      if (slot >= colors) throw new Error(`Palette overflow in ${file}`)
+      if (slot >= colors) throw new Error('Palette overflow in portal sprite')
       palette.writeUIntBE(rgb, slot * 4, 3)
       palette[slot * 4 + 3] = 255
       slots.set(rgb, slot)
@@ -99,14 +99,14 @@ async function encodeSprite(rgba, width, height, fragmentCount = 0) {
 async function encodeLogo(file) {
   const rgba = await sharp(asset('assets/sprites/sprite-rest/' + file))
     .extract({ left, top, width: cropWidth, height: cropHeight })
-    .resize(width, height, { fit: 'contain', background: '#000' })
+    .resize(width, height, {
+      fit: 'contain',
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    })
     .ensureAlpha()
     .raw()
     .toBuffer()
 
-  for (let i = 0; i < rgba.length; i += 4) {
-    rgba[i + 3] = Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) > 16 ? 255 : 0
-  }
   return encodeSprite(rgba, width, height, frames)
 }
 

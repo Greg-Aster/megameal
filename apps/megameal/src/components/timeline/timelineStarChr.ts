@@ -1,18 +1,526 @@
+import { url } from '../../utils/url-utils'
 import {
   type PortalChrFaultSettings,
   defaultPortalChrFaultSettings,
   portalChrTileRows,
 } from '../home/homeIntroChrSettings'
-import type { TimelineBodyType } from './timelineSpacetimeGraph'
+import type {
+  TimelineAmbientEntity,
+  TimelineBodyType,
+  TimelineSpacetimeNode,
+} from './timelineSpacetimeGraph'
 
 export type TimelineStarTextureVariant = 0 | 1 | 2 | 3
 export type TimelineChrSpriteKey = TimelineBodyType | 'player-ship'
 
+export type TimelineAnimatedSpriteId =
+  | 'planet-canyon'
+  | 'planet-terran'
+  | 'planet-volcanic'
+  | 'planet-ringed'
+  | 'planet-ice'
+  | 'planet-storm'
+  | 'landmark-diner'
+  | 'landmark-ouroboros'
+  | 'landmark-ecumenopolis'
+  | 'landmark-quarry'
+  | 'landmark-void-manta'
+  | 'landmark-burger-train'
+  | 'singularity-horizon'
+  | 'singularity-vortex'
+  | 'singularity-binary'
+  | 'singularity-tilted'
+  | 'singularity-debris'
+  | 'singularity-quasar'
+  | 'horror-eye-ring'
+  | 'horror-jellyfish'
+  | 'horror-nautilus'
+  | 'horror-manta'
+  | 'horror-worm'
+  | 'horror-dreadnought'
+  | 'derelict-fighter'
+  | 'derelict-freighter'
+  | 'derelict-crescent'
+  | 'derelict-satellite'
+  | 'derelict-gantry'
+  | 'derelict-cruiser'
+  | 'asteroid-crater'
+  | 'asteroid-crystal'
+  | 'asteroid-comet'
+  | 'asteroid-magma'
+  | 'asteroid-shard'
+  | 'asteroid-sponge'
+  | 'player-ship'
+  | 'redacted-monolith'
+  | 'stage-tachyon-shelter'
+  | 'stage-sauce-rift'
+  | 'stage-purifier-beacon'
+
+type AnimatedSpriteMeta = {
+  src: string
+  frames: number
+  frameSize: number
+  fps: number
+  /** Slight visual scale multiplier for wide/tall silhouettes */
+  scaleBoost?: number
+}
+
+const ANIMATED_FRAME_SIZE = 192
+const ANIMATED_FRAME_COUNT = 4
+
+export const TIMELINE_ANIMATED_SPRITES: Record<
+  TimelineAnimatedSpriteId,
+  AnimatedSpriteMeta
+> = {
+  'planet-canyon': {
+    src: '/assets/sprites/timeline/planet-canyon.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 3.2,
+  },
+  'planet-terran': {
+    src: '/assets/sprites/timeline/planet-terran.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 3.2,
+  },
+  'planet-volcanic': {
+    src: '/assets/sprites/timeline/planet-volcanic.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.2,
+  },
+  'planet-ringed': {
+    src: '/assets/sprites/timeline/planet-ringed.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 3.6,
+    scaleBoost: 1.12,
+  },
+  'planet-ice': {
+    src: '/assets/sprites/timeline/planet-ice.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 3.4,
+  },
+  'planet-storm': {
+    src: '/assets/sprites/timeline/planet-storm.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 3.8,
+  },
+  'landmark-diner': {
+    src: '/assets/sprites/timeline/landmark-diner.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.8,
+    scaleBoost: 1.14,
+  },
+  'landmark-ouroboros': {
+    src: '/assets/sprites/timeline/landmark-ouroboros.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.2,
+    scaleBoost: 1.16,
+  },
+  'landmark-ecumenopolis': {
+    src: '/assets/sprites/timeline/landmark-ecumenopolis.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.4,
+    scaleBoost: 1.08,
+  },
+  'landmark-quarry': {
+    src: '/assets/sprites/timeline/landmark-quarry.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.6,
+    scaleBoost: 1.06,
+  },
+  'landmark-void-manta': {
+    src: '/assets/sprites/timeline/landmark-void-manta.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.4,
+    scaleBoost: 1.18,
+  },
+  'landmark-burger-train': {
+    src: '/assets/sprites/timeline/landmark-burger-train.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.0,
+    scaleBoost: 1.18,
+  },
+  'singularity-horizon': {
+    src: '/assets/sprites/timeline/singularity-horizon.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.4,
+    scaleBoost: 1.14,
+  },
+  'singularity-vortex': {
+    src: '/assets/sprites/timeline/singularity-vortex.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 6.2,
+    scaleBoost: 1.06,
+  },
+  'singularity-binary': {
+    src: '/assets/sprites/timeline/singularity-binary.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.6,
+    scaleBoost: 1.16,
+  },
+  'singularity-tilted': {
+    src: '/assets/sprites/timeline/singularity-tilted.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.2,
+    scaleBoost: 1.14,
+  },
+  'singularity-debris': {
+    src: '/assets/sprites/timeline/singularity-debris.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.4,
+    scaleBoost: 1.1,
+  },
+  'singularity-quasar': {
+    src: '/assets/sprites/timeline/singularity-quasar.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 6.0,
+    scaleBoost: 1.14,
+  },
+  'horror-eye-ring': {
+    src: '/assets/sprites/timeline/horror-eye-ring.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.8,
+    scaleBoost: 1.08,
+  },
+  'horror-jellyfish': {
+    src: '/assets/sprites/timeline/horror-jellyfish.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.0,
+    scaleBoost: 1.12,
+  },
+  'horror-nautilus': {
+    src: '/assets/sprites/timeline/horror-nautilus.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.2,
+    scaleBoost: 1.08,
+  },
+  'horror-manta': {
+    src: '/assets/sprites/timeline/horror-manta.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.6,
+    scaleBoost: 1.14,
+  },
+  'horror-worm': {
+    src: '/assets/sprites/timeline/horror-worm.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.4,
+    scaleBoost: 1.14,
+  },
+  'horror-dreadnought': {
+    src: '/assets/sprites/timeline/horror-dreadnought.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.8,
+    scaleBoost: 1.14,
+  },
+  'derelict-fighter': {
+    src: '/assets/sprites/timeline/derelict-fighter.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.8,
+    scaleBoost: 1.08,
+  },
+  'derelict-freighter': {
+    src: '/assets/sprites/timeline/derelict-freighter.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.4,
+    scaleBoost: 1.12,
+  },
+  'derelict-crescent': {
+    src: '/assets/sprites/timeline/derelict-crescent.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.0,
+    scaleBoost: 1.1,
+  },
+  'derelict-satellite': {
+    src: '/assets/sprites/timeline/derelict-satellite.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.6,
+    scaleBoost: 1.06,
+  },
+  'derelict-gantry': {
+    src: '/assets/sprites/timeline/derelict-gantry.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.2,
+    scaleBoost: 1.08,
+  },
+  'derelict-cruiser': {
+    src: '/assets/sprites/timeline/derelict-cruiser.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.6,
+    scaleBoost: 1.12,
+  },
+  'asteroid-crater': {
+    src: '/assets/sprites/timeline/asteroid-crater.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 3.4,
+  },
+  'asteroid-crystal': {
+    src: '/assets/sprites/timeline/asteroid-crystal.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.8,
+  },
+  'asteroid-comet': {
+    src: '/assets/sprites/timeline/asteroid-comet.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.8,
+    scaleBoost: 1.08,
+  },
+  'asteroid-magma': {
+    src: '/assets/sprites/timeline/asteroid-magma.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.6,
+  },
+  'asteroid-shard': {
+    src: '/assets/sprites/timeline/asteroid-shard.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 4.4,
+    scaleBoost: 1.08,
+  },
+  'asteroid-sponge': {
+    src: '/assets/sprites/timeline/asteroid-sponge.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 3.6,
+  },
+  'player-ship': {
+    src: '/assets/sprites/timeline/player-ship.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 9.0,
+  },
+  'redacted-monolith': {
+    src: '/assets/sprites/timeline/redacted-monolith.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 6.4,
+    scaleBoost: 1.06,
+  },
+  'stage-tachyon-shelter': {
+    src: '/assets/sprites/timeline/stage-tachyon-shelter.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.0,
+  },
+  'stage-sauce-rift': {
+    src: '/assets/sprites/timeline/stage-sauce-rift.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.8,
+  },
+  'stage-purifier-beacon': {
+    src: '/assets/sprites/timeline/stage-purifier-beacon.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 5.4,
+  },
+}
+
+const BODY_TYPE_SPRITE_POOLS: Record<
+  TimelineBodyType,
+  readonly TimelineAnimatedSpriteId[]
+> = {
+  planet: [
+    'planet-terran',
+    'planet-canyon',
+    'planet-volcanic',
+    'planet-ice',
+    'planet-storm',
+    'landmark-quarry',
+  ],
+  'planet-giant': [
+    'planet-ringed',
+    'planet-storm',
+    'landmark-ecumenopolis',
+    'planet-canyon',
+    'planet-terran',
+  ],
+  'brown-dwarf': [
+    'planet-volcanic',
+    'asteroid-magma',
+    'asteroid-crater',
+    'asteroid-sponge',
+    'landmark-quarry',
+  ],
+  citadel: [
+    'landmark-ecumenopolis',
+    'landmark-diner',
+    'landmark-burger-train',
+    'derelict-gantry',
+  ],
+  derelict: [
+    'derelict-fighter',
+    'derelict-freighter',
+    'derelict-crescent',
+    'derelict-satellite',
+    'derelict-gantry',
+    'derelict-cruiser',
+  ],
+  beacon: [
+    'asteroid-crystal',
+    'asteroid-comet',
+    'asteroid-crater',
+    'asteroid-magma',
+    'asteroid-shard',
+    'asteroid-sponge',
+  ],
+  singularity: [
+    'singularity-quasar',
+    'singularity-horizon',
+    'singularity-binary',
+    'singularity-tilted',
+  ],
+  'black-hole': [
+    'singularity-horizon',
+    'singularity-tilted',
+    'singularity-binary',
+    'singularity-debris',
+  ],
+  nebula: [
+    'singularity-vortex',
+    'singularity-debris',
+    'singularity-quasar',
+    'planet-storm',
+  ],
+  'spiral-rift': ['singularity-vortex', 'singularity-debris'],
+  leviathan: [
+    'landmark-void-manta',
+    'horror-manta',
+    'horror-worm',
+    'horror-dreadnought',
+    'horror-jellyfish',
+    'horror-nautilus',
+  ],
+  'void-tentacle': [
+    'landmark-ouroboros',
+    'horror-eye-ring',
+    'horror-worm',
+    'horror-dreadnought',
+    'horror-nautilus',
+    'horror-jellyfish',
+  ],
+  redacted: ['redacted-monolith'],
+}
+
+function hashSpriteSeed(input: string): number {
+  let h = 2166136261
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+export function resolveNodeAnimatedSpriteId(
+  node: TimelineSpacetimeNode,
+): TimelineAnimatedSpriteId {
+  if (node.isRedacted || node.bodyType === 'redacted') {
+    return 'redacted-monolith'
+  }
+  const slug = node.id.toLowerCase()
+  if (
+    slug.includes('corporate-empire') ||
+    slug.includes('mega-meal-explained')
+  ) {
+    return 'landmark-ecumenopolis'
+  }
+  if (
+    slug.includes('null-cube-canteen') ||
+    slug.includes('meat-cake') ||
+    slug.includes('cookbook')
+  ) {
+    return 'landmark-diner'
+  }
+  if (slug.includes('sad-snax') || slug.includes('the-dip')) {
+    return 'landmark-burger-train'
+  }
+  if (slug.includes('spork-uprising') || slug.includes('zelephant')) {
+    return 'landmark-quarry'
+  }
+  if (slug.includes('snuggaliod-emergence')) {
+    return 'landmark-void-manta'
+  }
+  if (slug.includes('end-of-time')) {
+    return 'landmark-ouroboros'
+  }
+  if (
+    slug.includes('singularity-battle') ||
+    slug.includes('competing-singularities')
+  ) {
+    return 'singularity-binary'
+  }
+  if (slug.includes('quantum-time-travel') || slug === 'timeline') {
+    return 'singularity-quasar'
+  }
+  if (slug.includes('the-miranda-incident')) {
+    return 'singularity-vortex'
+  }
+  if (slug.includes('the-first-singularities')) {
+    return 'singularity-horizon'
+  }
+  if (slug.includes('scattering-and-silence')) {
+    return 'planet-ringed'
+  }
+  if (slug.includes('the-forgotten-masses')) {
+    return 'planet-terran'
+  }
+  if (slug.includes('digital-awakening')) {
+    return 'planet-ice'
+  }
+  if (slug.includes('metadata-sentience')) {
+    return 'derelict-gantry'
+  }
+  if (slug.includes('puppy-rescue-rations')) {
+    return 'derelict-satellite'
+  }
+
+  const pool = BODY_TYPE_SPRITE_POOLS[node.bodyType]
+  if (!pool || pool.length === 0) return 'planet-terran'
+  return pool[hashSpriteSeed(`${node.id}:${node.index}`) % pool.length]
+}
+
+export function resolveAmbientAnimatedSpriteId(
+  ent: TimelineAmbientEntity,
+): TimelineAnimatedSpriteId {
+  const pool = BODY_TYPE_SPRITE_POOLS[ent.kind]
+  return pool[hashSpriteSeed(ent.id) % pool.length]
+}
+
 export const timelineStarTextureVariantCount = 4
 
 const tileSize = 8
-// High-resolution 128x128 2D CHR sprites (16x16 grid of 8x8 4-bitplane tiles)
-// so colossal planets, brown dwarfs, and lurking space horrors render huge & crisp!
 const spriteSize = 128
 const tilesPerEdge = spriteSize / tileSize
 const planes = 4
@@ -22,22 +530,11 @@ const fragmentCount = 8
 const fragmentBankBytes = fragmentCount * tileBytes
 const maxDecodeCacheEntries = 56
 
-const SPRITE_KEYS: readonly TimelineChrSpriteKey[] = [
-  'singularity',
-  'planet',
-  'planet-giant',
-  'brown-dwarf',
-  'nebula',
-  'black-hole',
-  'citadel',
-  'derelict',
-  'beacon',
-  'redacted',
-  'leviathan',
-  'void-tentacle',
-  'spiral-rift',
-  'player-ship',
-]
+const CHR_FALLBACK_KEYS: readonly (
+  | 'player-ship'
+  | 'redacted'
+  | 'fallback-orb'
+)[] = ['player-ship', 'redacted', 'fallback-orb']
 
 function packRgba(r: number, g: number, b: number, a: number): number {
   return (
@@ -104,7 +601,6 @@ function buildTintedPalette(
     const base = out[i - 8]
     const a = (base >>> 24) & 0xff
     if (a === 0) {
-      // Keep transparent background pixels clear so byte faults never bloom into huge boxes outside the planet
       out[i] = 0
     } else {
       const r = (base & 0xff) ^ 0x44
@@ -142,7 +638,9 @@ function encodeIndicesToTiles(
   return tiles
 }
 
-function rasterizeSprite128(kind: TimelineChrSpriteKey): Uint8Array {
+function rasterizeChrSprite128(
+  kind: 'player-ship' | 'redacted' | 'fallback-orb',
+): Uint8Array {
   const indices = new Uint8Array(spriteSize * spriteSize)
   const center = spriteSize / 2 - 0.5
 
@@ -151,233 +649,9 @@ function rasterizeSprite128(kind: TimelineChrSpriteKey): Uint8Array {
       const dx = x - center
       const dy = y - center
       const dist = Math.hypot(dx, dy)
-      const angle = Math.atan2(dy, dx)
-      const bayer = ((x & 1) ^ (y & 1)) * 0.5 + ((x >> 1) & 1) * 0.25
       let colorIndex = 0
 
-      if (kind === 'brown-dwarf') {
-        // Colossal brooding Brown Dwarf: heavy dark mass, turbulent storms & dim ember cracks
-        const rWorld = 48
-        if (dist <= rWorld) {
-          const nx = dx / rWorld
-          const ny = dy / rWorld
-          const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))
-          const light = nx * -0.62 + ny * -0.35 + nz * 0.52
-          const warp = Math.sin(nx * 5.2 + ny * 3.1) * 2.8
-          const band = Math.sin((dy + warp) * 0.28) + Math.cos(dx * 0.14) * 0.4
-          const stormSpot = Math.hypot((dx + 14) * 0.7, (dy - 8) * 1.2) < 9.5
-          // Faint thermal fissures glowing in the night side
-          const thermalCrack =
-            light < -0.05 &&
-            Math.abs(Math.sin(dx * 0.24 + Math.cos(dy * 0.19) * 2.2)) < 0.09
-          if (thermalCrack) {
-            colorIndex = 4
-          } else if (stormSpot && light > -0.1) {
-            colorIndex = dist < 44 ? 5 : 4
-          } else if (light > 0.52) {
-            colorIndex = band > 0.1 ? 5 : 4
-          } else if (light > 0.18) {
-            colorIndex = band > 0 ? 4 : 3
-          } else if (light > -0.14) {
-            colorIndex = light + bayer * 0.28 > 0.02 ? 3 : 2
-          } else if (light > -0.36) {
-            colorIndex = light + bayer * 0.22 > -0.25 ? 2 : 6
-          } else {
-            colorIndex = 6 // vast pitch-dark night hemisphere
-          }
-          // Subtle crimson/amber atmospheric limb
-          if (dist > rWorld - 2.2 && light > -0.15) colorIndex = 5
-        } else if (Math.abs(dist - 55) < 1.1 && (x + y) % 3 === 0) {
-          // Subtle gravitational lensing arc around brown dwarf (Silent Ones lore!)
-          colorIndex = 1
-        }
-      } else if (kind === 'planet-giant' || kind === 'planet') {
-        const hasRing = kind === 'planet-giant'
-        const rWorld = hasRing ? 38 : 44
-        const ringY = dy * 2.9 + dx * 0.56
-        const ringDist = Math.hypot(dx, ringY)
-        const onRing =
-          hasRing &&
-          ringDist > 45 &&
-          ringDist < 61 &&
-          Math.abs(ringDist - 53.5) > 1.8
-
-        if (dist <= rWorld) {
-          const nx = dx / rWorld
-          const ny = dy / rWorld
-          const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))
-          const light = nx * -0.58 + ny * -0.4 + nz * 0.62
-          const continent =
-            Math.sin(nx * 4.4 + 0.8) * Math.cos(ny * 4.1 - 0.5) +
-            Math.sin((nx + ny) * 7.2) * 0.35
-          if (light > 0.62) {
-            colorIndex = continent > 0.15 ? 5 : 4
-          } else if (light > 0.22) {
-            colorIndex = continent > 0.05 ? 4 : 3
-          } else if (light > -0.15) {
-            colorIndex = light + bayer * 0.25 > 0.02 ? 3 : 2
-          } else {
-            colorIndex = 6
-          }
-          if (dist > rWorld - 2.2 && light > -0.2) {
-            colorIndex = light > 0.4 ? 7 : 5
-          }
-        } else if (dist < rWorld + 4) {
-          colorIndex = 1
-        }
-        if (onRing && (dy > 0 || dist > rWorld)) {
-          colorIndex = ringDist > 56 ? 5 : ringDist > 50 ? 4 : 3
-        }
-      } else if (kind === 'leviathan') {
-        // Colossal Deep-Space Horror: serpentine silhouette, glowing eyes & abyssal maw tendrils
-        const spineY = Math.sin(dx * 0.085) * 14 - 4
-        const bodyThick = Math.max(0, 22 - Math.abs(dx + 6) * 0.36)
-        const dySpine = dy - spineY
-        const inCarapace = Math.abs(dx) < 54 && Math.abs(dySpine) < bodyThick
-        // Jagged dorsal spines
-        const dorsal =
-          dySpine < -bodyThick + 4 &&
-          dySpine > -bodyThick - 11 &&
-          Math.abs(((dx + 64) % 14) - 7) < 3.2 &&
-          Math.abs(dx) < 46
-        // Trailing abyssal tendrils hanging into the dark below
-        const tendrilWave = Math.sin(dy * 0.18 + dx * 0.1) * 4
-        const inTendril =
-          dy > spineY + bodyThick * 0.6 &&
-          dy < 58 &&
-          Math.abs(((dx + tendrilWave + 64) % 15) - 7.5) <
-            Math.max(0.8, 3.2 - (dy - spineY) * 0.045) &&
-          Math.abs(dx) < 42
-
-        // Cluster of staring bioluminescent eyes near the head (left-front)
-        const eye1 = Math.hypot(dx + 24, dySpine + 3) < 3.4
-        const eye2 = Math.hypot(dx + 15, dySpine - 4) < 2.6
-        const eye3 = Math.hypot(dx + 31, dySpine - 5) < 2.3
-        const eye4 = Math.hypot(dx + 18, dySpine + 6) < 2.1
-
-        if (eye1 || eye2 || eye3 || eye4) {
-          colorIndex = 7
-        } else if (inCarapace || dorsal) {
-          const rim = Math.abs(dySpine) > bodyThick - 3.2 || dorsal
-          if (rim && dySpine < 0) colorIndex = 4
-          else if ((x + y) % 3 === 0 && dySpine < 0) colorIndex = 2
-          else colorIndex = 6 // brooding near-black horror silhouette
-        } else if (inTendril) {
-          colorIndex = y % 4 === 0 ? 4 : 2
-        } else if (
-          Math.abs(dx) < 56 &&
-          Math.abs(dySpine) < bodyThick + 6 &&
-          bayer > 0.55
-        ) {
-          colorIndex = 1
-        }
-      } else if (kind === 'void-tentacle') {
-        // Colossal writhing Eldritch Tentacle curling out of a dark dimensional tear
-        const tNorm = y / spriteSize // 0 at tip (top), 1 at base (bottom)
-        const sway = Math.sin(tNorm * Math.PI * 2.4) * (24 * (1 - tNorm * 0.35))
-        const halfWidth = 2.2 + Math.pow(tNorm, 1.15) * 19
-        const dxCurve = dx - sway
-        // Dimensional rift pool at base
-        const riftDist = Math.hypot(dx * 0.65, (dy - 52) * 2.4)
-        if (riftDist < 32 && dy > 42) {
-          colorIndex = riftDist < 16 ? 6 : riftDist < 24 ? 5 : 3
-        } else if (y > 8 && y < 118 && Math.abs(dxCurve) <= halfWidth) {
-          const sucker =
-            dxCurve > halfWidth * 0.35 &&
-            Math.abs((y % 11) - 5.5) < 2.8 &&
-            tNorm > 0.18
-          if (sucker) colorIndex = 7
-          else if (dxCurve < -halfWidth * 0.45) colorIndex = 6
-          else if (dxCurve < 0) colorIndex = 2
-          else if (dxCurve < halfWidth * 0.6) colorIndex = 4
-          else colorIndex = 5
-        } else if (
-          y > 8 &&
-          y < 118 &&
-          Math.abs(dxCurve) <= halfWidth + 3.5 &&
-          bayer > 0.5
-        ) {
-          colorIndex = 1
-        }
-      } else if (kind === 'spiral-rift') {
-        // Swirling 2D spacetime wormhole portal
-        const arm = angle * 3 + dist * 0.19
-        const spiral = Math.sin(arm)
-        if (dist < 10) colorIndex = 6
-        else if (dist < 14) colorIndex = 7
-        else if (dist < 56 && spiral > 0.35 - (1 - dist / 56) * 0.4) {
-          colorIndex = dist < 26 ? 5 : dist < 40 ? 4 : 2
-        } else if (dist < 52 && bayer > 0.55) {
-          colorIndex = 1
-        }
-      } else if (kind === 'black-hole') {
-        const diskY = dy * 3.2 - dx * 0.42
-        const diskDist = Math.hypot(dx, diskY)
-        const swirl = Math.sin(angle * 5 + diskDist * 0.25)
-        if (dist <= 22) colorIndex = 6
-        else if (dist <= 26.5) colorIndex = dist < 24.5 ? 7 : 5
-        else if (diskDist >= 26 && diskDist <= 61) {
-          if (diskDist < 36) colorIndex = swirl > -0.2 ? 5 : 4
-          else if (diskDist < 48) colorIndex = swirl > 0 ? 4 : 3
-          else colorIndex = 2
-        } else if (dist < 44) colorIndex = 1
-      } else if (kind === 'nebula') {
-        const c1 = Math.hypot(dx + 15, dy + 8)
-        const c2 = Math.hypot(dx - 16, dy - 10)
-        const c3 = Math.hypot(dx - 4, dy + 18)
-        const c4 = Math.hypot(dx + 9, dy - 17)
-        const density =
-          Math.max(0, 1 - c1 / 46) +
-          Math.max(0, 1 - c2 / 42) +
-          Math.max(0, 1 - c3 / 36) +
-          Math.max(0, 1 - c4 / 34)
-        const dither = bayer * 0.35
-        if (c1 < 4.5 || c2 < 3.8) colorIndex = 7
-        else if (density + dither > 1.65) colorIndex = 5
-        else if (density + dither > 1.15) colorIndex = 4
-        else if (density + dither > 0.78) colorIndex = 3
-        else if (density + dither > 0.44) colorIndex = 2
-        else if (density + dither > 0.22) colorIndex = 1
-      } else if (kind === 'citadel') {
-        const ax = Math.abs(dx)
-        const inSpire =
-          ax < Math.max(3.5, 25 - Math.abs(dy) * 0.44) && Math.abs(dy) < 54
-        const inCrown = Math.abs(dy + 14) < 8.5 && ax < 46
-        const inMidDeck = Math.abs(dy - 8) < 5.5 && ax < 37
-        const inLower = Math.abs(dy - 28) < 4.2 && ax < 24
-        if (inSpire || inCrown || inMidDeck || inLower) {
-          const lit = Math.floor(y) % 4 === 0 && Math.floor(x) % 3 === 0
-          if (ax < 3.5) colorIndex = 7
-          else if (lit) colorIndex = 5
-          else colorIndex = dx < 0 ? 4 : 6
-        } else if (dist < 54 && bayer > 0.6) {
-          colorIndex = 1
-        }
-      } else if (kind === 'derelict') {
-        const rx = dx * 0.86 - dy * 0.5
-        const ry = dx * 0.5 + dy * 0.86
-        const hull = Math.abs(rx) < 40 && Math.abs(ry) < 16
-        const breach = Math.abs(rx - 6) < 5.5 && ry > -4
-        const rib = Math.abs(rx + 24) < 3.2 && Math.abs(ry) < 42
-        if ((hull && !breach) || rib) {
-          if (Math.abs(ry) < 2.8) colorIndex = 5
-          else if ((x + y) % 4 === 0) colorIndex = 4
-          else colorIndex = ry > 3 ? 6 : 3
-        }
-      } else if (kind === 'beacon') {
-        const manhattan = Math.abs(dx) + Math.abs(dy)
-        if (manhattan <= 12) colorIndex = 7
-        else if (manhattan <= 22) colorIndex = 4
-        else if (
-          (Math.abs(dx) < 2 || Math.abs(dy) < 2) &&
-          dist < 52 &&
-          Math.floor(dist) % 4 !== 0
-        ) {
-          colorIndex = 5
-        } else if (Math.abs(dist - 36) < 2) {
-          colorIndex = 3
-        }
-      } else if (kind === 'redacted') {
+      if (kind === 'redacted') {
         const ax = Math.abs(dx)
         const ay = Math.abs(dy)
         const inBox = ax <= 42 && ay <= 42
@@ -388,7 +662,6 @@ function rasterizeSprite128(kind: TimelineChrSpriteKey): Uint8Array {
         else if (inBox) colorIndex = scan ? 6 : 2
         else if (ax <= 52 && ay <= 52 && (x + y) % 5 === 0) colorIndex = 3
       } else if (kind === 'player-ship') {
-        // Crisp 16-bit 2D survey vessel facing right (+X), rotated dynamically to velocity!
         const ay = Math.abs(dy)
         const fuselage =
           dx > -24 && dx < 28 && ay < Math.max(2, 11 - (dx + 14) * 0.24)
@@ -398,20 +671,9 @@ function rasterizeSprite128(kind: TimelineChrSpriteKey): Uint8Array {
         else if (fuselage) colorIndex = dy < 0 ? 5 : 4
         else if (wing) colorIndex = ay > 18 ? 5 : 3
       } else {
-        // 'singularity' — radiant multi-spike deep-space star
-        if (dist <= 7.5) colorIndex = 7
-        else if (dist <= 14) colorIndex = 5
-        else if (dist <= 23) colorIndex = 3
-        else if (dist <= 36) colorIndex = 2
-        else if (dist <= 52) colorIndex = 1
-        if (dist > 5 && dist <= 58) {
-          const sector = (Math.PI * 2) / 6
-          const rel = (((angle % sector) + sector) % sector) / sector
-          const spike = Math.min(rel, 1 - rel) * dist * sector
-          if (spike < 1.8) {
-            colorIndex = Math.max(colorIndex, dist < 26 ? 7 : dist < 42 ? 5 : 4)
-          }
-        }
+        // Minimal translucent loading halo shown only while an animated WebP strip streams in
+        if (dist <= 32) colorIndex = dist <= 16 ? 4 : 2
+        else if (dist <= 40) colorIndex = 1
       }
 
       indices[y * spriteSize + x] = colorIndex
@@ -553,7 +815,6 @@ function applyTileFault(
     settings.addressRows !== defaultPortalChrFaultSettings.addressRows ||
     settings.bitplaneRows !== defaultPortalChrFaultSettings.bitplaneRows
   const boostRows = boostIntensity > 0.35 ? Math.round(boostIntensity * 1.5) : 0
-  // Keep byte glitches fine-grained relative to large planetary bodies while staying tunable via navbar sliders
   const scaleFactor = 0.42
   const effectiveAddressRows =
     settings.addressRows > 0 || boostRows > 0
@@ -593,8 +854,7 @@ function applyTileFault(
       Math.ceil(
         columns *
           (0.18 +
-            0.42 *
-              Math.max(settings.addressRows, settings.bitplaneRows) /
+            (0.42 * Math.max(settings.addressRows, settings.bitplaneRows)) /
               portalChrTileRows),
       ),
     ),
@@ -602,15 +862,21 @@ function applyTileFault(
   const startCol = (tick * 5) % Math.max(1, columns - sliceCols + 1)
 
   if (effectiveAddressRows > 0 && (fault !== 2 || custom || boostRows > 0)) {
-    const startRow = Math.min(firstRow, Math.max(0, rows - effectiveAddressRows))
+    const startRow = Math.min(
+      firstRow,
+      Math.max(0, rows - effectiveAddressRows),
+    )
     for (let r = 0; r < effectiveAddressRows; r++) {
       const rowBase = (startRow + r) * rowBytes
       for (let c = 0; c < sliceCols; c++) {
         const tileAddr = rowBase + (startCol + c) * tileBytes
-        // Corrupt only 2 scanlines inside each targeted tile for crisp micro-glitch seams
         const scanStart = ((tick + r + c) % 4) * 2
         for (let plane = 0; plane < planes; plane++) {
-          for (let line = scanStart; line < Math.min(tileSize, scanStart + 2); line++) {
+          for (
+            let line = scanStart;
+            line < Math.min(tileSize, scanStart + 2);
+            line++
+          ) {
             const address = tileAddr + plane * tileSize + line
             const shorted = fault === 0 ? address & ~pin : address | pin
             vram[address] = clean[shorted % clean.length] ?? 0
@@ -621,7 +887,10 @@ function applyTileFault(
   }
 
   if (effectiveBitplaneRows > 0 && (fault === 2 || custom || boostRows > 0)) {
-    const startRow = Math.min(firstRow, Math.max(0, rows - effectiveBitplaneRows))
+    const startRow = Math.min(
+      firstRow,
+      Math.max(0, rows - effectiveBitplaneRows),
+    )
     const plane = (tick % 4) * tileSize
     const mask = tick % 2 ? 0x66 : 0x3c
     for (let r = 0; r < effectiveBitplaneRows; r++) {
@@ -693,11 +962,17 @@ function createSurface(width: number, height: number): ChrSurface {
 
 export type TimelineChrBank = ReturnType<typeof createTimelineChrBank>
 
-export function createTimelineChrBank() {
-  const cleanSprites = new Map<TimelineChrSpriteKey, Uint8Array>()
-  const spriteVrams = new Map<TimelineChrSpriteKey, Uint8Array>()
-  for (const key of SPRITE_KEYS) {
-    cleanSprites.set(key, rasterizeSprite128(key))
+export function createTimelineChrBank(onSpriteLoad?: () => void) {
+  const cleanSprites = new Map<
+    'player-ship' | 'redacted' | 'fallback-orb',
+    Uint8Array
+  >()
+  const spriteVrams = new Map<
+    'player-ship' | 'redacted' | 'fallback-orb',
+    Uint8Array
+  >()
+  for (const key of CHR_FALLBACK_KEYS) {
+    cleanSprites.set(key, rasterizeChrSprite128(key))
     spriteVrams.set(key, new Uint8Array(spriteTileBytes))
   }
   const cleanOrbit = rasterizeOrbitRing128()
@@ -712,18 +987,39 @@ export function createTimelineChrBank() {
   buildTintedPalette('#dffbff', '#22d3ee', fragmentPalette)
 
   const decodeCache = new Map<string, ChrSurface>()
+  const animatedImages = new Map<TimelineAnimatedSpriteId, HTMLImageElement>()
   let vramEpoch = 0
   const cacheEpoch = new Map<string, number>()
 
   let lastFaultTick: number | null = -1
-  let lastSettings: PortalChrFaultSettings | undefined
+  let lastSettings: PortalChrFaultSettings = defaultPortalChrFaultSettings
   let lastBoostBucket = -1
+  let currentBoostIntensity = 0
+
+  function getAnimatedStrip(
+    id: TimelineAnimatedSpriteId,
+  ): HTMLImageElement | null {
+    if (typeof Image === 'undefined') return null
+    let img = animatedImages.get(id)
+    if (!img) {
+      const meta = TIMELINE_ANIMATED_SPRITES[id]
+      img = new Image()
+      img.decoding = 'async'
+      if (onSpriteLoad) {
+        img.addEventListener('load', onSpriteLoad, { once: true })
+      }
+      img.src = url(meta.src)
+      animatedImages.set(id, img)
+    }
+    return img.complete && img.naturalWidth > 0 ? img : null
+  }
 
   function updateVram(
     faultTick: number | null,
     settings: PortalChrFaultSettings,
     boostIntensity: number,
   ) {
+    currentBoostIntensity = boostIntensity
     const boostBucket = Math.round(boostIntensity * 4)
     if (
       faultTick === lastFaultTick &&
@@ -743,18 +1039,14 @@ export function createTimelineChrBank() {
         settings.bitplaneRows > 0 ||
         boostIntensity > 0.25)
 
-    SPRITE_KEYS.forEach((key, idx) => {
+    CHR_FALLBACK_KEYS.forEach((key, idx) => {
       const clean = cleanSprites.get(key)
       const vram = spriteVrams.get(key)
       if (!clean || !vram) return
       vram.set(clean)
       if (key === 'player-ship') return
       const extraCorruption =
-        key === 'redacted'
-          ? Math.max(boostIntensity, 0.85)
-          : key === 'leviathan' || key === 'void-tentacle'
-            ? Math.max(boostIntensity, 0.48)
-            : boostIntensity
+        key === 'redacted' ? Math.max(boostIntensity, 0.85) : boostIntensity
       if (corrupt || (faultTick !== null && key === 'redacted')) {
         applyTileFault(
           clean,
@@ -829,21 +1121,13 @@ export function createTimelineChrBank() {
     coreHex: string,
     glowHex: string,
   ): HTMLCanvasElement {
-    const cacheKey = `b:${kind}:${coreHex}:${glowHex}`
+    const resolvedKey =
+      kind === 'player-ship' || kind === 'redacted' ? kind : 'fallback-orb'
+    const cacheKey = `b:${resolvedKey}:${coreHex}:${glowHex}`
     const surface = getCachedSurface(cacheKey)
     if (cacheEpoch.get(cacheKey) !== vramEpoch) {
-      const darkBody =
-        kind === 'brown-dwarf' ||
-        kind === 'planet-giant' ||
-        kind === 'planet' ||
-        kind === 'black-hole' ||
-        kind === 'redacted' ||
-        kind === 'leviathan' ||
-        kind === 'void-tentacle' ||
-        kind === 'citadel' ||
-        kind === 'derelict'
-      buildTintedPalette(coreHex, glowHex, palette, darkBody)
-      const vram = spriteVrams.get(kind) ?? spriteVrams.get('singularity')
+      buildTintedPalette(coreHex, glowHex, palette, resolvedKey === 'redacted')
+      const vram = spriteVrams.get(resolvedKey)
       if (vram) {
         decodeTiles(vram, palette, surface.image, surface.output)
         surface.context.putImageData(surface.image, 0, 0)
@@ -865,6 +1149,82 @@ export function createTimelineChrBank() {
     return surface.canvas
   }
 
+  function drawAnimatedSprite(
+    ctx: CanvasRenderingContext2D,
+    spriteId: TimelineAnimatedSpriteId,
+    sizePx: number,
+    animationTime: number,
+    phase = 0,
+    options?: { allowGlitch?: boolean },
+  ): boolean {
+    const img = getAnimatedStrip(spriteId)
+    if (!img) return false
+
+    const meta = TIMELINE_ANIMATED_SPRITES[spriteId]
+    const frameIndex =
+      ((Math.floor(animationTime * meta.fps + phase) % meta.frames) +
+        meta.frames) %
+      meta.frames
+    const srcX = frameIndex * meta.frameSize
+    const drawSize = Math.round(sizePx * (meta.scaleBoost ?? 1))
+    const half = Math.round(-drawSize / 2)
+
+    const prevSmooth = ctx.imageSmoothingEnabled
+    ctx.imageSmoothingEnabled = drawSize < 140
+    ctx.drawImage(
+      img,
+      srcX,
+      0,
+      meta.frameSize,
+      meta.frameSize,
+      half,
+      half,
+      drawSize,
+      drawSize,
+    )
+
+    // Subtle CHR scanline glitch slices when navbar fault sliders or horror corruption are elevated
+    const faultLevel = Math.max(
+      lastSettings.addressRows,
+      lastSettings.bitplaneRows,
+    )
+    if (
+      options?.allowGlitch !== false &&
+      lastFaultTick !== null &&
+      (faultLevel > 4 || currentBoostIntensity > 0.45)
+    ) {
+      const slices = faultLevel > 10 ? 3 : 1
+      const tick = lastFaultTick + Math.round(phase * 13)
+      for (let s = 0; s < slices; s++) {
+        const bandFrac = (((tick * 17 + s * 43) % 76) + 12) / 100
+        const bandH = Math.max(4, Math.round(meta.frameSize * 0.07))
+        const srcY = Math.round(bandFrac * (meta.frameSize - bandH))
+        const dstY = Math.round(half + bandFrac * drawSize)
+        const dstH = Math.max(
+          2,
+          Math.round((bandH / meta.frameSize) * drawSize),
+        )
+        const shiftX =
+          ((tick + s * 7) % 2 === 0 ? 1 : -1) *
+          Math.max(2, Math.round(drawSize * 0.035))
+        ctx.drawImage(
+          img,
+          srcX,
+          srcY,
+          meta.frameSize,
+          bandH,
+          half + shiftX,
+          dstY,
+          drawSize,
+          dstH,
+        )
+      }
+    }
+
+    ctx.imageSmoothingEnabled = prevSmooth
+    return true
+  }
+
   return {
     spriteSize,
     tileSize,
@@ -873,5 +1233,6 @@ export function createTimelineChrBank() {
     updateVram,
     decodeBody,
     decodeOrbit,
+    drawAnimatedSprite,
   }
 }

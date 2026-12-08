@@ -9,6 +9,7 @@ import {
 import {
   type PortalView,
   getPortalScreenRect,
+  portalOrbitStep,
 } from './homeIntroEnvironmentHelpers'
 import { paintPortalCarousel } from './homeIntroSceneHelpers'
 import { createScreenReadouts } from './homeIntroScreenTextTextures'
@@ -31,9 +32,11 @@ const faultFps = 4
 const maxStageEdge = 512
 const frameInterval = 1000 / 30
 const column = Array.from({ length: 96 }, (_, index) => ({
-  x: Math.sin(index * 2.4),
+  angle: index * 2.399963229728653,
+  radius: 0.55 + ((index * 17) % 10) * 0.068,
+  orbitSpeed: (index % 2 === 0 ? 1 : -1) * (0.32 + (index % 5) * 0.09),
   y: index / 96,
-  size: 1 + (index % 5) * 0.5,
+  size: 1.2 + (index % 5) * 0.5,
   cell: (index * 7) % layout.frames,
 }))
 const stills = new Map<number, HTMLImageElement>()
@@ -156,17 +159,29 @@ function paintFragments(
   ctx.globalAlpha = 1
 }
 
-function paintParticleColumn(ctx: CanvasRenderingContext2D, elapsed: number) {
+function paintParticleColumn(
+  ctx: CanvasRenderingContext2D,
+  elapsed: number,
+  foreground: boolean,
+) {
   if (!chr) return
   const center = stageWidth * (0.5 + view.x * 0.025)
-  const spread = Math.min(stageWidth * 0.17, stageHeight * 0.23)
-  ctx.globalAlpha = 0.6
+  const spread = Math.min(stageWidth * 0.22, stageHeight * 0.29)
+  const columnRotation = selectedIndex * portalOrbitStep - view.yaw
+  ctx.globalAlpha = foreground ? 0.84 : 0.44
   for (const [index, piece] of column.entries()) {
     const travel =
       piece.y - elapsed * (0.08 + (index % 4) * 0.015) - selectedIndex * 0.08
     const y = (travel - Math.floor(travel)) * stageHeight
-    const x =
-      center + piece.x * spread + Math.sin(y * 0.028 + elapsed) * spread * 0.26
+    const orbitAngle =
+      piece.angle +
+      columnRotation * 0.7 +
+      elapsed * piece.orbitSpeed +
+      (y / Math.max(1, stageHeight)) * 1.4
+    const depth = Math.sin(orbitAngle)
+    if (depth >= 0 !== foreground) continue
+    const x = center + Math.cos(orbitAngle) * spread * piece.radius
+    const size = piece.size * (1 + depth * 0.28)
     drawSprite(
       ctx,
       chr.fragments,
@@ -175,8 +190,8 @@ function paintParticleColumn(ctx: CanvasRenderingContext2D, elapsed: number) {
       layout.particleSize,
       x,
       y,
-      piece.size,
-      piece.size,
+      size,
+      size,
     )
   }
   ctx.globalAlpha = 1
@@ -234,7 +249,6 @@ function paint(now: number) {
   chr.logo.render(sprite, faultTick, faultSettings)
 
   context.clearRect(0, 0, width, height)
-  paintParticleColumn(context, realElapsed)
   if (reveal > 0) {
     paintPortalCarousel(context, chr, {
       width,
@@ -251,7 +265,12 @@ function paint(now: number) {
       video: video.frame,
       screenMedia: index =>
         stills.get(index) ?? (index === 0 ? chr?.logo.canvas : undefined),
+      paintParticles: foreground =>
+        paintParticleColumn(context, realElapsed, foreground),
     })
+  } else {
+    paintParticleColumn(context, realElapsed, false)
+    paintParticleColumn(context, realElapsed, true)
   }
 
   const logoOpacity = 1 - Math.min(1, reveal / 0.68)

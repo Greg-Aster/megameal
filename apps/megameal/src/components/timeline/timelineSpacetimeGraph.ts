@@ -78,6 +78,8 @@ export type TimelineAmbientEntity = {
     | 'leviathan'
     | 'void-tentacle'
     | 'nebula'
+    | 'derelict'
+    | 'beacon'
   pos: [number, number, number]
   parallax: number
   baseSize: number
@@ -277,7 +279,7 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     sceneMode: 'sidescroller',
     eraKey: 'golden-age',
     branchId: 'corporate',
-    backdropSrc: '/posts/timeline/corporate.png',
+    backdropSrc: '/posts/timeline/competing-singularities.png',
     backdropOpacity: 0.66,
     atmosphereTint: 'rgba(250, 204, 21, 0.1)',
     physics: {
@@ -548,13 +550,24 @@ function buildAmbientDeepSpace(
         ['#7f1d1d', '#f43f5e'],
       ]
       const [core, glow] = palettes[i % palettes.length]
+      const kind =
+        realm.id === 'orbital-graveyard' && i % 2 === 1
+          ? 'derelict'
+          : realm.id === 'diaspora-vortex' && i % 2 === 1
+            ? 'beacon'
+            : i % 3 === 0
+              ? 'planet-giant'
+              : 'brown-dwarf'
       entities.push({
         id: `dwarf-${realm.id}-${i}`,
         realmId: realm.id,
-        kind: i % 3 === 0 ? 'planet-giant' : 'brown-dwarf',
+        kind,
         pos: [x, y, z],
         parallax: isVortex ? 1 : 0.34 + nextRand() * 0.36,
-        baseSize: 310 + nextRand() * 290,
+        baseSize:
+          kind === 'derelict' || kind === 'beacon'
+            ? 170 + nextRand() * 140
+            : 310 + nextRand() * 290,
         coreColor: core,
         glowColor: glow,
         driftSpeed: 2 + nextRand() * 4,

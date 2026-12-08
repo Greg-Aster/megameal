@@ -418,7 +418,7 @@ function paintFrame(now: number) {
       : null
 
   // 4. Sprawling Star Chart mycelium threads (map mode only — zero clutter lines in flight!)
-  paintSpacetimeTreeEdges(context, graph, projectedByIndex, {
+  paintSpacetimeTreeEdges(context, chrBank, graph, projectedByIndex, {
     viewMode,
     activeBranchId: ship.activeBranchId,
     animationTime,
@@ -460,6 +460,7 @@ function paintFrame(now: number) {
   // 6. Bespoke per-stage 2D world mechanics + Portals + Survey Vessel
   if (viewMode === 'travel') {
     paintStageWorldMechanics(context, stageRuntime, {
+      chrBank,
       ship,
       stageWidth,
       stageHeight,
@@ -554,7 +555,7 @@ onMount(() => {
     return
   }
 
-  chrBank = createTimelineChrBank()
+  chrBank = createTimelineChrBank(() => scheduleSceneFrame())
   cockpitChr = createTimelineCockpitChr()
 
   const initialRealm = TIMELINE_REALMS[ship.currentRealmId]

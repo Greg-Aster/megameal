@@ -30,6 +30,7 @@ type CarouselFrame = {
   readouts: ReturnType<typeof createScreenReadouts>
   video: HTMLVideoElement | null
   screenMedia: (index: number) => ScreenMedia
+  paintParticles?: (foreground: boolean) => void
 }
 
 function paintTentacle(
@@ -237,7 +238,9 @@ export function paintPortalCarousel(
     if (rect.depth < 0)
       paintScreen(context, chr.screen.canvas, scene, index, rect)
   }
+  scene.paintParticles?.(false)
   paintTentacle(context, chr, scene)
+  scene.paintParticles?.(true)
   for (const { rect, index } of projected) {
     if (rect.depth >= 0)
       paintScreen(context, chr.screen.canvas, scene, index, rect)

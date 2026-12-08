@@ -1,6 +1,7 @@
 import type { TimelineStageRuntime } from './timelineLevelMechanics'
 import type { TimelineProjectedWorld } from './timelineSceneRenderer'
 import type { TimelineShipState } from './timelineShipFlight'
+import type { TimelineChrBank } from './timelineStarChr'
 import type { Vec3 } from './timelineTemporalEffects'
 
 export function shouldRenderStageNode(
@@ -27,6 +28,7 @@ export function paintStageWorldMechanics(
   ctx: CanvasRenderingContext2D,
   runtime: TimelineStageRuntime,
   options: {
+    chrBank: TimelineChrBank
     ship: TimelineShipState
     stageWidth: number
     stageHeight: number
@@ -34,7 +36,8 @@ export function paintStageWorldMechanics(
     projectWorld: (pt: Vec3, parallax?: number) => TimelineProjectedWorld
   },
 ) {
-  const { ship, stageWidth, stageHeight, animationTime, projectWorld } = options
+  const { chrBank, ship, stageWidth, stageHeight, animationTime, projectWorld } =
+    options
   const realmId = ship.currentRealmId
 
   ctx.save()
@@ -132,8 +135,25 @@ export function paintStageWorldMechanics(
       ctx.closePath()
       ctx.fill()
       ctx.stroke()
-      ctx.fillStyle = '#fef08a'
-      ctx.fillRect(Math.round(origin.x - 3), Math.round(origin.y - 3), 6, 6)
+      ctx.restore()
+      // Animated derelict beacon emitter at the light-cone origin
+      ctx.save()
+      ctx.translate(Math.round(origin.x), Math.round(origin.y))
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = 0.95
+      const emitterSize = Math.max(28, Math.min(68, Math.round(rPx * 0.24)))
+      const drewEmitter = chrBank.drawAnimatedSprite(
+        ctx,
+        'derelict-satellite',
+        emitterSize,
+        animationTime,
+        cone.angle,
+        { allowGlitch: false },
+      )
+      if (!drewEmitter) {
+        ctx.fillStyle = '#fef08a'
+        ctx.fillRect(-3, -3, 6, 6)
+      }
       ctx.restore()
     }
   }
@@ -245,36 +265,41 @@ export function paintStageWorldMechanics(
     ctx.restore()
   }
 
-  // --- STAGE IV-B: Violet Tachyon Shelters & Expanding Iron Supernova Wall! ---
+  // --- STAGE IV-B: Animated Violet Tachyon Shelters & Expanding Iron Supernova Wall! ---
   if (realmId === 'alpha-omega-rift') {
-    for (const shelter of runtime.shelters) {
+    for (let sIdx = 0; sIdx < runtime.shelters.length; sIdx++) {
+      const shelter = runtime.shelters[sIdx]
       const pt = projectWorld([shelter.x, shelter.y, 0], 1)
       const rPx = shelter.radius * pt.pixelsPerUnit
       if (pt.x + rPx < 0 || pt.x - rPx > stageWidth) continue
       ctx.save()
-      ctx.globalCompositeOperation = 'lighter'
-      ctx.fillStyle = 'rgba(168, 85, 247, 0.16)'
-      ctx.strokeStyle = '#e879f9'
-      ctx.lineWidth = 2
-      ctx.setLineDash([5, 3])
-      ctx.beginPath()
-      ctx.arc(
-        Math.round(pt.x),
-        Math.round(pt.y),
-        Math.round(rPx),
-        0,
-        Math.PI * 2,
+      ctx.translate(Math.round(pt.x), Math.round(pt.y))
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = 0.92
+      const drewShelter = chrBank.drawAnimatedSprite(
+        ctx,
+        'stage-tachyon-shelter',
+        rPx * 2.08,
+        animationTime,
+        sIdx * 0.9,
+        { allowGlitch: false },
       )
-      ctx.fill()
-      ctx.stroke()
+      if (!drewShelter) {
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.16)'
+        ctx.strokeStyle = '#e879f9'
+        ctx.lineWidth = 2
+        ctx.setLineDash([5, 3])
+        ctx.beginPath()
+        ctx.arc(0, 0, Math.round(rPx), 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+      }
       ctx.font = 'bold 8px monospace'
       ctx.fillStyle = '#f0abfc'
       ctx.textAlign = 'center'
-      ctx.fillText(
-        'TACHYON SHELTER',
-        Math.round(pt.x),
-        Math.round(pt.y - rPx - 6),
-      )
+      ctx.globalAlpha = 0.92
+      ctx.fillText('TACHYON SHELTER', 0, Math.round(-rPx - 6))
       ctx.restore()
     }
 
@@ -334,26 +359,33 @@ export function paintStageWorldMechanics(
     for (const haz of runtime.sauceHazards) {
       const pt = projectWorld([haz.x, haz.y, 0], 1)
       const rPx =
-        (haz.radius + Math.sin(animationTime * 3 + haz.phase) * 18) *
+        (haz.radius + Math.sin(animationTime * 3 + haz.phase) * 14) *
         pt.pixelsPerUnit
       if (pt.x + rPx < 0 || pt.x - rPx > stageWidth) continue
       ctx.save()
-      ctx.globalCompositeOperation = 'lighter'
-      ctx.fillStyle = haz.isPurifier
-        ? 'rgba(34, 211, 238, 0.2)'
-        : 'rgba(232, 121, 249, 0.24)'
-      ctx.strokeStyle = haz.isPurifier ? '#22d3ee' : '#e879f9'
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.arc(
-        Math.round(pt.x),
-        Math.round(pt.y),
-        Math.round(rPx),
-        0,
-        Math.PI * 2,
+      ctx.translate(Math.round(pt.x), Math.round(pt.y))
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = 0.95
+      const drewHazard = chrBank.drawAnimatedSprite(
+        ctx,
+        haz.isPurifier ? 'stage-purifier-beacon' : 'stage-sauce-rift',
+        rPx * 2.1,
+        animationTime,
+        haz.phase,
+        { allowGlitch: false },
       )
-      ctx.fill()
-      ctx.stroke()
+      if (!drewHazard) {
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.fillStyle = haz.isPurifier
+          ? 'rgba(34, 211, 238, 0.2)'
+          : 'rgba(232, 121, 249, 0.24)'
+        ctx.strokeStyle = haz.isPurifier ? '#22d3ee' : '#e879f9'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(0, 0, Math.round(rPx), 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+      }
       ctx.restore()
     }
   }

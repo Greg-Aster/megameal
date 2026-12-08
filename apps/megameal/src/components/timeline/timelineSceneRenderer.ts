@@ -10,7 +10,11 @@ import {
   type TimelineSpacetimeGraph,
   type TimelineSpacetimeNode,
 } from './timelineSpacetimeGraph'
-import type { TimelineChrBank } from './timelineStarChr'
+import {
+  type TimelineChrBank,
+  resolveAmbientAnimatedSpriteId,
+  resolveNodeAnimatedSpriteId,
+} from './timelineStarChr'
 import {
   getTimelineStarHitScale,
   getTimelineStarVisual,
@@ -425,6 +429,8 @@ export function paintAmbientDeepSpaceEntities(
     y: number
     sizePx: number
     kind: (typeof graph.ambientEntities)[number]['kind']
+    spriteId: ReturnType<typeof resolveAmbientAnimatedSpriteId>
+    phase: number
     coreColor: string
     glowColor: string
     rot: number
@@ -467,7 +473,7 @@ export function paintAmbientDeepSpaceEntities(
         : ent.kind === 'leviathan'
           ? Math.sin(animationTime * 0.22 + ent.phase) * 0.08
           : 0
-    const alpha = isHorror ? 0.84 : 0.92
+    const alpha = isHorror ? 0.92 : 0.96
     drawItems.push({
       parallax: ent.parallax,
       depthZ: projected.depthZ,
@@ -475,6 +481,8 @@ export function paintAmbientDeepSpaceEntities(
       y: projected.y,
       sizePx,
       kind: ent.kind,
+      spriteId: resolveAmbientAnimatedSpriteId(ent),
+      phase: ent.phase,
       coreColor: ent.coreColor,
       glowColor: ent.glowColor,
       rot,
@@ -485,19 +493,28 @@ export function paintAmbientDeepSpaceEntities(
   // Paint far parallax layers behind closer parallax layers
   drawItems.sort((a, b) => b.depthZ - a.depthZ)
   for (const item of drawItems) {
-    const sprite = chrBank.decodeBody(item.kind, item.coreColor, item.glowColor)
     ctx.save()
     ctx.translate(Math.round(item.x), Math.round(item.y))
     if (item.rot !== 0) ctx.rotate(item.rot)
     ctx.globalCompositeOperation = 'source-over'
     ctx.globalAlpha = item.alpha
-    ctx.drawImage(
-      sprite,
-      Math.round(-item.sizePx / 2),
-      Math.round(-item.sizePx / 2),
-      Math.round(item.sizePx),
-      Math.round(item.sizePx),
+    const drewAnimated = chrBank.drawAnimatedSprite(
+      ctx,
+      item.spriteId,
+      item.sizePx,
+      animationTime,
+      item.phase,
     )
+    if (!drewAnimated) {
+      const sprite = chrBank.decodeBody(item.kind, item.coreColor, item.glowColor)
+      ctx.drawImage(
+        sprite,
+        Math.round(-item.sizePx / 2),
+        Math.round(-item.sizePx / 2),
+        Math.round(item.sizePx),
+        Math.round(item.sizePx),
+      )
+    }
     ctx.restore()
   }
 }
@@ -594,20 +611,30 @@ export function paintRealmPortalsAndShip(
     }
     ctx.restore()
 
-    // Inner rotating CHR rift core
-    const sprite = chrBank.decodeBody('spiral-rift', portal.color, '#f0abfc')
+    // Inner rotating animated vortex rift core (alternating emerald & blue debris rifts)
     ctx.save()
     ctx.translate(px, py)
-    ctx.rotate(animationTime * (portal.isRetrocausal ? -0.58 : 0.48))
-    ctx.globalCompositeOperation = 'lighter'
-    ctx.globalAlpha = 0.92
-    ctx.drawImage(
-      sprite,
-      Math.round(-sizePx / 2),
-      Math.round(-sizePx / 2),
-      Math.round(sizePx),
-      Math.round(sizePx),
+    ctx.rotate(animationTime * (portal.isRetrocausal ? -0.45 : 0.35))
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 0.96
+    const drewPortal = chrBank.drawAnimatedSprite(
+      ctx,
+      portal.isRetrocausal ? 'singularity-debris' : 'singularity-vortex',
+      sizePx * 0.94,
+      animationTime,
+      i * 1.37,
+      { allowGlitch: false },
     )
+    if (!drewPortal) {
+      const sprite = chrBank.decodeBody('spiral-rift', portal.color, '#f0abfc')
+      ctx.drawImage(
+        sprite,
+        Math.round(-sizePx / 2),
+        Math.round(-sizePx / 2),
+        Math.round(sizePx),
+        Math.round(sizePx),
+      )
+    }
     ctx.restore()
 
     // Crisp two-line Warp Zone badge
@@ -705,36 +732,45 @@ export function paintRealmPortalsAndShip(
     }
   }
 
-  // 2. Tiny 16-bit 2D Survey Vessel in 2D sidescroller & fault-line modes (gives colossal scale!)
+  // 2. Animated 16-bit Survey Interceptor Vessel in 2D sidescroller & fault-line modes
   if (ship.sceneMode !== 'spiral-vortex') {
-    const shipSprite = chrBank.decodeBody('player-ship', '#e0f2fe', '#38bdf8')
     const cx = Math.round(stageWidth * 0.5)
     const cy = Math.round(stageHeight * 0.5)
-    const shipSize = 40
+    const shipSize = 54
+    const thrustTime =
+      ship.speed > 28
+        ? animationTime * (ship.speed > 550 ? 1.85 : 1.15)
+        : 0
     ctx.save()
     ctx.translate(cx, cy)
     ctx.rotate(ship.facingAngle)
-    // Thruster flame ONLY when moving; completely dark & still when paused in empty space!
-    if (ship.speed > 28) {
-      const flicker = 6 + (Math.floor(animationTime * 18) % 3) * 4
-      ctx.fillStyle = ship.speed > 550 ? '#facc15' : '#38bdf8'
-      ctx.globalAlpha = 0.85
-      ctx.fillRect(-16 - flicker, -2, flicker, 4)
-    }
-    ctx.globalAlpha = 0.96
-    ctx.drawImage(
-      shipSprite,
-      Math.round(-shipSize / 2),
-      Math.round(-shipSize / 2),
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 0.98
+    const drewShip = chrBank.drawAnimatedSprite(
+      ctx,
+      'player-ship',
       shipSize,
-      shipSize,
+      thrustTime,
+      0,
+      { allowGlitch: false },
     )
+    if (!drewShip) {
+      const shipSprite = chrBank.decodeBody('player-ship', '#e0f2fe', '#38bdf8')
+      ctx.drawImage(
+        shipSprite,
+        Math.round(-shipSize / 2),
+        Math.round(-shipSize / 2),
+        shipSize,
+        shipSize,
+      )
+    }
     ctx.restore()
   }
 }
 
 export function paintSpacetimeTreeEdges(
   ctx: CanvasRenderingContext2D,
+  chrBank: TimelineChrBank,
   graph: TimelineSpacetimeGraph,
   projectedByIndex: Map<number, TimelineProjectedWorld>,
   options: {
@@ -806,18 +842,31 @@ export function paintSpacetimeTreeEdges(
     const sy = Math.round(options.mapShipPoint.y)
     ctx.save()
     ctx.translate(sx, sy)
-    ctx.rotate(options.ship.facingAngle + Math.PI * 0.5)
-    ctx.fillStyle = '#ffffff'
-    ctx.strokeStyle = '#67e8f9'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(0, -7)
-    ctx.lineTo(5, 5)
-    ctx.lineTo(0, 2)
-    ctx.lineTo(-5, 5)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
+    ctx.rotate(options.ship.facingAngle)
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 0.98
+    const drewMapShip = chrBank.drawAnimatedSprite(
+      ctx,
+      'player-ship',
+      28,
+      animationTime,
+      0,
+      { allowGlitch: false },
+    )
+    if (!drewMapShip) {
+      ctx.rotate(Math.PI * 0.5)
+      ctx.fillStyle = '#ffffff'
+      ctx.strokeStyle = '#67e8f9'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(0, -7)
+      ctx.lineTo(5, 5)
+      ctx.lineTo(0, 2)
+      ctx.lineTo(-5, 5)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
     ctx.restore()
   }
 
@@ -895,30 +944,47 @@ export function paintChrBodySprite(
     ctx.restore()
   }
 
-  const bodySprite = chrBank.decodeBody(node.bodyType, coreColor, glowColor)
-  const isSolid =
-    node.bodyType === 'planet' ||
-    node.bodyType === 'planet-giant' ||
-    node.bodyType === 'brown-dwarf' ||
-    node.bodyType === 'black-hole' ||
-    node.bodyType === 'citadel' ||
-    node.bodyType === 'derelict' ||
-    node.bodyType === 'redacted'
-
+  const animatedSpriteId = resolveNodeAnimatedSpriteId(node)
   ctx.save()
   ctx.translate(Math.round(x), Math.round(y))
-  if (node.bodyType === 'singularity' || node.bodyType === 'beacon') {
-    ctx.rotate(visual.rotation + animationTime * 0.08)
+  if (animatedSpriteId) {
+    // Full-color animated pixel-art celestial body (zero washed-out additive tint)
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = (isVisited ? 0.84 : 1) * alphaMultiplier
+    const drewAnimated = chrBank.drawAnimatedSprite(
+      ctx,
+      animatedSpriteId,
+      bodyPx,
+      animationTime,
+      node.index * 1.13,
+      { allowGlitch: !isMapMode },
+    )
+    if (!drewAnimated) {
+      const fallbackSprite = chrBank.decodeBody(
+        node.bodyType,
+        coreColor,
+        glowColor,
+      )
+      ctx.drawImage(
+        fallbackSprite,
+        Math.round(-bodyPx / 2),
+        Math.round(-bodyPx / 2),
+        Math.round(bodyPx),
+        Math.round(bodyPx),
+      )
+    }
+  } else {
+    const bodySprite = chrBank.decodeBody(node.bodyType, coreColor, glowColor)
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = (isVisited ? 0.78 : 0.98) * alphaMultiplier
+    ctx.drawImage(
+      bodySprite,
+      Math.round(-bodyPx / 2),
+      Math.round(-bodyPx / 2),
+      Math.round(bodyPx),
+      Math.round(bodyPx),
+    )
   }
-  ctx.globalCompositeOperation = isSolid ? 'source-over' : 'lighter'
-  ctx.globalAlpha = (isVisited ? 0.78 : 0.98) * alphaMultiplier
-  ctx.drawImage(
-    bodySprite,
-    Math.round(-bodyPx / 2),
-    Math.round(-bodyPx / 2),
-    Math.round(bodyPx),
-    Math.round(bodyPx),
-  )
   ctx.restore()
 }
 
