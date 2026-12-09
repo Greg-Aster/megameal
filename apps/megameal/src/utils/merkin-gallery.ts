@@ -8,7 +8,7 @@ export type MerkinEntry = CollectionEntry<'merkin'>
 export type MerkinMedia = MerkinEntry['data']['media']
 
 export function getMerkinHref(entry: MerkinEntry) {
-  return `/merkin/${entry.slug}/`
+  return `/merkin/${entry.id}/`
 }
 
 export function resolveMerkinAsset(path: string) {
@@ -33,7 +33,7 @@ export function getMerkinOgImage(entry: MerkinEntry) {
 }
 
 export function compareMerkinEntries(a: MerkinEntry, b: MerkinEntry) {
-  return b.data.date.localeCompare(a.data.date) || a.slug.localeCompare(b.slug)
+  return b.data.date.localeCompare(a.data.date) || a.id.localeCompare(b.id)
 }
 
 export function getMerkinTodayKey(date = new Date()) {

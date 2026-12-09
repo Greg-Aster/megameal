@@ -294,7 +294,7 @@ export function resolveFallbackBannerConfiguration(params: {
     customAvatar: normalizeAssetUrl(postValue?.data?.avatarImage || ''),
     customName: postValue?.data?.authorName || '',
     customBio: postValue?.data?.authorBio || '',
-    slug: postValue?.slug || '',
+    slug: postValue?.id || '',
     wantsNoDefaultBanner: false,
   }
 

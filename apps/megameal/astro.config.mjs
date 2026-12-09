@@ -1,6 +1,5 @@
 import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
-import tailwind from "@astrojs/tailwind";
 import Compress, { Default as CompressDefaults } from "astro-compress";
 import icon from "astro-icon";
 import { defineConfig } from "astro/config";
@@ -75,7 +74,6 @@ export default defineConfig({
   trailingSlash: "always",
   integrations: [
     corsMiddleware(),
-    tailwind(),
     icon({
       include: {
         "fa6-brands": ["bluesky", "creative-commons", "discord", "github"],

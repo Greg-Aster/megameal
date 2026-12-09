@@ -1,7 +1,7 @@
 ---
 import fs from 'node:fs'
 import path from 'node:path'
-import { getCollection } from 'astro:content'
+import { getCollection, render } from 'astro:content'
 import License from '@components/misc/License.astro'
 import Markdown from '@components/misc/Markdown.astro'
 import I18nKey from '@i18n/i18nKey'
@@ -48,16 +48,16 @@ export async function getStaticPaths() {
         : null
 
       return {
-        params: { slug: post.slug },
+        params: { slug: post.id },
         props: {
           post,
           googleDocSnapshot,
           googleDocStylesheetHref,
           previousPost: newerPost
-            ? { slug: newerPost.slug, title: newerPost.data.title }
+            ? { slug: newerPost.id, title: newerPost.data.title }
             : null,
           nextPost: olderPost
-            ? { slug: olderPost.slug, title: olderPost.data.title }
+            ? { slug: olderPost.id, title: olderPost.data.title }
             : null,
         },
       }
@@ -88,7 +88,7 @@ const retiredPostRedirects: Record<string, string> = {
   'timelines/zelephant-truffle-roast': '/cookbook/zelephant-truffle-roast/',
   'timelines/meat-cake': '/cookbook/meat-cake/',
 }
-const retiredPostRedirect = retiredPostRedirects[post.slug]
+const retiredPostRedirect = retiredPostRedirects[post.id]
 
 if (retiredPostRedirect) {
   return Astro.redirect(retiredPostRedirect, 301)
@@ -111,7 +111,7 @@ const {
   Content,
   headings: localHeadings,
   remarkPluginFrontmatter,
-} = await post.render()
+} = await render(post)
 const headings = googleDocSnapshot?.headings ?? localHeadings
 const postWords = googleDocSnapshot?.words ?? remarkPluginFrontmatter.words
 const postMinutes =
@@ -154,7 +154,7 @@ const jsonLd = {
     : siteConfig.lang.replace('_', '-'),
   mainEntityOfPage: {
     '@type': 'WebPage',
-    '@id': new URL(getPostUrlBySlug(post.slug), Astro.site).toString(),
+    '@id': new URL(getPostUrlBySlug(post.id), Astro.site).toString(),
   },
 }
 
@@ -184,11 +184,11 @@ let seriesConfig = postSeries ? SERIES_CONFIG[postSeries] : null
 if (postSeries) {
   const rawSeriesPosts = await getPostsBySeries(postSeries)
   seriesPosts = rawSeriesPosts.map(p => ({
-    slug: p.slug,
+    slug: p.id,
     title: p.data.title,
     seriesPart: (p.data as any).seriesPart as number | undefined,
   }))
-  const currentIdx = seriesPosts.findIndex(p => p.slug === post.slug)
+  const currentIdx = seriesPosts.findIndex(p => p.id === post.id)
   if (currentIdx > 0) seriesPrevPost = seriesPosts[currentIdx - 1]
   if (currentIdx < seriesPosts.length - 1)
     seriesNextPost = seriesPosts[currentIdx + 1]
@@ -202,13 +202,13 @@ const localPdfPath = path.join(
   'public',
   'downloads',
   'posts',
-  `${post.slug}.pdf`,
+  `${post.id}.pdf`,
 )
 const hasDevPdfFile = isDev && fs.existsSync(localPdfPath)
 const useDownloadFile = !isDev || hasDevPdfFile
 const pdfDownloadUrl = useDownloadFile
-  ? url(`/downloads/posts/${post.slug}.pdf`)
-  : url(`/pdf/posts/${post.slug}/`)
+  ? url(`/downloads/posts/${post.id}.pdf`)
+  : url(`/pdf/posts/${post.id}/`)
 const pdfButtonLabel = useDownloadFile
   ? 'Download Article (PDF)'
   : 'Open Printable View (PDF generated on build)'
@@ -331,7 +331,7 @@ const pdfButtonLabel = useDownloadFile
                 )}
             </Markdown>
 
-            {licenseConfig.enable && <License title={post.data.title} slug={post.slug} pubDate={post.data.published} class="mb-6 rounded-xl license-container onload-animation"></License>}
+            {licenseConfig.enable && <License title={post.data.title} slug={post.id} pubDate={post.data.published} class="mb-6 rounded-xl license-container onload-animation"></License>}
 
         </div>
     </div>
@@ -340,7 +340,7 @@ const pdfButtonLabel = useDownloadFile
       <div class="mb-4 w-full">
         <a
           href={pdfDownloadUrl}
-          download={useDownloadFile ? `${post.slug}.pdf` : undefined}
+          download={useDownloadFile ? `${post.id}.pdf` : undefined}
           data-sfx-hover="hover-emphasis"
           data-sfx-click="confirm"
           class="download-pdf-btn w-full font-bold overflow-hidden active:scale-95"
@@ -365,7 +365,7 @@ const pdfButtonLabel = useDownloadFile
           </span>
           {seriesPosts.length > 1 && (
             <span class="series-nav-progress">
-              {postSeriesPart ?? seriesPosts.findIndex(p => p.slug === post.slug) + 1} of {seriesPosts.length}
+              {postSeriesPart ?? seriesPosts.findIndex(p => p.id === post.id) + 1} of {seriesPosts.length}
             </span>
           )}
         </div>
@@ -373,10 +373,10 @@ const pdfButtonLabel = useDownloadFile
         <div class="series-chapters">
           {seriesPosts.map((sp, i) => (
             <a
-              href={getPostUrlBySlug(sp.slug)}
+              href={getPostUrlBySlug(sp.id)}
               data-sfx-hover="hover-soft"
               data-sfx-click="soft"
-              class:list={['series-chapter-link', { 'series-chapter-current': sp.slug === post.slug }]}
+              class:list={['series-chapter-link', { 'series-chapter-current': sp.id === post.id }]}
             >
               <span class="chapter-num">{sp.seriesPart ?? i + 1}</span>
               <span class="chapter-title">{sp.title}</span>
@@ -387,7 +387,7 @@ const pdfButtonLabel = useDownloadFile
         {(seriesPrevPost || seriesNextPost) && (
           <div class="series-prev-next">
             <a
-              href={seriesPrevPost ? getPostUrlBySlug(seriesPrevPost.slug) : '#'}
+              href={seriesPrevPost ? getPostUrlBySlug(seriesPrevPost.id) : '#'}
               data-sfx-hover="hover-soft"
               data-sfx-click="panel-back"
               class:list={['series-pn-btn', { 'series-pn-disabled': !seriesPrevPost }]}
@@ -396,7 +396,7 @@ const pdfButtonLabel = useDownloadFile
               <span>{seriesPrevPost?.title ?? 'No previous chapter'}</span>
             </a>
             <a
-              href={seriesNextPost ? getPostUrlBySlug(seriesNextPost.slug) : '#'}
+              href={seriesNextPost ? getPostUrlBySlug(seriesNextPost.id) : '#'}
               data-sfx-hover="hover-soft"
               data-sfx-click="sweep"
               class:list={['series-pn-btn series-pn-right', { 'series-pn-disabled': !seriesNextPost }]}

@@ -197,7 +197,9 @@ const configHue = siteConfig.themeColor.hue
 </html>
 
 <style is:global>
+@tailwind base;
 @tailwind components;
+@tailwind utilities;
 @layer components {
   #top-row {
     @apply h-[0rem] transition-all duration-300;

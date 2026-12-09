@@ -1,5 +1,5 @@
 ---
-import { getCollection } from 'astro:content'
+import { getCollection, render } from 'astro:content'
 import Markdown from '@components/misc/Markdown.astro'
 import Quiz from '../../components/quiz/Quiz.svelte'
 import QuizLayout from '../../layouts/QuizLayout.astro'
@@ -7,14 +7,14 @@ import QuizLayout from '../../layouts/QuizLayout.astro'
 export async function getStaticPaths() {
   const quizEntries = await getCollection('quizzes')
   return quizEntries.map(entry => ({
-    params: { slug: entry.slug },
+    params: { slug: entry.id },
     props: { entry },
   }))
 }
 
 const { entry } = Astro.props
 const quiz = entry.data
-const { Content } = await entry.render()
+const { Content } = await render(entry)
 const hasQuizBody =
   typeof entry.body === 'string' && entry.body.trim().length > 0
 ---

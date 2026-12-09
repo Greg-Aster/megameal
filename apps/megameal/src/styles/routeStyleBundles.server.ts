@@ -8,15 +8,15 @@ import postcssNesting from 'postcss-nesting'
 import tailwindcss from 'tailwindcss'
 import type { RouteStyleBundleName } from './routeStyleBundles'
 
+const appRoot = process.cwd()
 const require = createRequire(import.meta.url)
-const tailwindConfig = require('../../tailwind.config.cjs')
+const tailwindConfig = require(path.join(appRoot, 'tailwind.config.cjs'))
 
 type RouteStyleBundle = {
   sources: string[]
   tailwind?: boolean
 }
 
-const appRoot = process.cwd()
 const appStyle = (relativePath: string) =>
   path.join(appRoot, 'src/styles', relativePath)
 

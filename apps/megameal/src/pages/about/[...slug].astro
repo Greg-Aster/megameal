@@ -1,5 +1,5 @@
 ﻿---
-import { getCollection } from 'astro:content'
+import { getCollection, render } from 'astro:content'
 import Markdown from '@components/misc/Markdown.astro'
 import MainGridLayout from '@layouts/MainGridLayout.astro'
 import { Icon } from 'astro-icon/components'
@@ -14,7 +14,7 @@ import LayoutToggle from '../../components/client/LayoutToggle.svelte'
 export async function getStaticPaths() {
   const aboutPages = await getCollection('about')
   return aboutPages.map(aboutPage => ({
-    params: { slug: aboutPage.slug },
+    params: { slug: aboutPage.id },
     props: { aboutPage },
   }))
 }
@@ -29,7 +29,7 @@ const customAuthorData = {
   avatarImage: aboutPage.data.avatar,
   authorName: aboutPage.data.name,
   authorBio: aboutPage.data.bio,
-  authorLink: `/about/${aboutPage.slug}/`, // Self-referential link
+  authorLink: `/about/${aboutPage.id}/`, // Self-referential link
 }
 
 
@@ -53,7 +53,7 @@ function isVideoFile(src: string): boolean {
   )
 }
 
-const { Content, headings } = await aboutPage.render()
+const { Content, headings } = await render(aboutPage)
 const aboutDetailPage = {
   ...aboutPage,
   data: {
@@ -107,7 +107,7 @@ const jsonLd = {
 <div class="mobile-content-frame-shell flex w-full rounded-[var(--radius-large)] overflow-hidden relative mb-4">
   <div id="about-container" 
        class="mobile-content-frame card-base z-10 px-6 md:px-9 pt-6 pb-4 relative w-full"
-       data-about-slug={aboutPage.slug}
+       data-about-slug={aboutPage.id}
        data-about-name={aboutPage.data.name}
        data-about-role={aboutPage.data.role}>
     
@@ -118,7 +118,6 @@ const jsonLd = {
         <div class="flex flex-col md:flex-row items-center md:items-start gap-6 mb-6">
           <div class="flex-shrink-0">
             {isVideoFile(aboutPage.data.avatar) ? (
-              <!-- ðŸŽ¬ ENHANCED: Video avatar support with configuration from avatarConfig -->
               <video
                 id="about-avatar-video"
                 src={aboutPage.data.avatar}
@@ -142,7 +141,6 @@ const jsonLd = {
                 </div>
               </video>
             ) : (
-              <!-- ðŸŽ¬ ENHANCED: Image avatar (including animated GIFs, WebP, etc.) -->
               <ImageWrapper
                 src={aboutPage.data.avatar}
                 alt={`Profile image of ${aboutPage.data.name}`}

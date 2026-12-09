@@ -15,7 +15,7 @@ type MegamealPostData = BlogPostData & {
   }
 }
 
-type SortedPost = { body?: string; data: MegamealPostData; slug: string }
+type SortedPost = { body?: string; data: MegamealPostData; id: string }
 
 type SortedPostsOptions = {
   includeArchived?: boolean
@@ -43,11 +43,11 @@ export async function getSortedPosts(
 
   // Continue with setting up next/prev links
   for (let i = 1; i < sorted.length; i++) {
-    sorted[i].data.nextSlug = sorted[i - 1].slug
+    sorted[i].data.nextSlug = sorted[i - 1].id
     sorted[i].data.nextTitle = sorted[i - 1].data.title
   }
   for (let i = 0; i < sorted.length - 1; i++) {
-    sorted[i].data.prevSlug = sorted[i + 1].slug
+    sorted[i].data.prevSlug = sorted[i + 1].id
     sorted[i].data.prevTitle = sorted[i + 1].data.title
   }
 
@@ -97,11 +97,11 @@ export type Category = {
 export async function getPostsBySeries(
   seriesId: string,
   includeDrafts = false,
-): Promise<{ body?: string; data: MegamealPostData; slug: string }[]> {
+): Promise<{ body?: string; data: MegamealPostData; id: string }[]> {
   const allPosts = (await getCollection(
     'posts',
     includeDrafts ? undefined : publicCollectionFilter,
-  )) as unknown as { body?: string; data: MegamealPostData; slug: string }[]
+  )) as unknown as { body?: string; data: MegamealPostData; id: string }[]
 
   return allPosts
     .filter(post => (post.data as any).series === seriesId)
@@ -115,12 +115,12 @@ export async function getPostsBySeries(
 export async function getAllSeries(
   includeDrafts = false,
 ): Promise<
-  Record<string, { body?: string; data: MegamealPostData; slug: string }[]>
+  Record<string, { body?: string; data: MegamealPostData; id: string }[]>
 > {
   const allPosts = (await getCollection(
     'posts',
     includeDrafts ? undefined : publicCollectionFilter,
-  )) as unknown as { body?: string; data: MegamealPostData; slug: string }[]
+  )) as unknown as { body?: string; data: MegamealPostData; id: string }[]
 
   const grouped: Record<string, typeof allPosts> = {}
   for (const post of allPosts) {
@@ -146,11 +146,11 @@ export async function getAllSeries(
 export async function getPostsByEra(
   eraSlug: string,
   includeDrafts = false,
-): Promise<{ body?: string; data: MegamealPostData; slug: string }[]> {
+): Promise<{ body?: string; data: MegamealPostData; id: string }[]> {
   const allPosts = (await getCollection(
     'posts',
     includeDrafts ? undefined : publicCollectionFilter,
-  )) as unknown as { body?: string; data: MegamealPostData; slug: string }[]
+  )) as unknown as { body?: string; data: MegamealPostData; id: string }[]
 
   return allPosts
     .filter(post => post.data.timelineEra === eraSlug)

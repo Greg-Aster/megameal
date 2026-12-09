@@ -120,53 +120,71 @@ function setFaultRows(key: keyof PortalChrFaultSettings, rows: number) {
     {/if}
 </div>
 
-<style lang="stylus">
-    #display-setting
-      max-width calc(100vw - 2rem)
+<style>
+  #display-setting {
+    max-width: calc(100vw - 2rem);
+  }
 
-      &.float-panel-closed
-        visibility hidden
+  #display-setting.float-panel-closed {
+    visibility: hidden;
+  }
 
-      input[type="range"]#colorSlider
-        -webkit-appearance none
-        height 1.5rem
-        background-image var(--color-selection-bar)
-        transition background-image 0.15s ease-in-out
+  #display-setting input[type="range"]#colorSlider {
+    -webkit-appearance: none;
+    height: 1.5rem;
+    background-image: var(--color-selection-bar);
+    transition: background-image 0.15s ease-in-out;
+  }
 
-        &::-webkit-slider-thumb
-          -webkit-appearance none
-          height 1rem
-          width 0.5rem
-          border-radius 0.125rem
-          background rgba(255, 255, 255, 0.7)
-          box-shadow none
-          &:hover
-            background rgba(255, 255, 255, 0.8)
-          &:active
-            background rgba(255, 255, 255, 0.6)
+  #display-setting input[type="range"]#colorSlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    height: 1rem;
+    width: 0.5rem;
+    border-radius: 0.125rem;
+    background: rgba(255, 255, 255, 0.7);
+    box-shadow: none;
+  }
 
-        &::-moz-range-thumb
-          -webkit-appearance none
-          height 1rem
-          width 0.5rem
-          border-radius 0.125rem
-          border-width 0
-          background rgba(255, 255, 255, 0.7)
-          box-shadow none
-          &:hover
-            background rgba(255, 255, 255, 0.8)
-          &:active
-            background rgba(255, 255, 255, 0.6)
+  #display-setting input[type="range"]#colorSlider::-webkit-slider-thumb:hover {
+    background: rgba(255, 255, 255, 0.8);
+  }
 
-        &::-ms-thumb
-          -webkit-appearance none
-          height 1rem
-          width 0.5rem
-          border-radius 0.125rem
-          background rgba(255, 255, 255, 0.7)
-          box-shadow none
-          &:hover
-            background rgba(255, 255, 255, 0.8)
-          &:active
-            background rgba(255, 255, 255, 0.6)
+  #display-setting input[type="range"]#colorSlider::-webkit-slider-thumb:active {
+    background: rgba(255, 255, 255, 0.6);
+  }
+
+  #display-setting input[type="range"]#colorSlider::-moz-range-thumb {
+    -webkit-appearance: none;
+    height: 1rem;
+    width: 0.5rem;
+    border-radius: 0.125rem;
+    border-width: 0;
+    background: rgba(255, 255, 255, 0.7);
+    box-shadow: none;
+  }
+
+  #display-setting input[type="range"]#colorSlider::-moz-range-thumb:hover {
+    background: rgba(255, 255, 255, 0.8);
+  }
+
+  #display-setting input[type="range"]#colorSlider::-moz-range-thumb:active {
+    background: rgba(255, 255, 255, 0.6);
+  }
+
+  #display-setting input[type="range"]#colorSlider::-ms-thumb {
+    -webkit-appearance: none;
+    height: 1rem;
+    width: 0.5rem;
+    border-radius: 0.125rem;
+    background: rgba(255, 255, 255, 0.7);
+    box-shadow: none;
+  }
+
+  #display-setting input[type="range"]#colorSlider::-ms-thumb:hover {
+    background: rgba(255, 255, 255, 0.8);
+  }
+
+  #display-setting input[type="range"]#colorSlider::-ms-thumb:active {
+    background: rgba(255, 255, 255, 0.6);
+  }
 </style>

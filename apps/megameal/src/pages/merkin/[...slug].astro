@@ -1,5 +1,5 @@
 ---
-import { getCollection } from 'astro:content'
+import { getCollection, render } from 'astro:content'
 import Markdown from '@components/misc/Markdown.astro'
 import MainGridLayout from '@layouts/MainGridLayout.astro'
 import { Icon } from 'astro-icon/components'
@@ -20,14 +20,14 @@ export async function getStaticPaths() {
   )
 
   return entries.map(entry => ({
-    params: { slug: entry.slug },
+    params: { slug: entry.id },
     props: { entry, entries },
   }))
 }
 
 const { entry, entries } = Astro.props
-const { Content } = await entry.render()
-const currentIndex = entries.findIndex(item => item.slug === entry.slug)
+const { Content } = await render(entry)
+const currentIndex = entries.findIndex(item => item.id === entry.id)
 const newerEntry = currentIndex > 0 ? entries[currentIndex - 1] : undefined
 const olderEntry =
   currentIndex >= 0 && currentIndex < entries.length - 1
@@ -41,7 +41,7 @@ const absoluteEntryUrl = new URL(
   Astro.site ?? Astro.url.origin,
 ).toString()
 const pagePost = {
-  slug: entry.slug,
+  slug: entry.id,
   data: {
     title: entry.data.title,
     description: entryDescription,

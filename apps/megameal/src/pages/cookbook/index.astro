@@ -5,7 +5,7 @@ import { publicCollectionFilter } from '../../contracts/content'
 
 const entries = await getCollection('cookbook', publicCollectionFilter)
 const indexEntry =
-  entries.find(entry => entry.slug === 'cookbook-index') ?? entries[0]
+  entries.find(entry => entry.id === 'cookbook-index') ?? entries[0]
 
 if (!indexEntry) {
   throw new Error('No cookbook index entry found.')

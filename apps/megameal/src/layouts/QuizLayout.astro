@@ -6,7 +6,7 @@ import MainGridLayout from './MainGridLayout.astro'
 interface Props {
   title?: string
   description?: string
-  entry?: Pick<CollectionEntry<'quizzes'>, 'slug' | 'data'>
+  entry?: Pick<CollectionEntry<'quizzes'>, 'id' | 'data'>
   post?: {
     slug: string
     data: {

@@ -10,7 +10,7 @@ const videos = (await getCollection('videos', publicCollectionFilter)).sort(
 )
 
 function getVideoHref(video: (typeof videos)[number]) {
-  return `/videos/${video.slug}/`
+  return `/videos/${video.id}/`
 }
 
 function getVideoThumbnail(video: (typeof videos)[number]) {
@@ -29,7 +29,7 @@ function formatDate(date: Date) {
 }
 
 function uniqueBySlug(items: typeof videos) {
-  return Array.from(new Map(items.map(item => [item.slug, item])).values())
+  return Array.from(new Map(items.map(item => [item.id, item])).values())
 }
 
 function slugify(value: string) {

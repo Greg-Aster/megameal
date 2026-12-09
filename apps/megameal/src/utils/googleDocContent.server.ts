@@ -17,10 +17,11 @@ const SHOULD_CACHE_SNAPSHOTS =
 const GOOGLE_DOC_FETCH_TIMEOUT_MS = IS_DEV_PREVIEW ? 30_000 : 15_000
 const buildSnapshots = new Map<string, Promise<GoogleDocSnapshot>>()
 const GOOGLE_DOC_STYLE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const GOOGLE_DOC_STYLES_DIRECTORY = new URL(
-  '../../public/styles/',
-  import.meta.url,
-)
+const GOOGLE_DOC_STYLES_CANDIDATES = [
+  new URL('../../public/styles/', import.meta.url),
+  new URL('../../../public/styles/', import.meta.url),
+  new URL(`file://${process.cwd()}/public/styles/`),
+]
 
 export interface GoogleDocSnapshot {
   blocks: GoogleDocBlock[]
@@ -36,8 +37,10 @@ export function resolveGoogleDocStylesheet(style: string): string {
     )
   }
 
-  const stylesheet = new URL(`${style}.css`, GOOGLE_DOC_STYLES_DIRECTORY)
-  if (!existsSync(stylesheet)) {
+  const found = GOOGLE_DOC_STYLES_CANDIDATES.some(dir =>
+    existsSync(new URL(`${style}.css`, dir)),
+  )
+  if (!found) {
     throw new Error(
       `Google Doc style "${style}" does not exist at apps/megameal/public/styles/${style}.css.`,
     )

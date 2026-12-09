@@ -1,5 +1,5 @@
 ---
-import { getCollection } from 'astro:content'
+import { getCollection, render } from 'astro:content'
 import { Icon } from 'astro-icon/components'
 import MediaGallery from '../../components/store/MediaGallery.svelte'
 import FeaturedProductBanner from '../../components/store/featured-product/FeaturedProductBanner.svelte'
@@ -29,7 +29,7 @@ export async function getStaticPaths() {
 const { product } = Astro.props
 // biome-ignore format: keep single-line contract check
 const allProducts = await getCollection('products', publicProductCollectionFilter)
-const { Content: ProductContent } = await product.render()
+const { Content: ProductContent } = await render(product)
 const {
   name,
   tagline,

@@ -21,7 +21,7 @@ interface Props {
 }
 
 const { post } = Astro.props
-const currentSlug = post?.slug ?? ''
+const currentSlug = post?.id ?? ''
 const currentData = post?.data ?? {}
 const currentSeries = currentData.series
 const currentCategory = currentData.category

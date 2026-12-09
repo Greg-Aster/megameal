@@ -2,7 +2,7 @@
 import { Icon } from 'astro-icon/components'
 
 interface CookbookEntry {
-  slug: string
+  id: string
   data: {
     title: string
     description?: string
@@ -22,15 +22,15 @@ const navigationEntries = [...entries].sort(
   (a, b) => (a.data.page ?? 999) - (b.data.page ?? 999),
 )
 const activeEntry =
-  navigationEntries.find(entry => entry.slug === activeSlug) ??
+  navigationEntries.find(entry => entry.id === activeSlug) ??
   navigationEntries[0] ??
   null
 const recipeCount = navigationEntries.length
 
 function cookbookHrefForEntry(entry: CookbookEntry) {
-  return entry.slug === 'cookbook-index'
+  return entry.id === 'cookbook-index'
     ? '/cookbook/'
-    : `/cookbook/${entry.slug}/`
+    : `/cookbook/${entry.id}/`
 }
 
 const sectionGroups = navigationEntries.reduce<
@@ -139,7 +139,7 @@ const sectionGroups = navigationEntries.reduce<
             <div class="grid">
               {group.items.map(entry => {
                 const href = cookbookHrefForEntry(entry)
-                const isActive = entry.slug === activeSlug
+                const isActive = entry.id === activeSlug
 
                 return (
                   <a
@@ -179,7 +179,7 @@ const sectionGroups = navigationEntries.reduce<
       <div class="grid min-w-0 gap-y-1.5 md:hidden">
         {navigationEntries.map(entry => {
           const href = cookbookHrefForEntry(entry)
-          const isActive = entry.slug === activeSlug
+          const isActive = entry.id === activeSlug
 
           return (
             <a

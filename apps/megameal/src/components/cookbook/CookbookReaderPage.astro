@@ -1,4 +1,5 @@
 ---
+import { render } from 'astro:content'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { CollectionEntry } from 'astro:content'
@@ -19,10 +20,10 @@ const { entry, entries } = Astro.props
 const visibleEntries = entries
   .filter(publicCollectionFilter)
   .sort((a, b) => (a.data.page ?? 999) - (b.data.page ?? 999))
-const { Content, headings } = await entry.render()
+const { Content, headings } = await render(entry)
 const contentOwnsPageHeading = headings.some(heading => heading.depth === 1)
 
-const currentIndex = visibleEntries.findIndex(item => item.slug === entry.slug)
+const currentIndex = visibleEntries.findIndex(item => item.id === entry.id)
 const previousEntry = currentIndex > 0 ? visibleEntries[currentIndex - 1] : null
 const nextEntry =
   currentIndex >= 0 && currentIndex < visibleEntries.length - 1
@@ -30,7 +31,7 @@ const nextEntry =
     : null
 
 const cookbookBannerPost = {
-  slug: entry.slug,
+  slug: entry.id,
   data: {
     title: entry.data.title,
     description: entry.data.description,
@@ -43,44 +44,44 @@ const cookbookBannerPost = {
 
 const isRecipe = entry.data.kind === 'recipe'
 const hasRecipeModeSections =
-  isRecipe && entry.body.includes('data-recipe-mode')
+  isRecipe && (entry.body ?? '').includes('data-recipe-mode')
 const originalPdfPath = path.join(
   process.cwd(),
   'public',
   'downloads',
   'cookbook',
-  `${entry.slug}.original.pdf`,
+  `${entry.id}.original.pdf`,
 )
 const terrestrialPdfPath = path.join(
   process.cwd(),
   'public',
   'downloads',
   'cookbook',
-  `${entry.slug}.terrestrial.pdf`,
+  `${entry.id}.terrestrial.pdf`,
 )
 const legacyPdfPath = path.join(
   process.cwd(),
   'public',
   'downloads',
   'cookbook',
-  `${entry.slug}.pdf`,
+  `${entry.id}.pdf`,
 )
 const hasOriginalPdf =
   fs.existsSync(originalPdfPath) || fs.existsSync(legacyPdfPath)
 const hasTerrestrialPdf = fs.existsSync(terrestrialPdfPath)
 const originalDownloadUrl = fs.existsSync(originalPdfPath)
-  ? url(`/downloads/cookbook/${entry.slug}.original.pdf`)
+  ? url(`/downloads/cookbook/${entry.id}.original.pdf`)
   : fs.existsSync(legacyPdfPath)
-    ? url(`/downloads/cookbook/${entry.slug}.pdf`)
-    : url(`/pdf/cookbook/${entry.slug}/original/`)
+    ? url(`/downloads/cookbook/${entry.id}.pdf`)
+    : url(`/pdf/cookbook/${entry.id}/original/`)
 const terrestrialDownloadUrl = hasTerrestrialPdf
-  ? url(`/downloads/cookbook/${entry.slug}.terrestrial.pdf`)
-  : url(`/pdf/cookbook/${entry.slug}/terrestrial/`)
+  ? url(`/downloads/cookbook/${entry.id}.terrestrial.pdf`)
+  : url(`/pdf/cookbook/${entry.id}/terrestrial/`)
 
 function cookbookHref(item: CollectionEntry<'cookbook'> | null, anchor = '') {
   if (!item) return '#'
   const href =
-    item.slug === 'cookbook-index' ? '/cookbook/' : `/cookbook/${item.slug}/`
+    item.id === 'cookbook-index' ? '/cookbook/' : `/cookbook/${item.id}/`
   return anchor ? `${href}${anchor}` : href
 }
 ---
@@ -96,7 +97,7 @@ function cookbookHref(item: CollectionEntry<'cookbook'> | null, anchor = '') {
   <CookbookBanner
     slot="banner-slide-content"
     entries={visibleEntries}
-    activeSlug={entry.slug}
+    activeSlug={entry.id}
   />
 
   <div class="mx-auto w-full max-w-5xl">
@@ -279,7 +280,7 @@ function cookbookHref(item: CollectionEntry<'cookbook'> | null, anchor = '') {
         <div class="mt-4 grid gap-3 sm:grid-cols-2">
           <a
             href={terrestrialDownloadUrl}
-            download={hasTerrestrialPdf ? `${entry.slug}.terrestrial.pdf` : undefined}
+            download={hasTerrestrialPdf ? `${entry.id}.terrestrial.pdf` : undefined}
             class="block w-full overflow-hidden font-bold active:scale-95"
             data-recipe-download-mode="terrestrial"
             data-sfx-hover="hover-emphasis"
@@ -293,7 +294,7 @@ function cookbookHref(item: CollectionEntry<'cookbook'> | null, anchor = '') {
 
           <a
             href={originalDownloadUrl}
-            download={hasOriginalPdf ? `${entry.slug}.original.pdf` : undefined}
+            download={hasOriginalPdf ? `${entry.id}.original.pdf` : undefined}
             class="block w-full overflow-hidden font-bold active:scale-95"
             data-recipe-download-mode="original"
             data-sfx-hover="hover-emphasis"
@@ -311,7 +312,7 @@ function cookbookHref(item: CollectionEntry<'cookbook'> | null, anchor = '') {
         <div class="mt-4">
           <a
             href={originalDownloadUrl}
-            download={hasOriginalPdf ? `${entry.slug}.original.pdf` : undefined}
+            download={hasOriginalPdf ? `${entry.id}.original.pdf` : undefined}
             class="block w-full overflow-hidden font-bold active:scale-95"
             data-sfx-hover="hover-emphasis"
             data-sfx-click="confirm"

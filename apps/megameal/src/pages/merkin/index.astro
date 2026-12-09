@@ -1,5 +1,5 @@
 ---
-import { getCollection } from 'astro:content'
+import { getCollection, render } from 'astro:content'
 import Markdown from '@components/misc/Markdown.astro'
 import MainGridLayout from '@layouts/MainGridLayout.astro'
 import { Icon } from 'astro-icon/components'
@@ -22,7 +22,7 @@ if (!featuredEntry) {
   throw new Error('Merkin gallery needs at least one publishable entry.')
 }
 
-const { Content: FeaturedStory } = await featuredEntry.render()
+const { Content: FeaturedStory } = await render(featuredEntry)
 const previousEntries = merkinEntries.slice(1)
 const pageDescription =
   featuredEntry.data.description ??

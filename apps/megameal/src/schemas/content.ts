@@ -158,8 +158,8 @@ export const quizSchema = z.object({
   description: z.string(),
   bannerType: z.string().optional().default('none'),
   initialQuestion: z.string(),
-  outcomes: z.record(quizOutcomeSchema),
-  nodes: z.record(quizNodeSchema),
+  outcomes: z.record(z.string(), quizOutcomeSchema),
+  nodes: z.record(z.string(), quizNodeSchema),
 })
 
 export const aboutSchema = z.object({

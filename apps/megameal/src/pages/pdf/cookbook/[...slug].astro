@@ -1,5 +1,5 @@
 ---
-import { getCollection } from 'astro:content'
+import { getCollection, render } from 'astro:content'
 import { publicDownloadableCollectionFilter } from '../../../contracts/content'
 
 export async function getStaticPaths() {
@@ -10,22 +10,22 @@ export async function getStaticPaths() {
 
   return entries.flatMap(entry => [
     {
-      params: { slug: entry.slug },
+      params: { slug: entry.id },
       props: { entry, recipeMode: 'terrestrial' },
     },
     {
-      params: { slug: `${entry.slug}/terrestrial` },
+      params: { slug: `${entry.id}/terrestrial` },
       props: { entry, recipeMode: 'terrestrial' },
     },
     {
-      params: { slug: `${entry.slug}/original` },
+      params: { slug: `${entry.id}/original` },
       props: { entry, recipeMode: 'original' },
     },
   ])
 }
 
 const { entry, recipeMode = 'terrestrial' } = Astro.props
-const { Content } = await entry.render()
+const { Content } = await render(entry)
 const publishedDate =
   entry.data.published instanceof Date
     ? entry.data.published.toISOString().slice(0, 10)

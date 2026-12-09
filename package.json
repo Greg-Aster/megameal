@@ -36,11 +36,16 @@
   },
   "pnpm": {
     "overrides": {
-      "svelte": "5.26.2",
+      "svelte": "5.60.2",
       "underscore": ">=1.13.8",
+      "postcss": ">=8.5.23",
+      "postcss-selector-parser": ">=6.1.5",
+      "esbuild": ">=0.28.1",
+      "katex": ">=0.18.2",
+      "sharp": ">=0.35.6",
       "svgo@2": "2.8.1",
       "svgo@3": "3.3.3",
-      "svgo@4": "4.0.1"
+      "svgo@4": ">=4.1.0"
     }
   }
 }

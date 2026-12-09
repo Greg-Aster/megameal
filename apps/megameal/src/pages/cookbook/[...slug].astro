@@ -7,14 +7,14 @@ export async function getStaticPaths() {
   const entries = await getCollection('cookbook', publicCollectionFilter)
 
   return entries.map(entry => ({
-    params: { slug: entry.slug },
+    params: { slug: entry.id },
     props: { entry, entries },
   }))
 }
 
 const { entry, entries } = Astro.props
 
-if (entry.slug === 'cookbook-index') {
+if (entry.id === 'cookbook-index') {
   return Astro.redirect('/cookbook/', 301)
 }
 ---

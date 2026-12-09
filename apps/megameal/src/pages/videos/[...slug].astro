@@ -1,5 +1,5 @@
 ---
-import { getCollection } from 'astro:content'
+import { getCollection, render } from 'astro:content'
 import Markdown from '@components/misc/Markdown.astro'
 import MainGridLayout from '@layouts/MainGridLayout.astro'
 import { Icon } from 'astro-icon/components'
@@ -11,20 +11,20 @@ export async function getStaticPaths() {
   const videos = await getCollection('videos', publicCollectionFilter)
 
   return videos.map(video => ({
-    params: { slug: video.slug },
+    params: { slug: video.id },
     props: { video },
   }))
 }
 
 const { video } = Astro.props
-const { Content } = await video.render()
+const { Content } = await render(video)
 const tags = video.data.tags ?? []
 const related = video.data.related ?? []
 const thumbnail =
   video.data.image ||
   `https://img.youtube.com/vi/${video.data.videoId}/hqdefault.jpg`
 const videoBannerPost = {
-  slug: video.slug,
+  slug: video.id,
   data: {
     title: video.data.title,
     description: video.data.description,

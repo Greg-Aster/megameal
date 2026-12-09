@@ -1,4 +1,5 @@
 ---
+import { render } from 'astro:content'
 import type { CollectionEntry } from 'astro:content'
 import Markdown from '@components/misc/Markdown.astro'
 import MainGridLayout from '@layouts/MainGridLayout.astro'
@@ -16,8 +17,8 @@ interface Props {
 }
 
 const { entry, entries } = Astro.props
-const { Content } = await entry.render()
-const currentIndex = entries.findIndex(item => item.slug === entry.slug)
+const { Content } = await render(entry)
+const currentIndex = entries.findIndex(item => item.id === entry.id)
 
 const previousEntry = currentIndex > 0 ? entries[currentIndex - 1] : null
 const nextEntry =
@@ -26,7 +27,7 @@ const nextEntry =
     : null
 
 const readerBannerPost = {
-  slug: entry.slug,
+  slug: entry.id,
   data: {
     title: FIRST_CONTACT_MANUAL_TITLE,
     description: entry.data.description,
@@ -58,7 +59,7 @@ const readerArticleClass = [
   <ReaderBanner
     slot="banner-slide-content"
     entries={entries}
-    activeSlug={entry.slug}
+    activeSlug={entry.id}
   />
 
   <div class="w-full">

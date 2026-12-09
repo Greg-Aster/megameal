@@ -1,4 +1,5 @@
 ---
+import { render } from 'astro:content'
 // src/components/PostCard.astro
 // UNIFIED: Single responsive system that works the same across all screen sizes
 
@@ -63,7 +64,7 @@ const hasCover =
   (!isPostPage || (isPostPage && entry.data.showImageOnPost !== false))
 
 const config = postCardConfig.localPosts
-const { remarkPluginFrontmatter } = await entry.render()
+const { remarkPluginFrontmatter } = await render(entry)
 
 const timestamp = published.getTime()
 const dateStr = published.toISOString().split('T')[0]

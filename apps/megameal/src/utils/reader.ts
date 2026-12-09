@@ -40,10 +40,10 @@ function firstContactManualSortKey(slug: string) {
 }
 
 export function isFirstContactManualEntry(entry: ReaderEntry) {
-  const localSlug = firstContactManualLocalSlug(entry.slug)
+  const localSlug = firstContactManualLocalSlug(entry.id)
 
   return (
-    entry.slug.startsWith(FIRST_CONTACT_MANUAL_SLUG_PREFIX) &&
+    entry.id.startsWith(FIRST_CONTACT_MANUAL_SLUG_PREFIX) &&
     !localSlug.startsWith('_') &&
     !FIRST_CONTACT_MANUAL_PRIVATE_SLUGS.has(localSlug)
   )
@@ -52,9 +52,9 @@ export function isFirstContactManualEntry(entry: ReaderEntry) {
 export function sortFirstContactManualEntries(entries: ReaderEntry[]) {
   return entries.filter(isFirstContactManualEntry).sort((a, b) => {
     const sortDelta =
-      firstContactManualSortKey(a.slug) - firstContactManualSortKey(b.slug)
+      firstContactManualSortKey(a.id) - firstContactManualSortKey(b.id)
 
-    return sortDelta || a.slug.localeCompare(b.slug)
+    return sortDelta || a.id.localeCompare(b.id)
   })
 }
 
@@ -63,7 +63,7 @@ export function firstContactManualHref(
   anchor = '',
 ) {
   const postSlug =
-    typeof entryOrSlug === 'string' ? entryOrSlug : entryOrSlug.slug
+    typeof entryOrSlug === 'string' ? entryOrSlug : entryOrSlug.id
   const localSlug = firstContactManualLocalSlug(postSlug)
   const readerSlug = localSlug === 'index' ? '' : localSlug
   const base = readerSlug

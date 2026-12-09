@@ -30,7 +30,7 @@ export async function GET(context: APIContext) {
 
       if (typeof contentMarkdown !== 'string' || !contentMarkdown.trim()) {
         throw new Error(
-          `Post ${post.slug} does not have readable feed content.`,
+          `Post ${post.id} does not have readable feed content.`,
         )
       }
 
@@ -38,7 +38,7 @@ export async function GET(context: APIContext) {
         title: post.data.title,
         pubDate: post.data.published,
         description: post.data.description || '',
-        link: `/posts/${post.slug}/`,
+        link: `/posts/${post.id}/`,
         content: sanitizeHtml(parser.render(contentMarkdown), {
           allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img']),
         }),

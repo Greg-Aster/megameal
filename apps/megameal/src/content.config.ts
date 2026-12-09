@@ -1,4 +1,6 @@
-import { defineCollection, z } from 'astro:content'
+import { defineCollection } from 'astro:content'
+import { glob } from 'astro/loaders'
+import { z } from 'astro/zod'
 import {
   aboutSchema,
   postsSchema,
@@ -101,6 +103,7 @@ const productFeaturedCommerceSchema = z.object({
 })
 
 const snuggaloidRegistryCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/snuggaloids' }),
   schema: z.object({
     name: z.string(),
     unitId: z.string(),
@@ -222,10 +225,12 @@ const merkinMediaSchema = mediaAssetSchema.extend({
 
 // Define the 'posts' collection
 const postsCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/posts' }),
   schema: megamealPostsSchema,
 })
 
 const videosCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/videos' }),
   schema: z.object({
     title: z.string(),
     published: z.date(),
@@ -252,6 +257,7 @@ const videosCollection = defineCollection({
 })
 
 const cookbookCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/cookbook' }),
   schema: z.object({
     title: z.string(),
     published: z.date(),
@@ -279,10 +285,12 @@ const cookbookCollection = defineCollection({
 })
 
 const readerCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/reader' }),
   schema: postsSchema,
 })
 
 const merkinCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/merkin' }),
   schema: z.object({
     title: z.string(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -295,20 +303,24 @@ const merkinCollection = defineCollection({
 
 // Rest of collections remain unchanged
 const specCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/spec' }),
   schema: specSchema,
 })
 
 const teamCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/team' }),
   schema: teamSchema,
 })
 
 // Define the 'about' collection for dynamic author pages
 const aboutCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/about' }),
   schema: aboutSchema,
 })
 
 // Define the 'products' collection
 const productsCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/products' }),
   schema: z.object({
     name: z.string(), // The name of the product
     tagline: z.string(), // The sinister tagline for the product
@@ -388,6 +400,7 @@ const productsCollection = defineCollection({
 })
 
 const reviewsCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/reviews' }),
   schema: z.object({
     author: z.string(),
     authorLink: z.string().optional(),
@@ -402,6 +415,7 @@ const reviewsCollection = defineCollection({
 })
 
 const quizzesCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/quizzes' }),
   schema: quizSchema,
 })
 
