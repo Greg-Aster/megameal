@@ -84,7 +84,7 @@ html:has(#megameal-timeline-route-marker)[data-timeline-menu-open='true'] #navba
 }
 [data-timeline-shell] .nes-intro-prompt__btn:hover { background: #0038b8; color: #fcfcfc; }
 
-@media (max-width: 760px) and (orientation: portrait) {
+@media (max-width: 760px) and (orientation: portrait), (max-height: 500px) and (max-width: 960px) {
   [data-timeline-shell] .nes-cockpit-bezel { display: none; }
 }
 
@@ -94,7 +94,7 @@ html:has(#megameal-timeline-route-marker)[data-timeline-menu-open='true'] #navba
     left: 0.75rem;
     max-width: min(35rem, 68vw);
   }
-  [data-timeline-shell][data-timeline-presentation='full'][data-timeline-view-mode='travel'] [data-timeline-stage-select] > div:last-child {
+  [data-timeline-shell][data-timeline-presentation='full'][data-timeline-view-mode='travel'] [data-timeline-stage-select] > div:nth-child(2):not([data-timeline-level-checkpoint]) {
     display: none;
   }
   [data-timeline-shell][data-timeline-presentation='full'][data-timeline-view-mode='travel'] .timeline-flight-hud__progress {
@@ -176,10 +176,17 @@ html[data-timeline-menu-open='true'] [data-timeline-shell] .nes-corner-hud {
   font-family: 'NES Arcade', monospace;
 }
 
-@media (max-width: 760px) and (orientation: portrait) {
-  [data-timeline-shell] .nes-title-stage {
-    padding: 3.75rem 1rem 2.25rem;
-  }
+@media (max-width: 760px) {
+  [data-timeline-shell] .nes-corner-hud { top: 0.45rem; right: 0.45rem; gap: 0.3rem; }
+  [data-timeline-shell] .nes-plate-btn { min-height: 1.85rem; padding: 0.25rem 0.45rem; border-width: 2px; font-size: 0.46rem; gap: 0.25rem; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  [data-timeline-shell] .nes-title-stage { flex-direction: row; justify-content: center; gap: 1rem; padding: 2.5rem 1rem 1rem; }
+  [data-timeline-shell] .nes-smb3-plaque { width: min(20rem, 52%); padding: 0.55rem 0.7rem; }
+  [data-timeline-shell] .nes-select-box { width: min(16rem, 45%); padding: 0.5rem 0.65rem; }
+  [data-timeline-shell] .nes-pause-backdrop { padding: 2.8rem 0.5rem 0.5rem; }
+  [data-timeline-shell] .nes-mm-window { max-height: calc(100dvh - 3.3rem); overflow-y: auto; }
+  [data-timeline-shell] [data-timeline-dock] { padding: 0.3rem 0.55rem; width: min(28rem, calc(100% - 16.5rem)) !important; left: auto; right: 0.5rem; transform: none; }
 }
 
 [data-timeline-shell] .nes-smb3-plaque {

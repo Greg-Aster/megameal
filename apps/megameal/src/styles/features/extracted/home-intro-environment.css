@@ -253,6 +253,14 @@
       opacity: 0.82;
     }
 
+    .timeline-mobile-readout--map-game {
+      top: max(0.55rem, calc(env(safe-area-inset-top) + 0.45rem));
+      left: 0.6rem;
+      width: calc(100% - 10.5rem);
+      transform: none;
+      text-align: left;
+    }
+
     .timeline-mobile-readout__era {
       color: rgb(103 232 249);
       font-size: 0.62rem;

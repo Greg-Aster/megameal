@@ -219,43 +219,73 @@ export function deploy4xRelayOutpost(
  * Picks the signature genre/perspective stage for a world so visiting planets, caverns,
  * and singularities shatters flat 2D repetition with extreme gameplay variety!
  */
+/**
+ * Narrative-curated Playable Level Checkpoints interwoven in series through the story!
+ * Most timeline destinations are Posts, Videos, Recipes, or Store archives that open directly.
+ * Only specific story-climax events launch a bespoke playable level before/alongside their archive!
+ */
+export type StoryPlayableCheckpointSpec = {
+  mode: TimelineMissionSubMode
+  badge: string
+  operationTitle: string
+}
+
+const STORY_PLAYABLE_CHECKPOINTS: Record<string, StoryPlayableCheckpointSpec> = {
+  'timelines/the-forgotten-masses': {
+    mode: 'planet-horizon',
+    badge: 'PLAYABLE LEVEL · ATMOSPHERIC HORIZON SKIM',
+    operationTitle: 'ORBITAL SKIM OVER FORGOTTEN EARTH',
+  },
+  'timelines/digital-awakening': {
+    mode: 'metroid-shaft',
+    badge: 'PLAYABLE LEVEL · SUBTERRANEAN CAVERN SHAFT',
+    operationTitle: 'DESCENT INTO THE WAKING SERVER CORE',
+  },
+  'timelines/the-first-singularities': {
+    mode: 'cockpit-racer',
+    badge: 'PLAYABLE LEVEL · 1ST-PERSON COCKPIT BREACH',
+    operationTitle: 'FIRST EVENT-HORIZON TRENCH RUN',
+  },
+  'timelines/spork-uprising': {
+    mode: 'unsquadron-sky',
+    badge: 'PLAYABLE LEVEL · STRATOSPHERE SKY ASSAULT',
+    operationTitle: 'SPORK UPRISING THUNDERHEAD CLIMB',
+  },
+  'timelines/snuggaliod-emergence': {
+    mode: 'metroid-shaft',
+    badge: 'PLAYABLE LEVEL · QUARNIVOR HIVE SHAFT',
+    operationTitle: 'PLUNGE INTO THE SNUGGLOID ABYSS',
+  },
+  'timelines/singularity-battle': {
+    mode: 'cockpit-racer',
+    badge: 'PLAYABLE LEVEL · 1ST-PERSON SINGULARITY RUN',
+    operationTitle: 'TRANSTEMPORAL HORIZON GAUNTLET',
+  },
+  'timelines/corporate-empire': {
+    mode: 'unsquadron-sky',
+    badge: 'PLAYABLE LEVEL · ORION SKY-CARRIER INTERCEPT',
+    operationTitle: 'CORPORATE SKY-FLEET STRATOSPHERE CLIMB',
+  },
+  'timelines/end-of-time': {
+    mode: 'cockpit-racer',
+    badge: 'PLAYABLE LEVEL · FINAL REBIRTH HORIZON',
+    operationTitle: 'OMEGA SINGULARITY COCKPIT PLUNGE',
+  },
+}
+
+export function getStoryPlayableCheckpoint(
+  nodeOrSlug: TimelineSpacetimeNode | string | null | undefined,
+): StoryPlayableCheckpointSpec | null {
+  if (!nodeOrSlug) return null
+  const raw = typeof nodeOrSlug === 'string' ? nodeOrSlug : nodeOrSlug.id
+  const key = raw.toLowerCase()
+  return STORY_PLAYABLE_CHECKPOINTS[key] ?? null
+}
+
 export function selectWorldMissionMode(
   node: TimelineSpacetimeNode,
 ): TimelineMissionSubMode {
-  if (
-    node.bodyType === 'black-hole' ||
-    node.bodyType === 'singularity' ||
-    node.bodyType === 'nebula' ||
-    node.bodyType === 'spiral-rift'
-  ) {
-    return 'cockpit-racer'
-  }
-  const slug = node.id.toLowerCase()
-  if (
-    node.bodyType === 'planet-giant' ||
-    slug.includes('corporate') ||
-    slug.includes('burger') ||
-    slug.includes('sad-snax') ||
-    slug.includes('miranda') ||
-    slug.includes('uprising') ||
-    node.index % 4 === 2
-  ) {
-    return 'unsquadron-sky'
-  }
-  if (
-    node.bodyType === 'citadel' ||
-    node.bodyType === 'derelict' ||
-    node.bodyType === 'redacted' ||
-    slug.includes('canteen') ||
-    slug.includes('awakening') ||
-    slug.includes('metadata') ||
-    slug.includes('quarry') ||
-    slug.includes('spork') ||
-    node.index % 4 === 1
-  ) {
-    return 'metroid-shaft'
-  }
-  return 'planet-horizon'
+  return getStoryPlayableCheckpoint(node)?.mode ?? 'planet-horizon'
 }
 
 function getSquadronCameraClimbRate(camX: number): number {
@@ -693,15 +723,17 @@ export function launchNodePerspectiveDescent(
   node: TimelineSpacetimeNode,
   forcedMode?: TimelineMissionSubMode,
 ) {
-  const mission = buildPlanetDescentMission(node, forcedMode)
+  const checkpoint = getStoryPlayableCheckpoint(node)
+  const mission = buildPlanetDescentMission(node, forcedMode ?? checkpoint?.mode)
   const modeLabel =
-    mission.mode === 'unsquadron-sky'
-      ? 'U.N. SQUADRON STRATOSPHERE CLIMB · MULTI-LAYER SKY ASSAULT'
+    checkpoint?.operationTitle ??
+    (mission.mode === 'unsquadron-sky'
+      ? 'STRATOSPHERE CLIMB · MULTI-LAYER SKY ASSAULT'
       : mission.mode === 'metroid-shaft'
         ? 'SUBTERRANEAN CAVERN SHAFT · VERTICAL DESCENT'
         : mission.mode === 'cockpit-racer'
           ? '1ST-PERSON COCKPIT TRENCH · SINGULARITY RUN'
-          : 'ATMOSPHERIC ORBITAL SKIM · PLANET HORIZON'
+          : 'ATMOSPHERIC ORBITAL SKIM · PLANET HORIZON')
   state.mission = mission
   state.cutscene = {
     active: true,
@@ -723,8 +755,8 @@ export function returnToSpaceOverworld(state: TimelineMultiverseState) {
     kind: 'ascent-orbit',
     elapsed: 0,
     duration: 0.95,
-    title: 'ASCENDING TO 4X SECTOR CHART',
-    subtitle: 'ORBITAL VELOCITY ACHIEVED · STAR MAP ENGAGED',
+    title: 'RETURNING TO DEEP SPACE',
+    subtitle: 'ORBITAL VELOCITY ACHIEVED · CONTINUING CHRONOLOGY',
     accentColor: '#67e8f9',
     targetMode: 'space-corridor',
     targetNodeIndex: state.mission?.nodeIndex ?? 0,
@@ -757,6 +789,99 @@ export function triggerMissionPulseWave(state: TimelineMultiverseState) {
   }
   state.statusToast = 'PULSE SHOCKWAVE · CAVERN HORRORS STUNNED!'
   state.statusToastTimer = 1.6
+}
+
+function finishActiveDescentCutscene(state: TimelineMultiverseState) {
+  if (
+    state.cutscene?.active &&
+    state.cutscene.targetMode !== 'space-corridor' &&
+    state.cutscene.elapsed >= 0.3
+  ) {
+    state.perspective = state.cutscene.targetMode
+    state.cutscene = null
+  }
+}
+
+export function applyMultiverseDragSteer(
+  state: TimelineMultiverseState,
+  deltaX: number,
+  deltaY: number,
+  viewportWidth: number,
+  viewportHeight: number,
+): boolean {
+  finishActiveDescentCutscene(state)
+  const m = state.mission
+  if (!m || state.perspective === 'space-corridor') return false
+
+  const normX = deltaX / Math.max(260, viewportWidth)
+  const normY = -deltaY / Math.max(240, viewportHeight)
+
+  if (m.mode === 'unsquadron-sky') {
+    m.px = clampVal(m.px + normX * 520, -225, 200)
+    m.py = clampVal(m.py + normY * 420, -165, 165)
+    m.vx = clampVal(m.vx + normX * 1400, -480, 480)
+    m.vy = clampVal(m.vy + normY * 1300, -460, 460)
+    m.shots ??= []
+    if ((m.vulcanCooldown ?? 0) <= 0.04) {
+      m.vulcanCooldown = 0.11
+      const shipWorldX = (m.camX ?? 0) + m.px
+      const shipWorldY = (m.camY ?? 0) + m.py
+      const ang = (m.climbAngle ?? 0) * 0.65
+      m.shots.push({
+        x: shipWorldX + 22,
+        y: shipWorldY,
+        vx: Math.cos(ang) * 1120,
+        vy: Math.sin(ang) * 1120,
+        age: 0,
+      })
+    }
+    return true
+  }
+
+  if (m.mode === 'cockpit-racer') {
+    m.px = clampVal(m.px + normX * 920, -460, 460)
+    m.py = clampVal(m.py + normY * 680, -300, 300)
+    m.vx = clampVal(m.vx + normX * 1650, -680, 680)
+    m.vy = clampVal(m.vy + normY * 1450, -620, 620)
+    return true
+  }
+
+  if (m.mode === 'metroid-shaft') {
+    m.px = clampVal(
+      m.px + normX * (m.shaftHalfWidth * 2.1),
+      -m.shaftHalfWidth + 28,
+      m.shaftHalfWidth - 28,
+    )
+    m.py = clampVal(m.py + normY * 680, m.goalY - 120, 220)
+    m.vx = clampVal(m.vx + normX * 1450, -560, 560)
+    m.vy = clampVal(m.vy + normY * 1550, -620, 620)
+    if (Math.abs(normX) > 0.004) m.facingRight = normX > 0
+    return true
+  }
+
+  // planet-horizon
+  m.px = clampVal(m.px + normX * 820, -120, m.goalX + 220)
+  m.py = clampVal(m.py + normY * 520, -185, 250)
+  m.vx = clampVal(m.vx + normX * 1750, -760, 760)
+  m.vy = clampVal(m.vy + normY * 1350, -540, 540)
+  if (Math.abs(normX) > 0.004) m.facingRight = normX > 0
+  return true
+}
+
+export function applyMultiverseDirectionalNudge(
+  state: TimelineMultiverseState,
+  dirX: number,
+  dirY: number,
+  boosting: boolean,
+): boolean {
+  finishActiveDescentCutscene(state)
+  const m = state.mission
+  if (!m || state.perspective === 'space-corridor') return false
+  const mult = boosting ? 1.65 : 1
+  if (m.mode === 'cockpit-racer' && Math.abs(dirX) < 0.01 && Math.abs(dirY) > 0.01) {
+    m.pz = Math.max(0, m.pz + dirY * 110 * mult)
+  }
+  return applyMultiverseDragSteer(state, dirX * 48 * mult, -dirY * 44 * mult, 600, 500)
 }
 
 export function stepMultiverseModes(options: {
@@ -796,15 +921,22 @@ export function stepMultiverseModes(options: {
   // Step active cinematic descent / warp transition cutscene
   if (state.cutscene?.active) {
     state.cutscene.elapsed += delta
-    if (state.cutscene.elapsed >= state.cutscene.duration) {
+    const playerPressedInput =
+      state.cutscene.elapsed >= 0.42 &&
+      (Math.abs(control.steerX) > 0.05 ||
+        Math.abs(control.steerY) > 0.05 ||
+        control.boosting ||
+        Boolean(control.braking))
+    if (playerPressedInput || state.cutscene.elapsed >= state.cutscene.duration) {
       const nextMode = state.cutscene.targetMode
       state.perspective = nextMode
       if (nextMode === 'space-corridor') {
         state.mission = null
       }
       state.cutscene = null
+    } else {
+      return
     }
-    return
   }
 
   const m = state.mission
@@ -2122,25 +2254,30 @@ function paintMissionTopProgressHud(
   modeTag: string,
   hint: string,
 ) {
-  const barW = Math.min(250, Math.round(W * 0.3))
-  const barX = Math.round(W - barW - 58)
-  const barY = 74
+  const isNarrow = W < 620
+  const barW = isNarrow
+    ? Math.min(240, Math.max(150, W - 56))
+    : Math.min(250, Math.round(W * 0.3))
+  const barX = isNarrow
+    ? Math.round((W - barW) * 0.5)
+    : Math.round(W - barW - 58)
+  const barY = isNarrow ? 104 : 74
 
   ctx.save()
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.82)'
-  ctx.fillRect(barX - 10, barY - 20, barW + 20, 40)
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.84)'
+  ctx.fillRect(barX - 10, barY - 19, barW + 20, isNarrow ? 36 : 40)
   ctx.strokeStyle = m.accentColor
   ctx.lineWidth = 1.2
-  ctx.strokeRect(barX - 10, barY - 20, barW + 20, 40)
+  ctx.strokeRect(barX - 10, barY - 19, barW + 20, isNarrow ? 36 : 40)
 
   ctx.textAlign = 'center'
   const cx = Math.round(barX + barW * 0.5)
   ctx.font = 'bold 8px monospace'
   ctx.fillStyle = '#fef08a'
   ctx.fillText(
-    `${modeTag.slice(0, 26)} · ${Math.round(m.progress * 100)}%`,
+    `${modeTag.slice(0, isNarrow ? 21 : 26)} · ${Math.round(m.progress * 100)}%`,
     cx,
-    barY - 8,
+    barY - 7,
   )
 
   ctx.fillStyle = 'rgba(30, 41, 59, 0.9)'
@@ -2150,10 +2287,11 @@ function paintMissionTopProgressHud(
 
   ctx.font = '7px monospace'
   ctx.fillStyle = '#cbd5e1'
+  const compactHint = isNarrow ? 'DRAG / STICK TO FLY · [▲ SPACE] EXIT' : hint.slice(0, 42)
   ctx.fillText(
-    m.beaconReached ? '✓ ARCHIVE CONQUERED — [R] ORBIT' : hint.slice(0, 42),
+    m.beaconReached ? '✓ ARCHIVE CONQUERED — TAP [▲ SPACE]' : compactHint,
     cx,
-    barY + 13,
+    barY + 12,
   )
   ctx.restore()
 }

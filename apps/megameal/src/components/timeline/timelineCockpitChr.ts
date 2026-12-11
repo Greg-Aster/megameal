@@ -260,18 +260,21 @@ export function createTimelineCockpitChr() {
     }
 
     // 2. Quiet top realm & sector progress readout inside canopy windshield opening
-    const topHudY = isPortrait ? 20 : Math.max(22, Math.round(height * 0.082))
+    const topHudY = isPortrait
+      ? 54
+      : isLandscapeMobile
+        ? 18
+        : Math.max(22, Math.round(height * 0.082))
     const stageMeta = STAGE_METADATA[ship.currentRealmId]
     const modeLabel = realm.physics.label
     ctx.globalAlpha = 0.84
     ctx.font = 'bold 9px monospace'
     ctx.textAlign = 'center'
     ctx.fillStyle = TIMELINE_BRANCH_COLORS[ship.activeBranchId]
-    ctx.fillText(
-      `${stageMeta.code} · ${realm.name.toUpperCase()} · ${modeLabel}${autopilotEnabled ? ' · AUTO' : ''}`,
-      cx,
-      topHudY,
-    )
+    const headerStr = isPortrait
+      ? `${stageMeta.code} · ${realm.name.toUpperCase()}`
+      : `${stageMeta.code} · ${realm.name.toUpperCase()} · ${modeLabel}${autopilotEnabled ? ' · AUTO' : ''}`
+    ctx.fillText(headerStr, cx, topHudY)
 
     // Unified Act telemetry: signals tuned + expedition discoveries + Warp Gate charge state
     const gateStatus =
@@ -341,9 +344,9 @@ export function createTimelineCockpitChr() {
     }
 
     // 4. Deep-Space Long-Range Sensor Scope (seated inside right canopy window on desktop)
-    const radarR = isPortrait ? 24 : isLandscapeMobile ? 24 : 30
-    const radarX = isPortrait ? width - pad - radarR - 10 : Math.round(width * 0.925) - radarR
-    const radarY = isPortrait ? 104 : Math.round(height * 0.23)
+    const radarR = isPortrait ? 22 : isLandscapeMobile ? 20 : 30
+    const radarX = isPortrait ? width - pad - radarR - 6 : Math.round(width * 0.925) - radarR
+    const radarY = isPortrait ? 118 : isLandscapeMobile ? 84 : Math.round(height * 0.23)
     ctx.globalAlpha = 0.68
     ctx.fillStyle = 'rgba(4, 7, 16, 0.72)'
     ctx.beginPath()

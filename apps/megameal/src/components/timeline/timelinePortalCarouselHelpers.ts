@@ -288,8 +288,7 @@ export function createTimelineGestureController(
 
   function handleTouchStart(event: TouchEvent) {
     const shell = options.getShell()
-    const isMapMode = options.getIsMapMode()
-    if (isMapMode && event.touches.length === 1) {
+    if (event.touches.length === 1) {
       const touch = event.touches[0]
       if (!isPointInsideTimelineShell(shell, touch.clientX, touch.clientY))
         return
@@ -333,7 +332,6 @@ export function createTimelineGestureController(
     const shell = options.getShell()
     const isMapMode = options.getIsMapMode()
     if (
-      isMapMode &&
       event.touches.length === 1 &&
       lastTouchPanClientX !== null &&
       lastTouchPanClientY !== null
@@ -346,15 +344,20 @@ export function createTimelineGestureController(
       lastTouchPanClientY = touch.clientY
       updateTimelinePointer(options.input, shell, touch.clientX, touch.clientY)
       options.pauseAutopilotPreserveBoost()
-      applyTimelineCameraDrag(
-        options.input,
-        shell,
-        deltaX,
-        deltaY,
-        isMapMode,
-        isMapMode ? mapCameraPanLimit : travelCameraPanLimit,
-        mapOrbitLimit,
-      )
+      if (!isMapMode && options.onTravelDrag && shell) {
+        const bounds = shell.getBoundingClientRect()
+        options.onTravelDrag(deltaX, deltaY, bounds.width, bounds.height)
+      } else {
+        applyTimelineCameraDrag(
+          options.input,
+          shell,
+          deltaX,
+          deltaY,
+          isMapMode,
+          isMapMode ? mapCameraPanLimit : travelCameraPanLimit,
+          mapOrbitLimit,
+        )
+      }
       return
     }
 

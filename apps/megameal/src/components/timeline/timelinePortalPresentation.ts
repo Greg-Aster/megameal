@@ -355,6 +355,26 @@ export function isTimelineInteractiveTarget(eventTarget: EventTarget | null) {
   )
 }
 
+export function isTimelineTextEntryTarget(eventTarget: EventTarget | null) {
+  return (
+    eventTarget instanceof Element &&
+    (!!eventTarget.closest('input, textarea, select, [contenteditable="true"]') ||
+      (eventTarget as HTMLElement).isContentEditable)
+  )
+}
+
+export function blurActiveTimelineButton() {
+  if (typeof document === 'undefined') return
+  const active = document.activeElement
+  if (
+    active instanceof HTMLElement &&
+    !isTimelineTextEntryTarget(active) &&
+    active !== document.body
+  ) {
+    active.blur()
+  }
+}
+
 function clampConstellationPoint(value: number) {
   return clamp(value, -18, 118)
 }

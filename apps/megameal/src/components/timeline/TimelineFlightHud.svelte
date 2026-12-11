@@ -1,5 +1,6 @@
 <script lang="ts">
 import { formatTimelineYear } from '@merkin/shared-content'
+import { getStoryPlayableCheckpoint } from './timelineMultiverseModes'
 import type {
   TimelineCarouselScreen,
   TimelinePortalEvent,
@@ -19,6 +20,14 @@ export let eraTransitionSequence = 0
 export let eraTransitionVisible = false
 
 $: hasVisibleLock = Boolean(lockEvent && lockScreen && lockPosition?.visible)
+$: playableSpec = getStoryPlayableCheckpoint(lockEvent?.slug)
+$: kindBadge = (() => {
+  if (playableSpec && !lockIsVisited) return `⚔ ${playableSpec.badge} · [E]`
+  if (playableSpec && lockIsVisited) return '✓ Level Cleared · [E] Read / [F] Replay'
+  const kind = (lockEvent?.contentType || lockEvent?.sourceCollection || 'post').toLowerCase()
+  const label = kind.includes('video') ? 'VIDEO BROADCAST' : kind.includes('cook') ? 'GALACTIC RECIPE' : kind.includes('prod') || kind.includes('store') ? 'ARTIFACT CATALOG' : 'STORY ARCHIVE'
+  return lockIsVisited ? `✓ ${label} · Click / [E]` : `► ${label} · Click / [E]`
+})()
 $: lockStyle = lockPosition
   ? `--timeline-lock-x: ${lockPosition.x}%; --timeline-lock-y: ${lockPosition.y}%; --timeline-lock-size: ${Math.max(68, lockPosition.size + 30)}px`
   : ''
@@ -59,7 +68,7 @@ $: lockStyle = lockPosition
     <i></i><i></i><i></i><i></i>
     {#if lockEvent && lockScreen}
       <div class="timeline-flight-hud__lock-label">
-        <span>{lockIsVisited ? '✓ Decoded · Click / [E]' : '► Click / [E] to Decode'}</span>
+        <span>{kindBadge}</span>
         <strong>{lockEvent.title}</strong>
         <small>{formatTimelineYear(lockEvent.year)} · {lockScreen.eraKey.replaceAll('-', ' ')}</small>
       </div>

@@ -13,8 +13,9 @@ import TimelineThreeOverlay from './TimelineThreeOverlay.svelte'
 import { getTimelineEraMedia } from './timelineEraMedia'
 import { createTimelineStageRuntime, creditStageNodeDecoded, requiredSignalsForRealm } from './timelineLevelMechanics'
 import {
-  type TimelineGameplayPerspective, type TimelineMissionSubMode, createMultiverseState, deploy4xRelayOutpost,
-  launchNodePerspectiveDescent, returnToSpaceOverworld,
+  type TimelineGameplayPerspective, applyMultiverseDirectionalNudge, applyMultiverseDragSteer,
+  createMultiverseState, getStoryPlayableCheckpoint, launchNodePerspectiveDescent,
+  returnToSpaceOverworld, triggerMissionPulseWave,
 } from './timelineMultiverseModes'
 import {
   TIMELINE_CAROUSEL_CONSTANTS, bindTimelineRuntimeLifecycle, bindTimelineWindowEvents,
@@ -28,10 +29,11 @@ import {
 } from './timelinePortalCarouselModel'
 import { createTimelineFlightController } from './timelinePortalFlight'
 import {
-  type TimelineStarScreenPosition, createTimelineCameraController, getDesktopSelectedCardStyle,
-  getSelectedTimelineGuideLine, getTimelineSelectedCardAnchor, getTimelineStarControlStyle,
-  getVisibleTimelineConstellationLines, isPointInsideTimelineShell, isTimelineInteractiveTarget,
-  isTimelineShellVisible, setTimelineMapZoom, updateTimelinePointer,
+  type TimelineStarScreenPosition, blurActiveTimelineButton, createTimelineCameraController,
+  getDesktopSelectedCardStyle, getSelectedTimelineGuideLine, getTimelineSelectedCardAnchor,
+  getTimelineStarControlStyle, getVisibleTimelineConstellationLines, isPointInsideTimelineShell,
+  isTimelineInteractiveTarget, isTimelineShellVisible, isTimelineTextEntryTarget,
+  setTimelineMapZoom, updateTimelinePointer,
 } from './timelinePortalPresentation'
 import { type TimelineSaveSnapshot, loadTimelineUnlockedRealms, persistTimelineUnlockedRealms } from './timelinePortalProgress'
 import {
@@ -100,7 +102,9 @@ $: maxWheel = Math.max(0, screens.length - 1)
 $: isMapMode = viewMode === 'map'
 $: isBannerPresentation = presentation === 'banner'
 $: displayedScreenIndex = selectedScreenIndex >= 0 || isMapMode ? selectedScreenIndex : Math.round(clamp(input.wheel, 0, maxWheel))
-$: selectedScreen = displayedScreenIndex >= 0 && (isBannerPresentation || (sessionState === 'playing' && (selectedScreenIndex >= 0 || isMapMode))) ? sortedEvents[displayedScreenIndex] : null
+$: isLandscapeTouchMobile = viewportHeight < 520 && viewportWidth < 960
+$: isCompactMobile = viewportWidth < 768 || isLandscapeTouchMobile
+$: selectedScreen = activePerspective === 'space-corridor' && displayedScreenIndex >= 0 && (isBannerPresentation || (sessionState === 'playing' && (isMapMode || (!isCompactMobile && selectedScreenIndex >= 0)))) ? sortedEvents[displayedScreenIndex] : null
 $: selectedScreenView = selectedScreen && displayedScreenIndex >= 0 ? screens[displayedScreenIndex] : null
 $: storyEvent = storyWindowIndex >= 0 ? sortedEvents[storyWindowIndex] ?? null : null
 $: storyScreen = storyWindowIndex >= 0 ? screens[storyWindowIndex] ?? null : null
@@ -135,8 +139,8 @@ $: timelineSideLaneWidth = Math.max(0, (viewportWidth - timelineDockWidth) / 2)
 $: timelineSideMargin = getTimelineSideMargin(viewportWidth)
 $: selectedCardWidth = getSelectedCardWidth(timelineSideLaneWidth, timelineSideMargin)
 $: selectedStatusWidth = getStatusWidth(timelineSideLaneWidth)
-$: timelineDockStyle = portraitMobile
-  ? `bottom: max(0.75rem, calc(env(safe-area-inset-bottom) + 0.75rem)); width: ${timelineDockWidth}px`
+$: timelineDockStyle = portraitMobile || isCompactMobile
+  ? `bottom: max(0.5rem, calc(env(safe-area-inset-bottom) + 0.5rem)); width: ${isLandscapeTouchMobile && !isMapMode ? Math.min(250, Math.round(viewportWidth * 0.36)) : timelineDockWidth}px`
   : !isBannerPresentation && !isMapMode
     ? `bottom: clamp(3.6rem, 13.8vh, 8.2rem); width: min(${timelineDockWidth}px, 86vw)`
     : `width: ${timelineDockWidth}px`
@@ -157,7 +161,8 @@ $: constellationLines = getVisibleTimelineConstellationLines(constellationContro
 $: selectedGuideLine = getSelectedTimelineGuideLine(selectedCardAnchor, displayedScreenIndex, projectedStarPositions, screens)
 $: viewModeLabel = isMapMode ? 'Complete overview' : 'First-person chronology'
 $: effectiveBezelMode = activePerspective === 'cockpit-racer' ? 'cockpit' : isMapMode ? 'map' : intro.bezelMode
-$: canBuildOutpostHere = lockOnIndex >= 0 && visitedSlugSet.has(sortedEvents[lockOnIndex]?.slug ?? '') && !multiverse.outpostNodeIndexes.has(lockOnIndex) && hudTick >= 0
+$: lockedPlayableSpec = !isMapMode && lockOnIndex >= 0 ? getStoryPlayableCheckpoint(sortedEvents[lockOnIndex]?.slug) : null
+$: lockedWorldCleared = lockOnIndex >= 0 && visitedSlugSet.has(sortedEvents[lockOnIndex]?.slug ?? '') && hudTick >= 0
 $: corridorLen = (spacetimeGraph.corridorNodesByRealm[currentRealmId] ?? []).length
 $: remainingSignals = Math.max(0, requiredSignalsForRealm(corridorLen) - stageRuntime.tunedInRealm)
 $: idleHint = !isBannerPresentation && sessionState === 'playing' && !menuOpen && storyWindowIndex < 0 && idleSeconds >= 10
@@ -196,7 +201,7 @@ function triggerBigBangWhiteFlashReveal() {
 }
 
 function startNewExpeditionFromOrigin(wipeSavedProgress = false) {
-  pauseAutopilot(); shipHelm.clear(shipControl); isActionActive = false
+  blurActiveTimelineButton(); pauseAutopilot(); shipHelm.clear(shipControl); isActionActive = false
   storyWindowIndex = -1; selectedRedactedIndex = -1; selectedScreenIndex = 0; viewMode = 'travel'
   const skipReset = !wipeSavedProgress && sessionState === 'title' && (intro.phase === 'await-takeover' || intro.phase === 'autopilot-approach')
   if (!skipReset) unlockedRealms = resetShipAndRuntimeAtOrigin({ ship, stageRuntime, graph: spacetimeGraph, wipeSavedProgress })
@@ -224,16 +229,21 @@ function applyPasscodeState(detail: { snapshot: TimelineSaveSnapshot; tunedIndex
   timelineBackgroundMedia?.switchToEndLoopNow(); menuOpen = false; sessionState = 'playing'; recordPlayerActivity()
 }
 
-function triggerDescentMode(forcedMode?: TimelineMissionSubMode, explicitIdx?: number) {
-  const idx = explicitIdx ?? (lockOnIndex >= 0 ? lockOnIndex : ship.nearestNodeIndex)
-  const node = spacetimeGraph.nodes[idx] ?? spacetimeGraph.nodes[0]
-  if (!node) return
-  if (isMapMode) viewMode = 'travel'
-  pauseAutopilot(); launchNodePerspectiveDescent(multiverse, node, forcedMode)
-  activePerspective = forcedMode ?? 'planet-horizon'; hudTick += 1; recordPlayerActivity()
+function enterCuratedStoryLevel(index: number) {
+  const node = spacetimeGraph.nodes[index], spec = getStoryPlayableCheckpoint(node)
+  if (!node || !spec || isMapMode) return false
+  blurActiveTimelineButton(); pauseAutopilot(); selectedScreenIndex = -1; hoveredStarIndex = -1
+  launchNodePerspectiveDescent(multiverse, node, spec.mode)
+  activePerspective = spec.mode; hudTick += 1; recordPlayerActivity(); return true
 }
-function triggerAscendOrbit() { returnToSpaceOverworld(multiverse); activePerspective = 'space-corridor'; hudTick += 1; recordPlayerActivity() }
-function triggerBuildOutpost() { deploy4xRelayOutpost(multiverse, lockOnIndex, spacetimeGraph, visitedSlugSet); hudTick += 1; recordPlayerActivity() }
+function engageTimelineStop(index: number) {
+  if (!isBannerPresentation && !isMapMode && activePerspective === 'space-corridor') {
+    const spec = getStoryPlayableCheckpoint(spacetimeGraph.nodes[index])
+    if (spec && !visitedSlugSet.has(sortedEvents[index]?.slug ?? '')) { enterCuratedStoryLevel(index); return }
+  }
+  openTimelineRecord(index)
+}
+function triggerAscendOrbit() { blurActiveTimelineButton(); returnToSpaceOverworld(multiverse); activePerspective = 'space-corridor'; hudTick += 1; recordPlayerActivity() }
 function updateScrollDrivenWheel() { input.wheel = clamp(virtualWheel, 0, maxWheel) }
 function pauseAutopilot({ preserveBoost = false } = {}) { timelineFlight.pauseAutopilot({ preserveBoost }) }
 function toggleBoost() { if (!isBannerPresentation) timelineFlight.toggleBoost() }
@@ -241,27 +251,20 @@ function toggleAutopilot() { if (!isBannerPresentation) timelineFlight.toggleAut
 
 function applyPositionDelta(deltaY: number, wheelDistance: number) {
   if (!isBannerPresentation && sessionState === 'demo') return startNewExpeditionFromOrigin(false)
-  recordPlayerActivity()
-  pauseAutopilot({ preserveBoost: true })
+  recordPlayerActivity(); pauseAutopilot({ preserveBoost: true })
   const impulse = -(deltaY / Math.max(wheelDistance, 1)) * 18 * (isBoosting ? manualBoostMultiplier : 1)
-  applyShipImpulseThrust(ship, impulse, isBoosting)
+  if (!applyMultiverseDirectionalNudge(multiverse, Math.sign(impulse) || 1, impulse * 0.14, isBoosting)) applyShipImpulseThrust(ship, impulse, isBoosting)
 }
 
 const gestureController = createTimelineGestureController({
-  input,
-  getShell: () => shell,
-  getIsMapMode: () => isMapMode,
-  startMedia: () => timelineBackgroundMedia?.start(),
-  pauseAutopilotPreserveBoost: () => pauseAutopilot({ preserveBoost: true }),
-  resetWheelVelocity: () => {},
-  applyPositionDelta,
+  input, getShell: () => shell, getIsMapMode: () => isMapMode, startMedia: () => timelineBackgroundMedia?.start(),
+  pauseAutopilotPreserveBoost: () => pauseAutopilot({ preserveBoost: true }), resetWheelVelocity: () => {}, applyPositionDelta,
   onTravelDrag: (deltaX, deltaY, width, height) => {
     if (!isBannerPresentation && sessionState !== 'playing') return startNewExpeditionFromOrigin(false)
-    recordPlayerActivity()
-    applyShipDragSteer(ship, deltaX, deltaY, width, height)
+    blurActiveTimelineButton(); recordPlayerActivity()
+    if (!applyMultiverseDragSteer(multiverse, deltaX, deltaY, width, height)) applyShipDragSteer(ship, deltaX, deltaY, width, height)
   },
-  clearSelectedStar,
-  onPanningChange: panning => { isPanningScene = panning },
+  clearSelectedStar, onPanningChange: panning => { isPanningScene = panning },
 })
 
 function handleTouchStart(event: TouchEvent) {
@@ -284,7 +287,8 @@ function handleWheel(event: WheelEvent) {
   recordPlayerActivity(); timelineBackgroundMedia?.start(); pauseAutopilot({ preserveBoost: true }); event.preventDefault()
   updateTimelinePointer(input, shell, event.clientX, event.clientY)
   if (isMapMode) { setTimelineMapZoom(input, input.mapZoom * Math.exp(-event.deltaY * 0.0018), mapZoomMin, mapZoomMax); return }
-  applyShipImpulseThrust(ship, -(event.deltaY / Math.max(window.innerHeight, 1)) * 28 * (isBoosting ? manualBoostMultiplier : 1), isBoosting)
+  const wheelImpulse = -(event.deltaY / Math.max(window.innerHeight, 1)) * 28 * (isBoosting ? manualBoostMultiplier : 1)
+  if (!applyMultiverseDirectionalNudge(multiverse, Math.sign(wheelImpulse) || 1, wheelImpulse * 0.16, isBoosting)) applyShipImpulseThrust(ship, wheelImpulse, isBoosting)
 }
 
 function handleKeyboardScroll(event: KeyboardEvent) {
@@ -295,7 +299,8 @@ function handleKeyboardScroll(event: KeyboardEvent) {
     else menuOpen = !menuOpen
     event.preventDefault(); return
   }
-  if (menuOpen || storyWindowIndex >= 0 || isTimelineInteractiveTarget(event.target)) return
+  if (menuOpen || storyWindowIndex >= 0 || isTimelineTextEntryTarget(event.target)) return
+  if ((event.key === 'Enter' || event.key === ' ') && sessionState !== 'title' && isTimelineInteractiveTarget(event.target) && activePerspective === 'space-corridor') return
   if (sessionState === 'demo') { event.preventDefault(); return startNewExpeditionFromOrigin(false) }
   if (sessionState === 'title') {
     const k = event.key.toLowerCase()
@@ -310,16 +315,16 @@ function handleKeyboardScroll(event: KeyboardEvent) {
   if (event.shiftKey) return
   const keyLower = event.key.toLowerCase()
   if (keyLower === 'm') { if (activePerspective !== 'space-corridor') triggerAscendOrbit(); setViewMode(isMapMode ? 'travel' : 'map'); event.preventDefault(); return }
-  if (keyLower === 'f' || keyLower === '1' || keyLower === '2' || keyLower === '3' || keyLower === '4') {
-    triggerDescentMode(keyLower === '1' ? 'planet-horizon' : keyLower === '2' ? 'metroid-shaft' : keyLower === '3' ? 'cockpit-racer' : keyLower === '4' ? 'unsquadron-sky' : undefined)
-    event.preventDefault(); return
+  if (keyLower === 'r' && activePerspective !== 'space-corridor') { triggerAscendOrbit(); event.preventDefault(); return }
+  if (activePerspective === 'space-corridor') {
+    if (keyLower === 'f' && !isMapMode && lockedPlayableSpec) { enterCuratedStoryLevel(lockOnIndex); event.preventDefault(); return }
+    if ((keyLower === 'e' || event.key === 'Enter') && lockOnIndex >= 0) { engageTimelineStop(lockOnIndex); event.preventDefault(); return }
+    if (keyLower === 'j' && !isMapMode && activeRetrocausalNode) { jumpRetrocausalRift(); event.preventDefault(); return }
+  } else if (event.key === ' ') {
+    triggerMissionPulseWave(multiverse)
   }
-  if ((keyLower === 'r' && activePerspective !== 'space-corridor') || (keyLower === 'b' && isMapMode)) {
-    keyLower === 'r' ? triggerAscendOrbit() : triggerBuildOutpost(); event.preventDefault(); return
-  }
-  if ((keyLower === 'e' || event.key === 'Enter') && lockOnIndex >= 0) { openTimelineRecord(lockOnIndex); event.preventDefault(); return }
-  if (keyLower === 'j' && !isMapMode && activeRetrocausalNode) { jumpRetrocausalRift(); event.preventDefault(); return }
   if (isMapMode) { if (timelineCameraController.handleKey(event)) event.preventDefault(); return }
+  blurActiveTimelineButton()
   if (shipHelm.onKeyDown(event.key, shipControl)) {
     isActionActive = Boolean(shipControl.braking)
     timelineBackgroundMedia?.start()
@@ -330,31 +335,22 @@ function handleKeyboardScroll(event: KeyboardEvent) {
 
 function handleKeyboardUp(event: KeyboardEvent) {
   if (event.key === 'Shift') timelineFlight.setBoostKeyHeld(false)
-  shipHelm.onKeyUp(event.key, shipControl)
-  isActionActive = Boolean(shipControl.braking)
+  shipHelm.onKeyUp(event.key, shipControl); isActionActive = Boolean(shipControl.braking)
 }
 
 function handleResize() { syncViewportMode(); scheduleSelectedGuideLineSync() }
 
 function initializeBeginningPosition() {
-  virtualWheel = 0
-  input.wheel = 0
-  if (spacetimeGraph.nodes[0]) {
-    placeShipAtNode(ship, spacetimeGraph, 0, true)
-    ship.pos[0] = spacetimeGraph.nodes[0].worldPos[0] - 180
-  }
+  virtualWheel = 0; input.wheel = 0
+  if (spacetimeGraph.nodes[0]) { placeShipAtNode(ship, spacetimeGraph, 0, true); ship.pos[0] = spacetimeGraph.nodes[0].worldPos[0] - 180 }
   hasInitializedBeginningPosition = true
 }
 
 function setViewMode(nextViewMode: TimelineViewMode) {
   if (viewMode === nextViewMode) return
-  pauseAutopilot()
-  shipHelm.clear(shipControl)
-  isActionActive = false
-  viewMode = nextViewMode
+  pauseAutopilot(); shipHelm.clear(shipControl); isActionActive = false; viewMode = nextViewMode
   input.panX = 0; input.panY = 0; input.mapZoom = 1; input.mapOrbitX = 0; input.mapOrbitY = 0
-  projectedStarPositions = []
-  selectedCardAnchor = null
+  projectedStarPositions = []; selectedCardAnchor = null
 }
 
 function handleStarPositions(event: TimelineStarPositionEvent) {
@@ -478,14 +474,17 @@ function handleStarClick(event: MouseEvent, index: number) {
   }
   selectedRedactedIndex = -1
   if (!isBannerPresentation) {
+    const wasAlreadySelected = selectedScreenIndex === index
     selectStar(index)
-    if (viewMode === 'map' && unlockedRealms.includes(node.realmId)) {
-      placeShipAtNode(ship, spacetimeGraph, index, true); currentRealmId = node.realmId
-      virtualWheel = clamp(index, 0, maxWheel); updateScrollDrivenWheel()
-      triggerDescentMode(undefined, index); return
+    if (viewMode === 'map') {
+      if (unlockedRealms.includes(node.realmId)) {
+        placeShipAtNode(ship, spacetimeGraph, index, true); currentRealmId = node.realmId
+        virtualWheel = clamp(index, 0, maxWheel); updateScrollDrivenWheel()
+      }
+      if (isCompactMobile && !wasAlreadySelected) return
+      openTimelineRecord(index); return
     }
-    if (activePerspective === 'space-corridor') { triggerDescentMode(undefined, index); return }
-    openTimelineRecord(index); return
+    engageTimelineStop(index); return
   }
   if (selectedScreenIndex === index) { pauseAutopilot(); openTimelineRecord(index); return }
   selectStar(index)
@@ -627,7 +626,7 @@ onDestroy(() => {
     {visitedScreenIndexes} {travelEffectStrength} {autopilotPhase}
     showCockpitChrome={!isBannerPresentation && sessionState === 'playing' && activePerspective === 'space-corridor'}
     on:starpositions={handleStarPositions} on:shipstate={handleShipState}
-    on:beacondecode={(e) => { markTimelineRecordVisited(e.detail.nodeIndex); openTimelineRecord(e.detail.nodeIndex) }}
+    on:beacondecode={(e) => { markTimelineRecordVisited(e.detail.nodeIndex); triggerAscendOrbit(); openTimelineRecord(e.detail.nodeIndex) }}
   />
   {#if !isBannerPresentation}
     <TimelineThreeOverlay perspective={activePerspective} mission={multiverse.mission} active={sessionState === 'playing' && !isMapMode} reducedMotion={prefersReducedMotion} />
@@ -703,40 +702,39 @@ onDestroy(() => {
     <TimelineCockpitControls
       {isMapMode} {isBannerPresentation} {currentRealmId} {unlockedRealms}
       hasLockedWorld={Boolean(lockOnEvent && !spacetimeGraph.nodes[lockOnIndex]?.isRedacted)}
-      lockedNodeTitle={lockOnEvent?.title ?? ''} perspective={activePerspective}
-      quantumSauce={multiverse.quantumSauce} conqueredCount={visitedSlugSet.size} totalPublished={sortedEvents.length}
-      outpostCount={multiverse.outpostNodeIndexes.size} voidCorruptionPct={multiverse.voidCorruptionPct}
-      canBuildOutpost={canBuildOutpostHere} statusToast={multiverse.statusToastTimer > 0 ? multiverse.statusToast : ''}
+      {lockedPlayableSpec} {lockedWorldCleared} perspective={activePerspective}
+      quantumSauce={multiverse.quantumSauce}
+      statusToast={multiverse.statusToastTimer > 0 ? multiverse.statusToast : ''}
       retrocausalNode={activeRetrocausalNode} {selectedRedactedNode} {isBoosting} actionActive={isActionActive}
       on:steer={(e) => { recordPlayerActivity(); shipCockpit.steer(e.detail.x, e.detail.y) }}
-      on:action={(e) => shipCockpit.setAction(e.detail.active)} on:actionpulse={shipCockpit.pulseAction}
+      on:action={(e) => { if (e.detail.active && activePerspective !== 'space-corridor') triggerMissionPulseWave(multiverse); shipCockpit.setAction(e.detail.active) }} on:actionpulse={() => { if (activePerspective !== 'space-corridor') triggerMissionPulseWave(multiverse); shipCockpit.pulseAction() }}
       on:selectstage={(e) => { triggerAscendOrbit(); shipCockpit.selectStage(e.detail.realmId) }}
-      on:descend={(e) => triggerDescentMode(e.detail.mode)} on:ascend={triggerAscendOrbit} on:buildoutpost={triggerBuildOutpost}
+      on:enterlevel={() => enterCuratedStoryLevel(lockOnIndex)} on:ascend={triggerAscendOrbit}
       on:boost={(e) => { recordPlayerActivity(); timelineFlight.setBoostKeyHeld(e.detail.active) }}
-      on:openstory={() => openTimelineRecord(lockOnIndex)} on:jump={jumpRetrocausalRift}
+      on:openstory={() => engageTimelineStop(lockOnIndex)} on:jump={jumpRetrocausalRift}
       on:dismissredacted={() => { selectedRedactedIndex = -1 }}
     />
   {/if}
 
-  {#if isBannerPresentation || sessionState === 'playing'}
+  {#if isBannerPresentation || (sessionState === 'playing' && activePerspective === 'space-corridor' && (!isLandscapeTouchMobile || isMapMode))}
     <TimelinePortalNavigation
-      {activeEraSegment} {activeTimelineEvent} {currentRealmId} {viewMode} {isMapMode} {autopilotEnabled} {autopilotPhase}
+      {activeEraSegment} {activeTimelineEvent} {currentRealmId} {viewMode} {isMapMode} {isBannerPresentation} {autopilotEnabled} {autopilotPhase}
       {isBoosting} {idleHint} actionActive={isActionActive} {timelineDockStyle} {cameraPanStep}
-      canReadLocked={!isBannerPresentation && Boolean(lockOnEvent && !spacetimeGraph.nodes[lockOnIndex]?.isRedacted)}
+      canReadLocked={!isBannerPresentation && activePerspective === 'space-corridor' && Boolean(lockOnEvent && !spacetimeGraph.nodes[lockOnIndex]?.isRedacted)}
       boostDisabled={prefersReducedMotion || (autopilotEnabled && !isAutopilotTraveling)}
       on:pan={(event) => { recordPlayerActivity(); timelineCameraController.pan(event.detail.x, event.detail.y) }}
       on:thrust={(event) => { recordPlayerActivity(); shipCockpit.steer(event.detail.x, event.detail.y) }}
-      on:nudge={(event) => { recordPlayerActivity(); shipCockpit.nudge(event.detail.x, event.detail.y) }}
-      on:action={(event) => shipCockpit.setAction(event.detail.active)} on:actionpulse={shipCockpit.pulseAction}
+      on:nudge={(event) => { recordPlayerActivity(); if (!applyMultiverseDirectionalNudge(multiverse, event.detail.x, event.detail.y, isBoosting)) shipCockpit.nudge(event.detail.x, event.detail.y) }}
+      on:action={(event) => { if (event.detail.active && activePerspective !== 'space-corridor') triggerMissionPulseWave(multiverse); shipCockpit.setAction(event.detail.active) }} on:actionpulse={() => { if (activePerspective !== 'space-corridor') triggerMissionPulseWave(multiverse); shipCockpit.pulseAction() }}
       on:zoom={(event) => { recordPlayerActivity(); timelineCameraController.zoom(event.detail.multiplier) }}
       on:orbit={(event) => { recordPlayerActivity(); timelineCameraController.orbit(event.detail.x, event.detail.y) }}
       on:reset={() => { recordPlayerActivity(); isMapMode ? timelineCameraController.reset() : shipCockpit.recenter() }}
       on:viewmode={(event) => { recordPlayerActivity(); setViewMode(event.detail) }}
-      on:autopilottoggle={toggleAutopilot} on:boosttoggle={toggleBoost} on:openstory={() => openTimelineRecord(lockOnIndex)}
+      on:autopilottoggle={toggleAutopilot} on:boosttoggle={toggleBoost} on:openstory={() => engageTimelineStop(lockOnIndex)}
     />
   {/if}
 
-  {#if !isBannerPresentation && sessionState === 'playing'}
+  {#if !isBannerPresentation && sessionState === 'playing' && activePerspective === 'space-corridor'}
     <TimelineFlightHud
       lockEvent={lockOnEvent} lockScreen={lockOnScreen} lockPosition={lockOnPosition} lockIsVisited={lockOnIsVisited}
       {isBoosting} visitedCount={visitedScreenIndexes.length} totalCount={sortedEvents.length}
@@ -747,7 +745,7 @@ onDestroy(() => {
 
   <TimelineSelectedRecord
     {selectedScreen} {selectedScreenView} {selectedCardStyle} {selectedStatusStyle} openInModal={!isBannerPresentation}
-    on:open={() => (isBannerPresentation ? markTimelineRecordVisited(displayedScreenIndex) : openTimelineRecord(displayedScreenIndex))}
+    on:open={() => (isBannerPresentation ? markTimelineRecordVisited(displayedScreenIndex) : isMapMode ? openTimelineRecord(displayedScreenIndex) : engageTimelineStop(displayedScreenIndex))}
   />
 
   {#if !isBannerPresentation}

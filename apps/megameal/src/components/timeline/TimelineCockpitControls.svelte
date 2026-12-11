@@ -2,21 +2,20 @@
 import { createEventDispatcher } from 'svelte'
 import { STAGE_METADATA, STAGE_ORDER } from './timelineLevelMechanics'
 import type { TimelineRealmId, TimelineSpacetimeNode } from './timelineSpacetimeGraph'
-import type { TimelineGameplayPerspective, TimelineMissionSubMode } from './timelineMultiverseModes'
+import {
+  type TimelineGameplayPerspective,
+  type StoryPlayableCheckpointSpec,
+} from './timelineMultiverseModes'
 
 export let isMapMode = false
 export let isBannerPresentation = false
 export let currentRealmId: TimelineRealmId = 'primordial-seam'
 export let unlockedRealms: TimelineRealmId[] = ['primordial-seam']
 export let hasLockedWorld = false
-export let lockedNodeTitle = ''
+export let lockedPlayableSpec: StoryPlayableCheckpointSpec | null = null
+export let lockedWorldCleared = false
 export let perspective: TimelineGameplayPerspective = 'space-corridor'
 export let quantumSauce = 0
-export let conqueredCount = 0
-export let totalPublished = 37
-export let outpostCount = 0
-export let voidCorruptionPct = 68
-export let canBuildOutpost = false
 export let statusToast = ''
 export let retrocausalNode: TimelineSpacetimeNode | null = null
 export let selectedRedactedNode: TimelineSpacetimeNode | null = null
@@ -28,9 +27,8 @@ const dispatch = createEventDispatcher<{
   action: { active: boolean }
   actionpulse: undefined
   selectstage: { realmId: TimelineRealmId }
-  descend: { mode?: TimelineMissionSubMode }
+  enterlevel: undefined
   ascend: undefined
-  buildoutpost: undefined
   jump: undefined
   boost: { active: boolean }
   openstory: undefined
@@ -117,18 +115,19 @@ function handleActionClick(event: MouseEvent) {
   {#if !isMapMode}
     <nav
       aria-label="Timeline game stages"
-      class="pointer-events-auto absolute left-3 top-3 z-[7] flex max-w-[calc(100%-11rem)] flex-col gap-1.5 md:left-4 md:top-4"
+      class="pointer-events-auto absolute left-2 top-2 z-[7] flex max-w-[calc(100%-9.4rem)] flex-col gap-1 md:left-4 md:top-4 md:max-w-[calc(100%-12rem)] md:gap-1.5"
       data-timeline-interactive
       data-timeline-stage-select
     >
-      <div class="flex flex-wrap items-center gap-1 rounded border border-cyan-200/20 bg-slate-950/82 p-1 font-mono backdrop-blur">
-        {#each STAGE_ORDER as realmId}
+      {#if perspective === 'space-corridor'}
+        <div class="flex flex-wrap items-center gap-0.5 rounded border border-cyan-200/20 bg-slate-950/84 p-0.5 font-mono backdrop-blur md:gap-1 md:p-1">
+        {#each STAGE_ORDER as realmId, stageIdx}
           {@const meta = STAGE_METADATA[realmId]}
           {@const active = realmId === currentRealmId}
           {@const unlocked = unlockedRealms.includes(realmId)}
           <button
             type="button"
-            class={`rounded px-2 py-1 text-[0.58rem] font-black uppercase tracking-[0.12em] transition ${
+            class={`rounded px-1.5 py-0.5 text-[0.52rem] font-black uppercase tracking-[0.08em] transition md:px-2 md:py-1 md:text-[0.58rem] md:tracking-[0.12em] ${
               active
                 ? 'border border-cyan-300/70 bg-cyan-400/25 text-cyan-100 shadow-[0_0_0.6rem_rgba(34,211,238,0.3)]'
                 : unlocked
@@ -140,149 +139,52 @@ function handleActionClick(event: MouseEvent) {
             aria-disabled={!unlocked}
             on:click={() => dispatch('selectstage', { realmId })}
           >
-            {unlocked ? '' : '🔒 '}{meta.code}
+            <span class="md:hidden">{unlocked ? '' : '🔒'}A{stageIdx + 1}</span>
+            <span class="hidden md:inline">{unlocked ? '' : '🔒 '}{meta.code}</span>
           </button>
         {/each}
-      </div>
+        </div>
+      {/if}
       <div class="hidden max-w-xs rounded border border-cyan-100/15 bg-slate-950/78 px-2.5 py-1.5 font-mono text-[0.62rem] leading-snug text-slate-300 backdrop-blur md:block">
         <span class="font-bold text-amber-200">{currentMeta.code}: {currentMeta.title}</span>
         <span class="mt-0.5 block text-slate-300/90">{currentMeta.rule}</span>
       </div>
-    </nav>
-  {:else}
-    <!-- 4X Star Chart Conquest Command Bar -->
-    <aside
-      aria-label="4X Sector Conquest Telemetry"
-      class="pointer-events-auto absolute left-3 top-3 z-[7] flex max-w-[calc(100%-12rem)] flex-wrap items-center gap-1.5 rounded border border-emerald-300/35 bg-slate-950/88 px-2.5 py-1.5 font-mono text-[0.58rem] uppercase tracking-[0.11em] text-slate-100 shadow-[0_0_1.2rem_rgba(16,185,129,0.22)] backdrop-blur md:left-4 md:top-4"
-      data-timeline-interactive
-      data-timeline-4x-hud
-    >
-      <span class="font-black text-emerald-300">4X CONQUEST: {conqueredCount}/{totalPublished}</span>
-      <span class="text-slate-500">·</span>
-      <span class="font-bold text-amber-300">SAUCE: {quantumSauce}</span>
-      <span class="text-slate-500">·</span>
-      <span class="font-bold text-yellow-200">CITADELS: {outpostCount}</span>
-      <span class="text-slate-500">·</span>
-      <span class="font-bold text-rose-300">VOID HUNGER: {voidCorruptionPct}%</span>
-      {#if hasLockedWorld}
-        <button
-          type="button"
-          class="ml-1 rounded border border-cyan-300/65 bg-cyan-950/85 px-2 py-0.5 font-black text-cyan-100 hover:border-cyan-100 hover:bg-cyan-800/80"
-          title="Drop from 4X Star Chart into Planetary / Singularity Action Stage (F)"
-          data-timeline-4x-descend
-          on:click={() => dispatch('descend', {})}
-        >
-          ▼ DESCEND TO {lockedNodeTitle.slice(0, 16) || 'WORLD'} [F]
-        </button>
-      {/if}
-      {#if canBuildOutpost}
-        <button
-          type="button"
-          class="rounded border border-amber-300/70 bg-amber-950/85 px-2 py-0.5 font-black text-amber-100 hover:border-amber-100 hover:bg-amber-800/80"
-          title="Spend 10 Quantum Sauce to fortify this conquered world with a 4X Relay Citadel (B)"
-          data-timeline-4x-outpost
-          on:click={() => dispatch('buildoutpost')}
-        >
-          ★ BUILD CITADEL (10 SAUCE) [B]
-        </button>
-      {/if}
-    </aside>
-  {/if}
 
-  <!-- Multidimensional Perspective Mode Switcher & Descent/Ascent Action Strip -->
-  {#if !isMapMode}
-    <div
-      class="pointer-events-auto absolute left-4 top-16 z-[7] flex flex-wrap items-center gap-1 font-mono text-[0.55rem] font-black uppercase tracking-[0.09em] md:left-14 md:top-[4.25rem]"
-      data-timeline-interactive
-      data-timeline-perspective-bar
-    >
-      {#if perspective === 'space-corridor'}
-        {#if hasLockedWorld}
-          <button
-            type="button"
-            class="rounded border border-amber-300/75 bg-amber-950/88 px-2.5 py-1 text-amber-100 shadow-[0_0_0.9rem_rgba(251,191,36,0.35)] hover:bg-amber-800/85"
-            title="Drop into low planetary horizon / cavern shaft / singularity cockpit stage (F)"
-            data-timeline-descend-btn
-            on:click={() => dispatch('descend', {})}
-          >
-            ▼ PLANET DESCENT [F]
-          </button>
-        {/if}
-        <button
-          type="button"
-          class="rounded border border-cyan-300/45 bg-slate-950/82 px-2 py-1 text-cyan-200 hover:border-cyan-200 hover:text-white"
-          title="Enter Atmospheric Planet-Horizon Sidescroller"
-          on:click={() => dispatch('descend', { mode: 'planet-horizon' })}
+      <!-- In-Series Playable Story Level Prompt (nested inside top-left stack so it never overlaps A1..A5 pills!) -->
+      {#if perspective !== 'space-corridor' || lockedPlayableSpec}
+        <div
+          class={`flex max-w-full flex-wrap items-center gap-1 font-mono text-[0.52rem] font-black uppercase tracking-[0.08em] md:gap-1.5 md:text-[0.56rem] md:tracking-[0.1em] ${perspective !== 'space-corridor' ? 'md:ml-10 md:mt-11' : ''}`}
+          data-timeline-interactive
+          data-timeline-level-checkpoint
         >
-          HORIZON SKIM [1]
-        </button>
-        <button
-          type="button"
-          class="rounded border border-emerald-300/45 bg-slate-950/82 px-2 py-1 text-emerald-200 hover:border-emerald-200 hover:text-white"
-          title="Enter Metroid-Style Subterranean Vertical Shaft"
-          on:click={() => dispatch('descend', { mode: 'metroid-shaft' })}
-        >
-          METROID SHAFT [2]
-        </button>
-        <button
-          type="button"
-          class="rounded border border-fuchsia-300/45 bg-slate-950/82 px-2 py-1 text-fuchsia-200 hover:border-fuchsia-200 hover:text-white"
-          title="Enter 1st-Person Cockpit Singularity Racer"
-          on:click={() => dispatch('descend', { mode: 'cockpit-racer' })}
-        >
-          1ST-PERSON RACER [3]
-        </button>
-        <button
-          type="button"
-          class="rounded border border-sky-300/55 bg-slate-950/82 px-2 py-1 text-sky-200 hover:border-sky-200 hover:text-white"
-          title="Enter U.N. Squadron Multi-Layer Cloud & Diagonal Stratosphere Climb (4)"
-          on:click={() => dispatch('descend', { mode: 'unsquadron-sky' })}
-        >
-          U.N. SQUADRON [4]
-        </button>
-      {:else}
-        <button
-          type="button"
-          class="rounded border border-cyan-200/80 bg-cyan-950/90 px-2.5 py-1 text-cyan-100 shadow-[0_0_0.9rem_rgba(34,211,238,0.35)] hover:bg-cyan-800/90"
-          title="Ascend back to Space Overworld / 4X Sector Chart (R)"
-          data-timeline-ascend-btn
-          on:click={() => dispatch('ascend')}
-        >
-          ▲ ASCEND TO ORBIT [R]
-        </button>
-        <button
-          type="button"
-          class={`rounded border px-2 py-1 ${perspective === 'planet-horizon' ? 'border-amber-300 bg-amber-500/30 text-amber-50' : 'border-slate-600/60 bg-slate-950/80 text-slate-300'}`}
-          on:click={() => dispatch('descend', { mode: 'planet-horizon' })}
-        >
-          1·HORIZON
-        </button>
-        <button
-          type="button"
-          class={`rounded border px-2 py-1 ${perspective === 'metroid-shaft' ? 'border-emerald-300 bg-emerald-500/30 text-emerald-50' : 'border-slate-600/60 bg-slate-950/80 text-slate-300'}`}
-          on:click={() => dispatch('descend', { mode: 'metroid-shaft' })}
-        >
-          2·SHAFT
-        </button>
-        <button
-          type="button"
-          class={`rounded border px-2 py-1 ${perspective === 'cockpit-racer' ? 'border-fuchsia-300 bg-fuchsia-500/30 text-fuchsia-50' : 'border-slate-600/60 bg-slate-950/80 text-slate-300'}`}
-          on:click={() => dispatch('descend', { mode: 'cockpit-racer' })}
-        >
-          3·COCKPIT
-        </button>
-        <button
-          type="button"
-          class={`rounded border px-2 py-1 ${perspective === 'unsquadron-sky' ? 'border-sky-300 bg-sky-500/30 text-sky-50' : 'border-slate-600/60 bg-slate-950/80 text-slate-300'}`}
-          on:click={() => dispatch('descend', { mode: 'unsquadron-sky' })}
-        >
-          4·SQUADRON
-        </button>
-        <span class="rounded border border-amber-300/35 bg-slate-950/82 px-2 py-1 text-amber-200">
-          SAUCE: {quantumSauce}
-        </span>
+          {#if perspective !== 'space-corridor'}
+            <button
+              type="button"
+              class="rounded border border-cyan-200/80 bg-cyan-950/92 px-2 py-1 text-cyan-100 shadow-[0_0_0.9rem_rgba(34,211,238,0.35)] hover:bg-cyan-800/90 md:px-2.5"
+              title="Exit playable stage and return to space expedition (R)"
+              data-timeline-ascend-btn
+              on:click={() => dispatch('ascend')}
+            >
+              ▲ SPACE [R]
+            </button>
+            <span class="rounded border border-amber-300/35 bg-slate-950/84 px-1.5 py-1 text-amber-200 md:px-2">
+              SAUCE {quantumSauce}
+            </span>
+          {:else if lockedPlayableSpec}
+            <button
+              type="button"
+              class="max-w-full truncate rounded border border-amber-300/80 bg-amber-950/92 px-2 py-1 text-amber-100 shadow-[0_0_1rem_rgba(251,191,36,0.38)] hover:bg-amber-800/90 md:px-2.5"
+              title={lockedPlayableSpec.operationTitle}
+              data-timeline-enter-level-btn
+              on:click={() => dispatch('enterlevel')}
+            >
+              <span class="md:hidden">⚔ {lockedWorldCleared ? 'REPLAY LEVEL' : 'ENTER LEVEL'}</span>
+              <span class="hidden md:inline">⚔ {lockedWorldCleared ? `REPLAY LEVEL · ${lockedPlayableSpec.badge.replace('PLAYABLE LEVEL · ', '')} [F]` : `ENTER ${lockedPlayableSpec.badge} [E]`}</span>
+            </button>
+          {/if}
+        </div>
       {/if}
-    </div>
+    </nav>
   {/if}
 
   {#if statusToast}
@@ -339,16 +241,18 @@ function handleActionClick(event: MouseEvent) {
     </aside>
   {/if}
 
-  <!-- Mobile Portrait & Mobile Landscape Touch Controls (seated cleanly above the slider-free cockpit dock) -->
+  <!-- Mobile Portrait & Mobile Landscape Touch Controls (seated cleanly above the compact single-row dock) -->
   {#if !isMapMode}
     <div
-      class="cockpit-touch-rig pointer-events-none absolute inset-x-0 bottom-24 z-[7] flex items-end justify-between px-3 md:hidden"
+      class={`cockpit-touch-rig pointer-events-none absolute inset-x-0 z-[7] flex items-end justify-between px-2.5 md:hidden ${perspective === 'space-corridor' ? 'bottom-[3.65rem]' : 'bottom-3'}`}
+      style={`bottom: ${perspective === 'space-corridor' ? '3.65rem' : '0.85rem'}; top: auto;`}
       data-timeline-interactive
       data-timeline-cockpit-stick
     >
       <div
         bind:this={stickEl}
-        class="pointer-events-auto relative flex h-24 w-24 touch-none select-none items-center justify-center rounded-full border-2 border-cyan-300/50 bg-slate-950/75 shadow-[0_0_1rem_rgba(34,211,238,0.22)]"
+        class="cockpit-stick-pad pointer-events-auto relative flex touch-none select-none items-center justify-center rounded-full border-2 border-cyan-300/50 bg-slate-950/72 shadow-[0_0_0.85rem_rgba(34,211,238,0.22)]"
+        style="width: 4.55rem; height: 4.55rem;"
         role="application"
         aria-label="Spaceship drift stick"
         on:pointerdown={handleStickDown}
@@ -356,67 +260,80 @@ function handleActionClick(event: MouseEvent) {
         on:pointerup={handleStickUp}
         on:pointercancel={handleStickUp}
       >
-        <div class="pointer-events-none h-px w-14 bg-cyan-400/25"></div>
-        <div class="pointer-events-none absolute h-14 w-px bg-cyan-400/25"></div>
+        <div class="pointer-events-none h-px w-10 bg-cyan-400/25"></div>
+        <div class="pointer-events-none absolute h-10 w-px bg-cyan-400/25"></div>
         <div
-          class="pointer-events-none absolute h-9 w-9 rounded-full border border-cyan-200 bg-cyan-400/35 shadow-[0_0_0.7rem_rgba(103,232,249,0.55)]"
-          style={`transform: translate(${Math.round(stickX * 26)}px, ${Math.round(-stickY * 26)}px)`}
+          class="pointer-events-none absolute h-7 w-7 rounded-full border border-cyan-200 bg-cyan-400/35 shadow-[0_0_0.6rem_rgba(103,232,249,0.55)]"
+          style={`transform: translate(${Math.round(stickX * 19)}px, ${Math.round(-stickY * 19)}px)`}
         ></div>
-        <span class="pointer-events-none absolute bottom-1 font-mono text-[0.52rem] font-bold uppercase tracking-widest text-cyan-200/80">
-          DRIFT
+        <span class="pointer-events-none absolute bottom-1 font-mono text-[0.46rem] font-bold uppercase tracking-widest text-cyan-200/80">
+          STEER
         </span>
       </div>
 
-      <!-- Right: Read Locked World + Stage Action + Warp Boost -->
-      <div class="pointer-events-auto flex flex-col gap-1.5 font-mono text-[0.58rem] font-black uppercase tracking-[0.12em]">
-        {#if hasLockedWorld}
+      <!-- Right: Read/Enter Locked World + Stage Action + Warp Boost -->
+      <div class="cockpit-touch-actions pointer-events-auto flex flex-col items-end gap-1 font-mono text-[0.52rem] font-black uppercase tracking-[0.09em]">
+        {#if perspective === 'space-corridor' && hasLockedWorld}
           <button
             type="button"
-            class="h-10 w-24 touch-none select-none rounded border border-emerald-300/70 bg-emerald-950/85 px-1.5 text-emerald-100 shadow-[0_0_0.8rem_rgba(52,211,153,0.3)] transition active:bg-emerald-500/40"
+            class={`h-8 w-20 touch-none select-none rounded border px-1.5 shadow transition ${
+              lockedPlayableSpec && !lockedWorldCleared
+                ? 'border-amber-300/80 bg-amber-950/90 text-amber-100 active:bg-amber-500/40'
+                : 'border-emerald-300/70 bg-emerald-950/88 text-emerald-100 active:bg-emerald-500/40'
+            }`}
             on:click|stopPropagation={() => dispatch('openstory')}
           >
-            📖 READ
+            {lockedPlayableSpec && !lockedWorldCleared ? '⚔ PLAY' : '📖 READ'}
           </button>
         {/if}
-        <button
-          type="button"
-          class={`h-11 w-24 touch-none select-none rounded border px-1.5 transition ${
-            actionActive
-              ? 'border-cyan-200 bg-cyan-500/35 text-white'
-              : 'border-cyan-300/45 bg-slate-950/80 text-cyan-100'
-          }`}
-          on:pointerdown|preventDefault|stopPropagation={() => setAction(true)}
-          on:pointerup|stopPropagation={() => setAction(false)}
-          on:pointercancel|stopPropagation={() => setAction(false)}
-          on:pointerleave|stopPropagation={() => setAction(false)}
-          on:click={handleActionClick}
-        >
-          {currentMeta.actionLabel}
-        </button>
-        <button
-          type="button"
-          class={`h-10 w-24 touch-none select-none rounded border transition ${
-            isBoosting
-              ? 'border-amber-300 bg-amber-400/40 text-amber-50'
-              : 'border-amber-300/45 bg-slate-950/80 text-amber-200'
-          }`}
-          on:pointerdown|preventDefault|stopPropagation={() => dispatch('boost', { active: true })}
-          on:pointerup|stopPropagation={() => dispatch('boost', { active: false })}
-          on:pointercancel|stopPropagation={() => dispatch('boost', { active: false })}
-        >
-          ⚡ BOOST
-        </button>
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            class={`h-9 touch-none select-none rounded border px-2 transition ${
+              actionActive
+                ? 'border-cyan-200 bg-cyan-500/35 text-white'
+                : 'border-cyan-300/45 bg-slate-950/80 text-cyan-100'
+            }`}
+            style="min-width: 4.5rem;"
+            on:pointerdown|preventDefault|stopPropagation={() => setAction(true)}
+            on:pointerup|stopPropagation={() => setAction(false)}
+            on:pointercancel|stopPropagation={() => setAction(false)}
+            on:pointerleave|stopPropagation={() => setAction(false)}
+            on:click={handleActionClick}
+          >
+            {perspective === 'unsquadron-sky' ? '🔥 FIRE' : perspective !== 'space-corridor' ? '⚡ PULSE' : currentMeta.actionLabel}
+          </button>
+          <button
+            type="button"
+            class={`h-9 touch-none select-none rounded border px-1.5 transition ${
+              isBoosting
+                ? 'border-amber-300 bg-amber-400/40 text-amber-50'
+                : 'border-amber-300/45 bg-slate-950/80 text-amber-200'
+            }`}
+            style="min-width: 4.3rem;"
+            on:pointerdown|preventDefault|stopPropagation={() => dispatch('boost', { active: true })}
+            on:pointerup|stopPropagation={() => dispatch('boost', { active: false })}
+            on:pointercancel|stopPropagation={() => dispatch('boost', { active: false })}
+          >
+            ⚡ BOOST
+          </button>
+        </div>
       </div>
     </div>
   {/if}
 {/if}
 
 <style>
-  @media (orientation: landscape) and (max-height: 560px) {
+  @media (orientation: landscape) and (max-height: 540px) {
     .cockpit-touch-rig {
-      bottom: 4.5rem;
-      padding-left: 1rem;
-      padding-right: 1rem;
+      display: flex !important;
+      bottom: 0.65rem !important;
+      padding-left: 0.65rem;
+      padding-right: 0.65rem;
+    }
+    .cockpit-stick-pad {
+      width: 3.9rem !important;
+      height: 3.9rem !important;
     }
   }
 </style>

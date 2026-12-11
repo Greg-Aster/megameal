@@ -15,6 +15,7 @@ import {
   resolveAmbientAnimatedSpriteId,
   resolveNodeAnimatedSpriteId,
 } from './timelineStarChr'
+import { getStoryPlayableCheckpoint } from './timelineMultiverseModes'
 import {
   getTimelineStarHitScale,
   getTimelineStarVisual,
@@ -1079,9 +1080,11 @@ export function paintChrBodySprite(
     ctx.arc(0, 0, Math.round(orbitPx * 0.45), 0, Math.PI * 2)
     ctx.stroke()
     if (!isMapMode && bodyPx > 220) {
-      ctx.globalAlpha = ringAlpha * 0.52
-      ctx.lineWidth = 1.0
-      ctx.setLineDash([4, 14])
+      const playable = getStoryPlayableCheckpoint(node)
+      ctx.strokeStyle = playable && !isVisited ? '#facc15' : glowColor
+      ctx.globalAlpha = playable && !isVisited ? Math.min(0.85, ringAlpha * 1.4) : ringAlpha * 0.52
+      ctx.lineWidth = playable && !isVisited ? 1.9 : 1.0
+      ctx.setLineDash(playable && !isVisited ? [8, 6] : [4, 14])
       ctx.beginPath()
       ctx.arc(0, 0, Math.round(orbitPx * 0.36), 0, Math.PI * 2)
       ctx.stroke()

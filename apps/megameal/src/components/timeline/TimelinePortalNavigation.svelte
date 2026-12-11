@@ -19,6 +19,7 @@ export let activeTimelineEvent: TimelinePortalEvent | null = null
 export let currentRealmId: TimelineRealmId = 'primordial-seam'
 export let viewMode: TimelineViewMode = 'travel'
 export let isMapMode = false
+export let isBannerPresentation = false
 export let autopilotEnabled = false
 export let autopilotPhase: TimelineAutopilotPhase = 'manual'
 export let isBoosting = false
@@ -84,22 +85,27 @@ function handleActionClick(event: MouseEvent) {
 }
 </script>
 
-<div class="timeline-mobile-readout pointer-events-none">
-  <div class="timeline-mobile-readout__era truncate">
-    {isMapMode
-      ? activeEraSegment?.displayName ?? 'Unknown Era'
-      : `${currentStageMeta.code} · ${currentStageMeta.title}`}
+{#if isBannerPresentation || isMapMode}
+  <div
+    class="timeline-mobile-readout pointer-events-none"
+    class:timeline-mobile-readout--map-game={!isBannerPresentation && isMapMode}
+  >
+    <div class="timeline-mobile-readout__era truncate">
+      {isMapMode
+        ? activeEraSegment?.displayName ?? 'Unknown Era'
+        : `${currentStageMeta.code} · ${currentStageMeta.title}`}
+    </div>
+    <div class="timeline-mobile-readout__title truncate">
+      {activeTimelineEvent?.title ?? 'No timeline record'}
+    </div>
+    <div class="timeline-mobile-readout__year">
+      {formatTimelineYear(activeTimelineEvent?.year)}
+    </div>
   </div>
-  <div class="timeline-mobile-readout__title truncate">
-    {activeTimelineEvent?.title ?? 'No timeline record'}
-  </div>
-  <div class="timeline-mobile-readout__year">
-    {formatTimelineYear(activeTimelineEvent?.year)}
-  </div>
-</div>
+{/if}
 
 <div
-  class="pointer-events-auto absolute bottom-4 left-1/2 z-[6] flex w-[min(46rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col gap-2 rounded-lg border border-cyan-100/20 bg-slate-950/72 px-3 py-2.5 text-slate-50 shadow-[0_0_1.4rem_rgba(8,145,178,0.24)] backdrop-blur-md md:px-4 md:py-2.5"
+  class="pointer-events-auto absolute bottom-4 left-1/2 z-[6] flex w-[min(46rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col gap-1.5 rounded-lg border border-cyan-100/20 bg-slate-950/76 px-2.5 py-1.5 text-slate-50 shadow-[0_0_1.4rem_rgba(8,145,178,0.24)] backdrop-blur-md md:gap-2 md:px-4 md:py-2.5"
   style={timelineDockStyle}
   data-timeline-dock
   data-timeline-interactive
@@ -186,31 +192,43 @@ function handleActionClick(event: MouseEvent) {
     </div>
   </div>
 
-  <div class="flex min-w-0 items-center justify-center gap-2 md:hidden">
-    <TimelineCameraPanControls
-      step={cameraPanStep}
-      showMapControls={isMapMode}
-      compactFlightOnly={!isMapMode}
-      on:pan={(event) => dispatch('pan', event.detail)}
-      on:thrust={(event) => dispatch('thrust', event.detail)}
-      on:nudge={(event) => dispatch('nudge', event.detail)}
-      on:zoom={(event) => dispatch('zoom', event.detail)}
-      on:orbit={(event) => dispatch('orbit', event.detail)}
-      on:reset={() => dispatch('reset')}
-    />
-    <TimelineViewModeButton {viewMode} on:change={(event) => dispatch('viewmode', event.detail)} />
-  </div>
-
-  {#if !isMapMode}
-    <div class="flex min-w-0 md:hidden">
-      <TimelineMotionControls
-        {autopilotEnabled}
-        {autopilotPhase}
-        {isBoosting}
-        {boostDisabled}
-        on:autopilottoggle={() => dispatch('autopilottoggle')}
-        on:boosttoggle={() => dispatch('boosttoggle')}
+  <div class="flex min-w-0 flex-wrap items-center justify-between gap-1.5 md:hidden">
+    <div class="flex items-center gap-1">
+      <TimelineCameraPanControls
+        step={cameraPanStep}
+        showMapControls={isMapMode}
+        compactFlightOnly={!isMapMode}
+        compactMapMobile={isMapMode}
+        on:pan={(event) => dispatch('pan', event.detail)}
+        on:thrust={(event) => dispatch('thrust', event.detail)}
+        on:nudge={(event) => dispatch('nudge', event.detail)}
+        on:zoom={(event) => dispatch('zoom', event.detail)}
+        on:orbit={(event) => dispatch('orbit', event.detail)}
+        on:reset={() => dispatch('reset')}
       />
+      {#if isBannerPresentation}
+        <TimelineViewModeButton {viewMode} on:change={(event) => dispatch('viewmode', event.detail)} />
+      {/if}
     </div>
-  {/if}
+    {#if !isMapMode}
+      <div class="flex min-w-0 flex-1 justify-end">
+        <TimelineMotionControls
+          {autopilotEnabled}
+          {autopilotPhase}
+          {isBoosting}
+          {boostDisabled}
+          on:autopilottoggle={() => dispatch('autopilottoggle')}
+          on:boosttoggle={() => dispatch('boosttoggle')}
+        />
+      </div>
+    {:else if !isBannerPresentation}
+      <button
+        type="button"
+        class="inline-flex h-7 items-center rounded border border-cyan-200/35 bg-cyan-950/70 px-2.5 font-mono text-[0.55rem] font-black uppercase tracking-[0.1em] text-cyan-100"
+        on:click={() => dispatch('viewmode', 'travel')}
+      >
+        ◄ FLIGHT
+      </button>
+    {/if}
+  </div>
 </div>

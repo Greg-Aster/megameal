@@ -302,11 +302,6 @@ function paintFrame(now: number) {
   })
 
   if (viewMode === 'map') {
-    paint4xConquestOverlay(context, graph, projectedByIndex, {
-      visitedSlugs: visitedSlugLookup,
-      outpostNodeIndexes: multiverse.outpostNodeIndexes,
-      animationTime,
-    })
     context.save()
     context.font = 'bold 9px monospace'
     context.textAlign = 'center'

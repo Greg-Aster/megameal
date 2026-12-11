@@ -5,6 +5,7 @@ import { createEventDispatcher } from 'svelte'
 export let step = 0.2
 export let showMapControls = false
 export let compactFlightOnly = false
+export let compactMapMobile = false
 
 type CameraControl = {
   id: string
@@ -198,7 +199,17 @@ $: mapControls = [
 ] satisfies CameraControl[]
 
 $: controls = showMapControls
-  ? [mapControls[0], ...mapPanControls, ...mapControls.slice(1)]
+  ? compactMapMobile
+    ? [
+        mapControls[0],
+        mapPanControls[0],
+        mapPanControls[1],
+        mapPanControls[2],
+        mapPanControls[3],
+        mapPanControls[4],
+        mapControls[5],
+      ]
+    : [mapControls[0], ...mapPanControls, ...mapControls.slice(1)]
   : flightControls
 
 function releaseThrust(event?: PointerEvent) {
