@@ -9,6 +9,8 @@ import type {
 export let isMapMode = false
 export let isBannerPresentation = false
 export let currentRealmId: TimelineRealmId = 'primordial-seam'
+export let unlockedRealms: TimelineRealmId[] = ['primordial-seam']
+export let hasLockedWorld = false
 export let retrocausalNode: TimelineSpacetimeNode | null = null
 export let selectedRedactedNode: TimelineSpacetimeNode | null = null
 export let isBoosting = false
@@ -21,6 +23,7 @@ const dispatch = createEventDispatcher<{
   selectstage: { realmId: TimelineRealmId }
   jump: undefined
   boost: { active: boolean }
+  openstory: undefined
   dismissredacted: undefined
 }>()
 
@@ -104,30 +107,34 @@ function handleActionClick(event: MouseEvent) {
   {#if !isMapMode}
     <nav
       aria-label="Timeline game stages"
-      class="pointer-events-auto absolute left-3 top-3 z-[7] flex max-w-[calc(100%-8rem)] flex-col gap-1.5 md:left-4 md:top-32"
+      class="pointer-events-auto absolute left-3 top-3 z-[7] flex max-w-[calc(100%-11rem)] flex-col gap-1.5 md:left-4 md:top-4"
       data-timeline-interactive
       data-timeline-stage-select
     >
-      <div class="flex flex-wrap items-center gap-1 rounded border border-cyan-200/20 bg-slate-950/80 p-1 font-mono backdrop-blur">
+      <div class="flex flex-wrap items-center gap-1 rounded border border-cyan-200/20 bg-slate-950/82 p-1 font-mono backdrop-blur">
         {#each STAGE_ORDER as realmId}
           {@const meta = STAGE_METADATA[realmId]}
           {@const active = realmId === currentRealmId}
+          {@const unlocked = unlockedRealms.includes(realmId)}
           <button
             type="button"
             class={`rounded px-2 py-1 text-[0.58rem] font-black uppercase tracking-[0.12em] transition ${
               active
                 ? 'border border-cyan-300/70 bg-cyan-400/25 text-cyan-100 shadow-[0_0_0.6rem_rgba(34,211,238,0.3)]'
-                : 'border border-transparent text-slate-400 hover:border-cyan-200/25 hover:text-slate-100'
+                : unlocked
+                  ? 'border border-transparent text-slate-300 hover:border-cyan-200/25 hover:text-white'
+                  : 'cursor-not-allowed border border-transparent text-slate-500/75 opacity-65'
             }`}
-            title={`${meta.code}: ${meta.title}`}
+            title={unlocked ? `${meta.code}: ${meta.title}` : `${meta.code}: ${meta.title} (Locked — charge Warp Gate to unlock)`}
             aria-current={active ? 'step' : undefined}
+            aria-disabled={!unlocked}
             on:click={() => dispatch('selectstage', { realmId })}
           >
-            {meta.code}
+            {unlocked ? '' : '🔒 '}{meta.code}
           </button>
         {/each}
       </div>
-      <div class="hidden max-w-xs rounded border border-cyan-100/15 bg-slate-950/75 px-2.5 py-1.5 font-mono text-[0.62rem] leading-snug text-slate-300 backdrop-blur md:block">
+      <div class="hidden max-w-xs rounded border border-cyan-100/15 bg-slate-950/78 px-2.5 py-1.5 font-mono text-[0.62rem] leading-snug text-slate-300 backdrop-blur md:block">
         <span class="font-bold text-amber-200">{currentMeta.code}: {currentMeta.title}</span>
         <span class="mt-0.5 block text-slate-300/90">{currentMeta.rule}</span>
       </div>
@@ -207,8 +214,17 @@ function handleActionClick(event: MouseEvent) {
         </span>
       </div>
 
-      <!-- Right: Stage-Specific Action + Warp Boost -->
+      <!-- Right: Read Locked World + Stage Action + Warp Boost -->
       <div class="pointer-events-auto flex flex-col gap-1.5 font-mono text-[0.58rem] font-black uppercase tracking-[0.12em]">
+        {#if hasLockedWorld}
+          <button
+            type="button"
+            class="h-10 w-24 touch-none select-none rounded border border-emerald-300/70 bg-emerald-950/85 px-1.5 text-emerald-100 shadow-[0_0_0.8rem_rgba(52,211,153,0.3)] transition active:bg-emerald-500/40"
+            on:click|stopPropagation={() => dispatch('openstory')}
+          >
+            📖 READ
+          </button>
+        {/if}
         <button
           type="button"
           class={`h-11 w-24 touch-none select-none rounded border px-1.5 transition ${

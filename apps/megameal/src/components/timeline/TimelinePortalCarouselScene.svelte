@@ -11,6 +11,7 @@ import {
   createTimelineCockpitChr,
 } from './timelineCockpitChr'
 import {
+  type TimelineStageRuntime,
   createTimelineStageRuntime,
   stepTimelineStageMechanics,
 } from './timelineLevelMechanics'
@@ -41,9 +42,11 @@ import {
   paintAmbientDeepSpaceEntities,
   paintChrBodySprite,
   paintParallaxRealmBackdrop,
+  paintPostBigBangGalaxyLife,
   paintRealmPortalsAndShip,
   paintSpacetimeTreeEdges,
   paintTimelineParticles,
+  projectTimelineSceneNodes,
 } from './timelineSceneRenderer'
 import {
   type ShipControlInput,
@@ -80,6 +83,9 @@ export let visitedScreenIndexes: number[] = []
 export let travelEffectStrength = 0
 export let autopilotPhase: TimelineAutopilotPhase = 'manual'
 export let showCockpitChrome = true
+export let simulationPaused = false
+export let genesisSettled = false
+export let stageRuntime: TimelineStageRuntime = createTimelineStageRuntime()
 
 const dispatch = createEventDispatcher<{
   starpositions: { positions: TimelineStarScreenPosition[] }
@@ -98,7 +104,6 @@ const frameInterval = 1000 / 30
 
 const particles = createTimelineParticles(420, 2.18)
 const temporalState = createTimelineTemporalState()
-const stageRuntime = createTimelineStageRuntime()
 const backdrops = createRealmBackdropCache(() => scheduleSceneFrame())
 
 let canvas: HTMLCanvasElement | null = null
@@ -134,25 +139,13 @@ $: activeStarIntensities = graph.nodes.map((_, index) =>
 $: timelineStarTargets = graph.nodes.map((_, index) =>
   getTimelineStarTarget(index, input.wheel, viewMode, portraitMobile),
 )
-$: activeNode =
-  graph.nodes[selectedScreenIndex] ??
-  graph.nodes[ship.nearestNodeIndex] ??
-  graph.nodes[0]
+$: activeNode = graph.nodes[selectedScreenIndex] ?? graph.nodes[ship.nearestNodeIndex] ?? graph.nodes[0]
 $: activeEraAccent = getEraMarkerColor(activeNode?.eraKey ?? 'unknown')
-$: if (
-  syncTimelineTemporalTriggers(
-    temporalState,
-    autopilotPhase,
-    activeEraAccent,
-    ambientOrbitEnabled,
-  )
-) {
-  scheduleSceneFrame()
-}
+$: if (syncTimelineTemporalTriggers(temporalState, autopilotPhase, activeEraAccent, ambientOrbitEnabled)) scheduleSceneFrame()
 $: sceneFrameSignature = [
   input.wheel, input.panX, input.panY, input.mapZoom, input.mapOrbitX, input.mapOrbitY,
   input.active, viewMode, ambientOrbitEnabled, autopilotEnabled, autopilotTargetIndex,
-  travelEffectStrength, selectedScreenIndex, hoveredScreenIndex,
+  travelEffectStrength, selectedScreenIndex, hoveredScreenIndex, simulationPaused, genesisSettled,
   visitedScreenIndexes.join(','), portraitMobile, viewportAspect, graph.nodes.length,
 ].join('|')
 $: if (sceneFrameSignature) scheduleSceneFrame()
@@ -190,7 +183,7 @@ function paintFrame(now: number) {
   if (shouldAdvanceAmbientOrbit) ambientMapOrbitTime += delta
   if (ambientOrbitEnabled) animationTime += delta
 
-  if (viewMode === 'travel') {
+  if (viewMode === 'travel' && !simulationPaused) {
     stepTimelineShipFlight({
       ship,
       graph,
@@ -208,6 +201,7 @@ function paintFrame(now: number) {
       animationTime,
       delta,
       autopilotEnabled,
+      stageRuntime,
     )
     stepTimelineStageMechanics({
       runtime: stageRuntime,
@@ -295,15 +289,13 @@ function paintFrame(now: number) {
   context.clearRect(0, 0, stageWidth, stageHeight)
   context.imageSmoothingEnabled = false
 
-  // 1. Multi-layer parallaxing realm backdrop (pans/scrolls/spirals with your ship!)
+  // 1. Multi-layer parallaxing realm backdrop + post-frame-107 sparkling stars & galaxy swirl
   if (viewMode === 'travel') {
     const realm = TIMELINE_REALMS[ship.currentRealmId]
-    paintParallaxRealmBackdrop(context, backdrops.get(realm.backdropSrc), {
-      stageWidth,
-      stageHeight,
-      ship,
-      animationTime,
-    })
+    paintParallaxRealmBackdrop(context, backdrops.get(realm.backdropSrc), { stageWidth, stageHeight, ship, animationTime })
+    if (genesisSettled || animationTime >= 8.9) {
+      paintPostBigBangGalaxyLife(context, { stageWidth, stageHeight, ship, animationTime })
+    }
   } else {
     context.fillStyle = '#03050d'
     context.fillRect(0, 0, stageWidth, stageHeight)
@@ -327,104 +319,28 @@ function paintFrame(now: number) {
     })
   }
 
-  const ambientPitch = ambientOrbitAvailable
-    ? Math.sin(ambientMapOrbitTime * 0.09) * 0.035
-    : 0
-  const ambientYaw = ambientOrbitAvailable
-    ? Math.sin(ambientMapOrbitTime * 0.12 + 0.55) * 0.22
-    : 0
-  const mapOrbitX = clampSceneValue(
-    Number.isFinite(input?.mapOrbitX) ? input.mapOrbitX : 0,
-    -1,
-    1,
-  )
-  const mapOrbitY = clampSceneValue(
-    Number.isFinite(input?.mapOrbitY) ? input.mapOrbitY : 0,
-    -1,
-    1,
-  )
-  const railRotX =
-    viewMode === 'map'
-      ? -mapOrbitY * TIMELINE_SCENE_CONSTANTS.mapOrbitMaxPitch + ambientPitch
-      : 0
-  const railRotY =
-    viewMode === 'map'
-      ? mapOrbitX * TIMELINE_SCENE_CONSTANTS.mapOrbitMaxYaw + ambientYaw
-      : 0
-  const cosRailX = Math.cos(railRotX)
-  const sinRailX = Math.sin(railRotX)
-  const cosRailY = Math.cos(railRotY)
-  const sinRailY = Math.sin(railRotY)
-
-  const rotateMapPoint = (p: Vec3): Vec3 => {
-    if (viewMode !== 'map') return p
-    const y1 = p[1] * cosRailX - p[2] * sinRailX
-    const z1 = p[1] * sinRailX + p[2] * cosRailX
-    const x2 = p[0] * cosRailY + z1 * sinRailY
-    const z2 = -p[0] * sinRailY + z1 * cosRailY
-    return [x2, y1, z2]
-  }
-
-  const projectedByIndex = new Map<number, TimelineProjectedWorld>()
-  const projectedStars: Array<{
-    index: number
-    x: number
-    y: number
-    depthZ: number
-    unitPx: number
-  }> = []
-  const screenPositions: TimelineStarScreenPosition[] = []
-
-  for (let index = 0; index < graph.nodes.length; index++) {
-    const node = graph.nodes[index]
-    const star = timelineStarTargets[index]
-    if (!node || !star) continue
-
-    // In travel mode, only project bodies that exist inside the current realm!
-    if (viewMode === 'travel' && node.realmId !== ship.currentRealmId) {
-      screenPositions.push({ index, x: -200, y: -200, size: 0, visible: false, eraKey: node.eraKey, isKeyEvent: node.isKeyEvent })
-      continue
-    }
-
-    const worldPt = rotateMapPoint([star.x, star.y, star.z])
-    const projected = projectWorld(worldPt, 1)
-    projectedByIndex.set(index, projected)
-
-    const inFrame =
-      projected.visible &&
-      Math.abs(projected.ndcX) <= 1.35 &&
-      Math.abs(projected.ndcY) <= 1.35
-
-    screenPositions.push({
-      index,
-      x: (projected.ndcX + 1) * 50,
-      y: (1 - projected.ndcY) * 50,
-      size: projected.visible
-        ? computeStarHitSize(index, star.scale, node.isKeyEvent, portraitMobile)
-        : 0,
-      visible: inFrame,
-      eraKey: node.eraKey,
-      isKeyEvent: node.isKeyEvent,
-    })
-
-    if (inFrame) {
-      projectedStars.push({
-        index,
-        x: projected.x,
-        y: projected.y,
-        depthZ: projected.depthZ,
-        unitPx: star.scale * projected.pixelsPerUnit,
-      })
-    }
-  }
-
-  const nearestTarget = timelineStarTargets[ship.nearestNodeIndex]
-  const mapShipPoint =
-    viewMode === 'map' && nearestTarget
-      ? projectWorld(
-          rotateMapPoint([nearestTarget.x, nearestTarget.y, nearestTarget.z]),
-        )
-      : null
+  const ambientPitch = ambientOrbitAvailable ? Math.sin(ambientMapOrbitTime * 0.09) * 0.035 : 0
+  const ambientYaw = ambientOrbitAvailable ? Math.sin(ambientMapOrbitTime * 0.12 + 0.55) * 0.22 : 0
+  const mapOrbitX = clampSceneValue(Number.isFinite(input?.mapOrbitX) ? input.mapOrbitX : 0, -1, 1)
+  const mapOrbitY = clampSceneValue(Number.isFinite(input?.mapOrbitY) ? input.mapOrbitY : 0, -1, 1)
+  const {
+    rotateMapPoint,
+    projectedByIndex,
+    projectedStars,
+    screenPositions,
+    mapShipPoint,
+  } = projectTimelineSceneNodes({
+    graph,
+    ship,
+    timelineStarTargets,
+    viewMode,
+    portraitMobile,
+    ambientPitch,
+    ambientYaw,
+    mapOrbitX,
+    mapOrbitY,
+    projectWorld,
+  })
 
   // 4. Sprawling Star Chart mycelium threads (map mode only — zero clutter lines in flight!)
   paintSpacetimeTreeEdges(context, chrBank, graph, projectedByIndex, {

@@ -248,56 +248,19 @@ export function createTimelineCockpitChr() {
     ctx.save()
     ctx.imageSmoothingEnabled = false
 
-    // 1. Minimal open-canopy CHR corner brackets (quiet, zero dark side walls!)
+    // 1. Minimal open-canopy CHR corner brackets (mobile portrait only — desktop/landscape uses the full SNES cockpit bezel)
     const pad = isPortrait ? 10 : 14
-    const bracketSize = isPortrait ? 12 : 16
-    ctx.globalAlpha = 0.55
-    ctx.drawImage(
-      canvas,
-      0,
-      0,
-      tileSize,
-      tileSize,
-      pad,
-      pad,
-      bracketSize,
-      bracketSize,
-    )
-    ctx.drawImage(
-      canvas,
-      tileSize,
-      0,
-      tileSize,
-      tileSize,
-      width - pad - bracketSize,
-      pad,
-      bracketSize,
-      bracketSize,
-    )
-    ctx.drawImage(
-      canvas,
-      tileSize * 2,
-      0,
-      tileSize,
-      tileSize,
-      pad,
-      height - pad - bracketSize,
-      bracketSize,
-      bracketSize,
-    )
-    ctx.drawImage(
-      canvas,
-      tileSize * 3,
-      0,
-      tileSize,
-      tileSize,
-      width - pad - bracketSize,
-      height - pad - bracketSize,
-      bracketSize,
-      bracketSize,
-    )
+    if (isPortrait) {
+      const bracketSize = 12
+      ctx.globalAlpha = 0.55
+      ctx.drawImage(canvas, 0, 0, tileSize, tileSize, pad, pad, bracketSize, bracketSize)
+      ctx.drawImage(canvas, tileSize, 0, tileSize, tileSize, width - pad - bracketSize, pad, bracketSize, bracketSize)
+      ctx.drawImage(canvas, tileSize * 2, 0, tileSize, tileSize, pad, height - pad - bracketSize, bracketSize, bracketSize)
+      ctx.drawImage(canvas, tileSize * 3, 0, tileSize, tileSize, width - pad - bracketSize, height - pad - bracketSize, bracketSize, bracketSize)
+    }
 
-    // 2. Quiet top realm & sector progress readout
+    // 2. Quiet top realm & sector progress readout inside canopy windshield opening
+    const topHudY = isPortrait ? 20 : Math.max(22, Math.round(height * 0.082))
     const stageMeta = STAGE_METADATA[ship.currentRealmId]
     const modeLabel = realm.physics.label
     ctx.globalAlpha = 0.84
@@ -307,7 +270,7 @@ export function createTimelineCockpitChr() {
     ctx.fillText(
       `${stageMeta.code} · ${realm.name.toUpperCase()} · ${modeLabel}${autopilotEnabled ? ' · AUTO' : ''}`,
       cx,
-      isPortrait ? 20 : 22,
+      topHudY,
     )
 
     // Unified Act telemetry: signals tuned + expedition discoveries + Warp Gate charge state
@@ -325,7 +288,7 @@ export function createTimelineCockpitChr() {
     ctx.fillText(
       `SIGNALS ${tunedInRealm}/${totalInRealm}${relicText} · ${gateStatus}`,
       cx,
-      isPortrait ? 31 : 34,
+      topHudY + 12,
     )
 
     // Crisp retro Ship Shield bar + active Overdrive Speed indicator
@@ -333,7 +296,7 @@ export function createTimelineCockpitChr() {
     const barW = isPortrait ? 86 : 112
     const barH = 6
     const barX = cx - Math.round(barW * 0.5)
-    const barY = isPortrait ? 38 : 41
+    const barY = topHudY + 19
     const shieldColor =
       shieldRatio > 0.55
         ? '#67e8f9'
@@ -377,10 +340,10 @@ export function createTimelineCockpitChr() {
       ctx.restore()
     }
 
-    // 4. Deep-Space Long-Range Sensor Scope (cleanly below top-right ACCESSED badge)
-    const radarR = isPortrait ? 24 : isLandscapeMobile ? 26 : 36
-    const radarX = width - pad - radarR - 10
-    const radarY = isPortrait ? 78 : isLandscapeMobile ? 68 : 102
+    // 4. Deep-Space Long-Range Sensor Scope (seated inside right canopy window on desktop)
+    const radarR = isPortrait ? 24 : isLandscapeMobile ? 24 : 30
+    const radarX = isPortrait ? width - pad - radarR - 10 : Math.round(width * 0.925) - radarR
+    const radarY = isPortrait ? 104 : Math.round(height * 0.23)
     ctx.globalAlpha = 0.68
     ctx.fillStyle = 'rgba(4, 7, 16, 0.72)'
     ctx.beginPath()

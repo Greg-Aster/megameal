@@ -183,9 +183,9 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     sceneMode: 'fault-line',
     eraKey: 'ancient-epoch',
     branchId: 'trunk',
-    backdropSrc: '/assets/banner/posters/universe-poster.webp',
-    backdropOpacity: 0.72,
-    atmosphereTint: 'rgba(14, 165, 233, 0.1)',
+    backdropSrc: '',
+    backdropOpacity: 0,
+    atmosphereTint: 'rgba(0, 0, 0, 0)',
     baseCorruption: 0.08,
     physics: {
       label: 'HORIZON CRUISE',

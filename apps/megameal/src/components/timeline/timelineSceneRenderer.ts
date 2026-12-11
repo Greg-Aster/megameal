@@ -247,13 +247,11 @@ export function paintParallaxRealmBackdrop(
   },
 ) {
   const { stageWidth, stageHeight, ship, animationTime } = options
-  // Deep void abyss canvas base
-  ctx.fillStyle = '#03050d'
-  ctx.fillRect(0, 0, stageWidth, stageHeight)
-
   const realm = TIMELINE_REALMS[ship.currentRealmId]
 
   if (backdropImg && backdropImg.naturalWidth && backdropImg.naturalHeight) {
+    ctx.fillStyle = 'rgba(3, 5, 13, 0.56)'
+    ctx.fillRect(0, 0, stageWidth, stageHeight)
     const imgW = backdropImg.naturalWidth
     const imgH = backdropImg.naturalHeight
     // Strict full-bleed cover scaling with 24% overscan so square/rectangular image edges
@@ -349,6 +347,91 @@ export function paintParallaxRealmBackdrop(
     ctx.fillRect(0, 0, stageWidth, stageHeight)
     ctx.restore()
   }
+}
+
+export function paintPostBigBangGalaxyLife(
+  ctx: CanvasRenderingContext2D,
+  options: {
+    stageWidth: number
+    stageHeight: number
+    ship: TimelineShipState
+    animationTime: number
+  },
+) {
+  const { stageWidth, stageHeight, ship, animationTime } = options
+  if (ship.currentRealmId !== 'primordial-seam') return
+
+  // Authentic 12fps frame-stepped SNES animation clock
+  const snesTime = Math.floor(animationTime * 12) / 12
+  const panX = clampSceneValue(-ship.pos[0] * 0.015, -48, 48)
+  const panY = clampSceneValue(ship.pos[1] * 0.015, -28, 28)
+  const gx = stageWidth * 0.5 + panX
+  const gy = stageHeight * 0.51 + panY
+  const radiusScale = Math.min(stageWidth, stageHeight)
+
+  const starColors = ['#f8f8f8', '#f8e070', '#48d8f8', '#f878c8']
+  const swirlColors = ['#f8f0c8', '#f8b830', '#48d8f8', '#f85038', '#e888f8']
+
+  ctx.save()
+  ctx.imageSmoothingEnabled = false
+
+  // 1. 40 twinkling 16-bit SNES 4-point cross-pixel stars across the sky
+  for (let i = 0; i < 40; i++) {
+    const sx =
+      (((i * 173 + 29) % 997) / 997) * stageWidth +
+      panX * (0.35 + (i % 3) * 0.2)
+    const sy =
+      (((i * 311 + 83) % 991) / 991) * stageHeight +
+      panY * (0.35 + (i % 3) * 0.2)
+    const x = Math.round(((sx % stageWidth) + stageWidth) % stageWidth)
+    const y = Math.round(((sy % stageHeight) + stageHeight) % stageHeight)
+
+    const phase = (Math.floor(snesTime * (2.6 + (i % 4) * 0.55) + i * 1.7) % 6)
+    if (phase === 0) continue // brief off-beat blink
+
+    ctx.fillStyle = starColors[i % starColors.length]
+    if (phase === 3 || phase === 4) {
+      // Full 4-point SNES sparkle cross
+      const arm = i % 5 === 0 ? 4 : 2
+      ctx.fillRect(x - arm, y, arm * 2 + 1, 1)
+      ctx.fillRect(x, y - arm, 1, arm * 2 + 1)
+      ctx.fillStyle = '#f8f8f8'
+      ctx.fillRect(x - 1, y - 1, 3, 3)
+    } else if (phase === 2 || phase === 5) {
+      ctx.fillRect(x - 1, y, 3, 1)
+      ctx.fillRect(x, y - 1, 1, 3)
+    } else {
+      ctx.fillRect(x, y, 2, 2)
+    }
+  }
+
+  // 2. Twin-arm spiral galaxy stardust swirl orbiting the held Frame-107 sauce core
+  for (let m = 0; m < 34; m++) {
+    const arm = m % 2
+    const radialT = ((m * 0.029 + snesTime * 0.032) % 1)
+    const r = (0.055 + radialT * 0.34) * radiusScale
+    const theta =
+      arm * Math.PI +
+      radialT * 4.4 -
+      snesTime * (0.38 - radialT * 0.16) +
+      (m % 7) * 0.14
+    const mx = Math.round(gx + Math.cos(theta) * r * 1.42)
+    const my = Math.round(gy + Math.sin(theta) * r * 0.82)
+    if (mx < -8 || mx > stageWidth + 8 || my < -8 || my > stageHeight + 8) {
+      continue
+    }
+    const size = radialT < 0.35 ? 3 : 2
+    ctx.globalAlpha = Math.sin(radialT * Math.PI) * 0.85
+    ctx.fillStyle = swirlColors[m % swirlColors.length]
+    ctx.fillRect(mx, my, size, size)
+    if (m % 4 === 0 && ((Math.floor(snesTime * 4) + m) & 1) === 0) {
+      ctx.fillStyle = '#f8f8f8'
+      ctx.fillRect(mx - 1, my + 1, size + 2, 1)
+      ctx.fillRect(mx + 1, my - 1, 1, size + 2)
+    }
+  }
+
+  ctx.restore()
 }
 
 export function paintTimelineParticles(
@@ -1015,4 +1098,136 @@ export function computeStarHitSize(
         getTimelineStarHitScale(index, isKeyEvent),
     ),
   )
+}
+
+export function projectTimelineSceneNodes(options: {
+  graph: TimelineSpacetimeGraph
+  ship: TimelineShipState
+  timelineStarTargets: Array<{ x: number; y: number; z: number; scale: number }>
+  viewMode: TimelineViewMode
+  portraitMobile: boolean
+  ambientPitch: number
+  ambientYaw: number
+  mapOrbitX: number
+  mapOrbitY: number
+  projectWorld: (pt: Vec3, parallax?: number) => TimelineProjectedWorld
+}) {
+  const {
+    graph,
+    ship,
+    timelineStarTargets,
+    viewMode,
+    portraitMobile,
+    ambientPitch,
+    ambientYaw,
+    mapOrbitX,
+    mapOrbitY,
+    projectWorld,
+  } = options
+  const railRotX =
+    viewMode === 'map'
+      ? -mapOrbitY * TIMELINE_SCENE_CONSTANTS.mapOrbitMaxPitch + ambientPitch
+      : 0
+  const railRotY =
+    viewMode === 'map'
+      ? mapOrbitX * TIMELINE_SCENE_CONSTANTS.mapOrbitMaxYaw + ambientYaw
+      : 0
+  const cosRailX = Math.cos(railRotX)
+  const sinRailX = Math.sin(railRotX)
+  const cosRailY = Math.cos(railRotY)
+  const sinRailY = Math.sin(railRotY)
+
+  const rotateMapPoint = (p: Vec3): Vec3 => {
+    if (viewMode !== 'map') return p
+    const y1 = p[1] * cosRailX - p[2] * sinRailX
+    const z1 = p[1] * sinRailX + p[2] * cosRailX
+    const x2 = p[0] * cosRailY + z1 * sinRailY
+    const z2 = -p[0] * sinRailY + z1 * cosRailY
+    return [x2, y1, z2]
+  }
+
+  const projectedByIndex = new Map<number, TimelineProjectedWorld>()
+  const projectedStars: Array<{
+    index: number
+    x: number
+    y: number
+    depthZ: number
+    unitPx: number
+  }> = []
+  const screenPositions: Array<{
+    index: number
+    x: number
+    y: number
+    size: number
+    visible: boolean
+    eraKey: string
+    isKeyEvent: boolean
+  }> = []
+
+  for (let index = 0; index < graph.nodes.length; index++) {
+    const node = graph.nodes[index]
+    const star = timelineStarTargets[index]
+    if (!node || !star) continue
+
+    if (viewMode === 'travel' && node.realmId !== ship.currentRealmId) {
+      screenPositions.push({
+        index,
+        x: -200,
+        y: -200,
+        size: 0,
+        visible: false,
+        eraKey: node.eraKey,
+        isKeyEvent: node.isKeyEvent,
+      })
+      continue
+    }
+
+    const projected = projectWorld(
+      rotateMapPoint([star.x, star.y, star.z]),
+      1,
+    )
+    projectedByIndex.set(index, projected)
+    const inFrame =
+      projected.visible &&
+      Math.abs(projected.ndcX) <= 1.35 &&
+      Math.abs(projected.ndcY) <= 1.35
+
+    screenPositions.push({
+      index,
+      x: (projected.ndcX + 1) * 50,
+      y: (1 - projected.ndcY) * 50,
+      size: projected.visible
+        ? computeStarHitSize(index, star.scale, node.isKeyEvent, portraitMobile)
+        : 0,
+      visible: inFrame,
+      eraKey: node.eraKey,
+      isKeyEvent: node.isKeyEvent,
+    })
+
+    if (inFrame) {
+      projectedStars.push({
+        index,
+        x: projected.x,
+        y: projected.y,
+        depthZ: projected.depthZ,
+        unitPx: star.scale * projected.pixelsPerUnit,
+      })
+    }
+  }
+
+  const nearestTarget = timelineStarTargets[ship.nearestNodeIndex]
+  const mapShipPoint =
+    viewMode === 'map' && nearestTarget
+      ? projectWorld(
+          rotateMapPoint([nearestTarget.x, nearestTarget.y, nearestTarget.z]),
+        )
+      : null
+
+  return {
+    rotateMapPoint,
+    projectedByIndex,
+    projectedStars,
+    screenPositions,
+    mapShipPoint,
+  }
 }

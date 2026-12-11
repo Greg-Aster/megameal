@@ -21,11 +21,17 @@ const cockpitChr = readSource('src/components/timeline/timelineCockpitChr.ts')
 const levelMechanics = readSource('src/components/timeline/timelineLevelMechanics.ts')
 const levelRenderer = readSource('src/components/timeline/timelineLevelRenderer.ts')
 const eraMedia = readSource('src/components/timeline/timelineEraMedia.ts')
+const sceneRenderer = readSource('src/components/timeline/timelineSceneRenderer.ts')
 const backgroundMedia = readSource('src/components/timeline/TimelineBackgroundMedia.svelte')
 const flight = readSource('src/components/timeline/timelinePortalFlight.ts')
 const presentation = readSource('src/components/timeline/timelinePortalPresentation.ts')
 const progress = readSource('src/components/timeline/timelinePortalProgress.ts')
 const selectedRecord = readSource('src/components/timeline/TimelineSelectedRecord.svelte')
+const gameMenu = readSource('src/components/timeline/TimelineGameMenu.svelte')
+const storyWindow = readSource('src/components/timeline/TimelineStoryWindow.svelte')
+const storyLoader = readSource('src/components/timeline/timelineStoryLoader.ts')
+const gameChromeStyles = readSource('src/styles/features/timeline/timeline-game-chrome.css')
+const storyWindowStyles = readSource('src/styles/features/timeline/timeline-story-window.css')
 const constellationOverlay = readSource('src/components/timeline/TimelineConstellationOverlay.svelte')
 const carouselModel = readSource('src/components/timeline/timelinePortalCarouselModel.ts')
 const motionControls = readSource('src/components/timeline/TimelineMotionControls.svelte')
@@ -83,11 +89,13 @@ if (
 if (
   !carousel.includes('virtualWheel = 0') ||
   !carousel.includes('input.wheel = 0') ||
-  !carousel.includes('if (!prefersReducedMotion && !isMapMode) timelineFlight.enableAutopilot()') ||
+  !carousel.includes("sessionState: TimelineGameSessionState = presentation === 'banner' ? 'playing' : 'title'") ||
+  !carousel.includes('enterAttractDemoMode()') ||
+  !carousel.includes('startNewExpeditionFromOrigin(false)') ||
   !motionControls.includes('Disable timeline autopilot') ||
   carousel.includes('getDefaultTimelinePosition')
 ) {
-  failures.push('first-person chronology must start at the beginning, enable autopilot, and expose manual mode')
+  failures.push('first-person chronology must start at the Beginning of Time title screen, enter attract demo mode on title idle, and reset to the beginning when play starts')
 }
 
 if (
@@ -156,6 +164,8 @@ for (const [label, source] of [
   ['timelineLevelMechanics.ts', levelMechanics],
   ['timelineLevelRenderer.ts', levelRenderer],
   ['timelineEraMedia.ts', eraMedia],
+  ['TimelineGameMenu.svelte', gameMenu],
+  ['TimelineStoryWindow.svelte', storyWindow],
 ]) {
   if (source.includes('@threlte/core') || source.includes("from 'three'")) {
     failures.push(`${label} must not import Threlte or Three.js`)
@@ -166,24 +176,41 @@ if (
   !spacetimeGraph.includes('buildTimelineSpacetimeGraph') ||
   !spacetimeGraph.includes('PRUNED_NODE_SPECS') ||
   !shipFlight.includes('stepTimelineShipFlight') ||
-  !shipFlight.includes('startShipIdleAutopilotMonitor') ||
+  !shipFlight.includes('WARP GATE LOCKED') ||
   !cockpitChr.includes('paintCockpitChrome') ||
   !eraMedia.includes('getTimelineEraMedia') ||
-  !backgroundMedia.includes('reloadVideoForEra')
+  !eraMedia.includes('/videos/big-bang-lofi.webm') ||
+  !eraMedia.includes('/videos/big-bang-loop-lofi.webm') ||
+  !eraMedia.includes('playOnceHoldEnd: true') ||
+  !backgroundMedia.includes('reloadVideoForEra') ||
+  !backgroundMedia.includes('!playOnceHoldEnd') ||
+  !sceneRenderer.includes('paintPostBigBangGalaxyLife') ||
+  !scene.includes('paintPostBigBangGalaxyLife') ||
+  !carousel.includes('data-timeline-cockpit-bezel') ||
+  !gameChromeStyles.includes('/assets/sprites/timeline/cockpit-frame-snes.webp')
 ) {
-  failures.push('timeline must maintain its branching spacetime graph, free-turning ship flight, CHR cockpit chrome, and era-reactive background media')
+  failures.push('timeline must maintain its gated spacetime graph, free-turning ship flight, lo-fi Big Bang background video, and era-reactive background media')
 }
 
 if (
   !progress.includes("'megameal:timeline:visited-records:v1'") ||
+  !progress.includes('encodeTimelinePasscode') ||
+  !progress.includes('decodeTimelinePasscode') ||
   !carousel.includes('markTimelineRecordVisited(index)') ||
-  !carousel.includes('on:open={() => markTimelineRecordVisited(displayedScreenIndex)}') ||
+  !carousel.includes('on:decoded={() => markTimelineRecordVisited(storyWindowIndex)}') ||
+  !gameMenu.includes('data-timeline-hamburger') ||
+  !gameChromeStyles.includes("html:has(#megameal-timeline-route-marker):not([data-timeline-menu-open='true']) #top-row") ||
+  !storyWindow.includes('data-timeline-chr-loader') ||
+  !storyLoader.includes('loadTimelineStoryPacket') ||
+  !routeStyleBundles.includes("appStyle('features/timeline/timeline-game-chrome.css')") ||
+  !routeStyleBundles.includes("appStyle('features/timeline/timeline-story-window.css')") ||
+  !storyWindowStyles.includes('.timeline-story-terminal') ||
   !selectedRecord.includes("dispatch('open')") ||
   !scene.includes('visitedScreenIndexSet.has(index)') ||
   !flightHud.includes('data-timeline-discovery') ||
   !flightStyles.includes('opacity: 0.58')
 ) {
-  failures.push('visited-record progress must have one persisted slug owner and subdued star and HUD feedback')
+  failures.push('visited-record progress, retro passcode save/load, hidden navbar menu toggle, and in-game 4bpp CHR story window must remain wired through one canonical owner')
 }
 
 if (

@@ -39,7 +39,7 @@
       "line": 1,
       "severity": "warn",
       "metric": "nonblank-lines",
-      "maxValue": 731
+      "maxValue": 709
     },
     {
       "rule": "oversized-component",
@@ -47,7 +47,7 @@
       "line": 1,
       "severity": "warn",
       "metric": "nonblank-lines",
-      "maxValue": 572
+      "maxValue": 529
     }
   ]
 }

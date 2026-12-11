@@ -1,0 +1,540 @@
+/* Authentic 8x8 NES Arcade Bitmap Font (Press Start 2P, SIL OFL) */
+@font-face {
+  font-family: 'NES Arcade';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/nes-arcade.woff2') format('woff2');
+}
+
+/* Fullscreen /timeline/ Game Viewport + Hide global site navbar until [START ☰] pauses */
+html:has(#megameal-timeline-route-marker) #top-row {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+html:has(#megameal-timeline-route-marker) #banner-container.banner-only-mode.has-timeline-banner {
+  margin-top: 0;
+  max-width: none;
+  padding: 0;
+}
+
+html:has(#megameal-timeline-route-marker) #banner-container.banner-only-mode.has-timeline-banner .banner-aspect-container {
+  height: 100dvh;
+  min-height: 100svh;
+}
+
+html:has(#megameal-timeline-route-marker) #banner-container.banner-only-mode.has-timeline-banner .banner-content-wrapper--timeline-hero {
+  border-radius: 0;
+}
+
+html:has(#megameal-timeline-route-marker):not([data-timeline-menu-open='true']) #top-row,
+html:has(#megameal-timeline-route-marker):not([data-timeline-menu-open='true']) #navbar-wrapper {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-115%);
+}
+
+html:has(#megameal-timeline-route-marker)[data-timeline-menu-open='true'] #top-row {
+  opacity: 1;
+  transform: translateY(0);
+  transition-duration: 220ms;
+}
+
+html:has(#megameal-timeline-route-marker)[data-timeline-menu-open='true'] #navbar-wrapper {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+/* 16-Bit SNES Fast-Food x Cosmic Horror Spaceship Cockpit Bezel
+ * Enlarged off-center upward & outward (126% × 116%, anchored slightly below bottom edge)
+ * so the lower control panel stays visible while upper and left/right walls slim down to ~3.5–4%.
+ */
+[data-timeline-shell] .nes-cockpit-bezel {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: url('/assets/sprites/timeline/cockpit-frame-snes.webp') 50% calc(100% + 2.2vh) / 126% 116% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  [data-timeline-shell] .nes-cockpit-bezel { display: none; }
+}
+
+@media (min-width: 761px), (orientation: landscape) {
+  [data-timeline-shell][data-timeline-presentation='full'][data-timeline-view-mode='travel'] [data-timeline-stage-select] {
+    top: 0.65rem;
+    left: 0.75rem;
+    max-width: min(35rem, 68vw);
+  }
+  [data-timeline-shell][data-timeline-presentation='full'][data-timeline-view-mode='travel'] [data-timeline-stage-select] > div:last-child {
+    display: none;
+  }
+  [data-timeline-shell][data-timeline-presentation='full'][data-timeline-view-mode='travel'] .timeline-flight-hud__progress {
+    top: max(7vh, 3.35rem);
+    right: max(5.5vw, 1.1rem);
+  }
+  [data-timeline-shell][data-timeline-presentation='full'][data-timeline-view-mode='travel'] .nes-demo-top {
+    top: max(6.8vh, 2.5rem);
+  }
+  [data-timeline-shell][data-timeline-presentation='full'][data-timeline-view-mode='travel'] .nes-demo-dialog {
+    bottom: max(21.2vh, 4.5rem);
+  }
+}
+
+/* Top-Right NES Cartridge Plates */
+[data-timeline-shell] .nes-corner-hud {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.75rem;
+  z-index: 12;
+  display: flex;
+  gap: 0.45rem;
+  font-family: 'NES Arcade', monospace;
+  transition: top 200ms ease;
+}
+
+html[data-timeline-menu-open='true'] [data-timeline-shell] .nes-corner-hud {
+  top: 5.15rem;
+}
+
+[data-timeline-shell] .nes-plate-btn {
+  display: inline-flex;
+  min-height: 2.35rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.65rem;
+  border: 3px solid #fcfcfc;
+  border-radius: 0;
+  background: #0038b8;
+  color: #fcfcfc;
+  font-family: inherit;
+  font-size: 0.56rem;
+  letter-spacing: 0.06em;
+  text-shadow: 2px 2px 0 #000;
+  box-shadow: inset -3px -3px 0 #001878, inset 3px 3px 0 #3cbcfc, 4px 4px 0 #000;
+  cursor: pointer;
+}
+
+[data-timeline-shell] .nes-plate-btn:hover,
+[data-timeline-shell] .nes-plate-btn.is-active {
+  background: #e45c10;
+  color: #fce4a0;
+  box-shadow: inset -3px -3px 0 #881400, inset 3px 3px 0 #f8b800, 4px 4px 0 #000;
+}
+
+[data-timeline-shell] .nes-plate-btn:focus-visible,
+[data-timeline-shell] .nes-cursor-row:focus-visible,
+[data-timeline-shell] .nes-action-btn:focus-visible {
+  outline: 3px solid #f8b800;
+  outline-offset: 2px;
+}
+
+[data-timeline-shell] .nes-bolt { position: absolute; width: 6px; height: 6px; background: #000; box-shadow: 1px 1px 0 #fcfcfc; }
+[data-timeline-shell] .nes-bolt--tl { top: 8px; left: 8px; }
+[data-timeline-shell] .nes-bolt--tr { top: 8px; right: 8px; }
+[data-timeline-shell] .nes-bolt--bl { bottom: 8px; left: 8px; }
+[data-timeline-shell] .nes-bolt--br { bottom: 8px; right: 8px; }
+
+/* NES Title Screen: Framed cleanly inside the enlarged off-center SNES Cockpit Windshield Cutout */
+[data-timeline-shell] .nes-title-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(2.1rem, 8.2vh, 4.6rem) clamp(1rem, 6.5vw, 5.5rem) clamp(3.9rem, 22vh, 10.2rem);
+  font-family: 'NES Arcade', monospace;
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  [data-timeline-shell] .nes-title-stage {
+    padding: 3.75rem 1rem 2.25rem;
+  }
+}
+
+[data-timeline-shell] .nes-smb3-plaque {
+  position: relative;
+  width: min(31rem, 100%);
+  padding: 0.9rem 1.1rem 0.78rem;
+  border: 4px solid #000;
+  background: #fce4a0;
+  color: #000;
+  text-align: center;
+  box-shadow: inset 4px 4px 0 #fcfcfc, inset -4px -4px 0 #c84c0c, 0 0 0 3px #f8b800, 8px 8px 0 #000;
+}
+
+[data-timeline-shell] .nes-checker-strip {
+  height: 8px;
+  margin: -0.35rem -0.4rem 0.6rem;
+  background: repeating-linear-gradient(90deg, #000 0 8px, #f8b800 8px 16px);
+}
+
+[data-timeline-shell] .nes-plaque-kicker {
+  display: inline-block;
+  padding: 0.22rem 0.55rem;
+  background: #0038b8;
+  color: #fcfcfc;
+  font-size: 0.54rem;
+  letter-spacing: 0.08em;
+  text-shadow: 2px 2px 0 #000;
+  box-shadow: 3px 3px 0 #000;
+}
+
+[data-timeline-shell] .nes-plaque-logo {
+  margin: 0.55rem 0 0.45rem;
+  color: #e40058;
+  font-size: clamp(0.88rem, 2.1vw, 1.28rem);
+  line-height: 1.32;
+  text-shadow: 3px 3px 0 #000, -2px -2px 0 #fcfcfc;
+}
+
+[data-timeline-shell] .nes-plaque-sub {
+  padding-top: 0.45rem;
+  border-top: 3px solid #000;
+  color: #001878;
+  font-size: 0.5rem;
+  line-height: 1.5;
+}
+
+/* Classic Pitch-Black NES 1P Start Cursor Box */
+[data-timeline-shell] .nes-select-box {
+  width: min(20.5rem, 100%);
+  padding: 0.72rem 0.95rem 0.62rem;
+  border: 4px solid #fcfcfc;
+  background: #000;
+  color: #fcfcfc;
+  box-shadow: 0 0 0 4px #0038b8, 8px 8px 0 #000;
+}
+
+[data-timeline-shell] .nes-cursor-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.38rem 0.3rem;
+  border: 0;
+  background: transparent;
+  color: #fcfcfc;
+  font-family: inherit;
+  font-size: 0.64rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-timeline-shell] .nes-cursor-arrow { visibility: hidden; color: #3cbcfc; }
+[data-timeline-shell] .nes-cursor-row.is-selected { color: #f8d878; }
+[data-timeline-shell] .nes-cursor-row.is-selected .nes-cursor-arrow {
+  visibility: visible;
+  animation: nes-step-blink 0.55s steps(2, start) infinite;
+}
+
+[data-timeline-shell] .nes-copyright {
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 2px solid #0038b8;
+  color: #3cbcfc;
+  font-size: 0.48rem;
+  text-align: center;
+}
+
+@keyframes nes-step-blink {
+  to { opacity: 0; }
+}
+
+/* NES Attract / Demo Mode */
+[data-timeline-shell] .nes-demo-top {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  z-index: 9;
+  transform: translateX(-50%);
+  font-family: 'NES Arcade', monospace;
+}
+
+[data-timeline-shell] .nes-demo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.8rem;
+  border: 3px solid #fcfcfc;
+  background: #000;
+  color: #f8d878;
+  font-family: inherit;
+  font-size: 0.56rem;
+  box-shadow: 0 0 0 3px #e40058, 5px 5px 0 #000;
+  cursor: pointer;
+}
+
+[data-timeline-shell] .nes-blink-dot {
+  color: #f83800;
+  animation: nes-step-blink 0.6s steps(2, start) infinite;
+}
+
+[data-timeline-shell] .nes-demo-dialog {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 50%;
+  z-index: 9;
+  width: min(30rem, calc(100% - 1.5rem));
+  padding: 0.85rem 1rem;
+  border: 4px solid #fcfcfc;
+  background: #000;
+  color: #fcfcfc;
+  transform: translateX(-50%);
+  box-shadow: 0 0 0 4px #0038b8, 7px 7px 0 #000;
+  font-family: 'NES Arcade', monospace;
+}
+
+[data-timeline-shell] .nes-demo-dialog__step { color: #3cbcfc; font-size: 0.5rem; }
+[data-timeline-shell] .nes-demo-dialog__title { margin-top: 0.35rem; color: #f8d878; font-size: 0.72rem; }
+[data-timeline-shell] .nes-demo-dialog__body { margin: 0.45rem 0 0; color: #fcfcfc; font-size: 0.54rem; line-height: 1.65; }
+[data-timeline-shell] .nes-demo-dialog__pips { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
+[data-timeline-shell] .nes-demo-dialog__pips span { width: 14px; height: 6px; background: #0038b8; }
+[data-timeline-shell] .nes-demo-dialog__pips span.is-lit { background: #f8b800; }
+
+/* Mega Man 2/3 Royal-Blue Subscreen & Password Matrix */
+[data-timeline-shell] .nes-pause-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  padding: 5.2rem 0.75rem 1rem;
+  background: rgb(0 0 0 / 0.72);
+  font-family: 'NES Arcade', monospace;
+}
+
+[data-timeline-shell] .nes-mm-window {
+  width: min(36rem, 100%);
+  padding: 0.75rem;
+  border: 4px solid #fcfcfc;
+  background: #0038b8;
+  color: #fcfcfc;
+  box-shadow: inset 4px 4px 0 #3cbcfc, inset -4px -4px 0 #001878, 8px 8px 0 #000;
+}
+
+[data-timeline-shell] .nes-mm-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.55rem;
+  border: 3px solid #fcfcfc;
+  background: #000;
+  color: #f8d878;
+  font-size: 0.54rem;
+}
+
+[data-timeline-shell] .nes-mm-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+[data-timeline-shell] .nes-mm-tabs button {
+  padding: 0.42rem 0.25rem;
+  border: 3px solid #3cbcfc;
+  background: #001878;
+  color: #3cbcfc;
+  font-family: inherit;
+  font-size: 0.52rem;
+  cursor: pointer;
+}
+
+[data-timeline-shell] .nes-mm-tabs button.is-active {
+  border-color: #fcfcfc;
+  background: #f8b800;
+  color: #000;
+}
+
+[data-timeline-shell] .nes-mm-body {
+  display: grid;
+  grid-template-columns: 7.2rem minmax(0, 1fr);
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+@media (max-width: 560px) {
+  [data-timeline-shell] .nes-mm-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+[data-timeline-shell] .nes-energy-rail,
+[data-timeline-shell] .nes-mm-well {
+  padding: 0.65rem;
+  border: 3px solid #fcfcfc;
+  background: #000;
+}
+
+[data-timeline-shell] .nes-energy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.45rem;
+  color: #585858;
+  font-size: 0.5rem;
+}
+
+[data-timeline-shell] .nes-energy-row.is-unlocked { color: #3cbcfc; }
+[data-timeline-shell] .nes-energy-row.is-current { color: #f8d878; }
+
+[data-timeline-shell] .nes-energy-pips { display: flex; gap: 2px; }
+[data-timeline-shell] .nes-energy-pips i { width: 6px; height: 10px; background: #001878; }
+[data-timeline-shell] .nes-energy-pips i.is-filled { background: #f8d878; box-shadow: inset 0 2px 0 #fcfcfc; }
+[data-timeline-shell] .nes-clear-stat { margin-top: 0.55rem; padding-top: 0.45rem; border-top: 2px solid #0038b8; color: #3cbcfc; font-size: 0.48rem; text-align: center; }
+
+[data-timeline-shell] .nes-submenu-list,
+[data-timeline-shell] .nes-load-box,
+[data-timeline-shell] .nes-opt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+[data-timeline-shell] .nes-action-btn {
+  display: inline-flex;
+  min-height: 2.2rem;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0.42rem 0.6rem;
+  border: 3px solid #3cbcfc;
+  background: #001878;
+  color: #fcfcfc;
+  font-family: inherit;
+  font-size: 0.54rem;
+  cursor: pointer;
+}
+
+[data-timeline-shell] .nes-action-btn:hover {
+  border-color: #fcfcfc;
+  background: #0038b8;
+  color: #f8d878;
+}
+
+[data-timeline-shell] .nes-action-btn--gold {
+  border-color: #fcfcfc;
+  background: #e45c10;
+  color: #fce4a0;
+}
+
+[data-timeline-shell] .nes-pass-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+[data-timeline-shell] .nes-mm-grid {
+  padding: 0.35rem;
+  border: 2px solid #3cbcfc;
+  background: #001878;
+  font-size: 0.46rem;
+}
+
+[data-timeline-shell] .nes-mm-grid__head,
+[data-timeline-shell] .nes-mm-grid__row {
+  display: grid;
+  grid-template-columns: 14px repeat(4, 18px);
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 3px;
+  text-align: center;
+}
+
+[data-timeline-shell] .nes-mm-cell {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #3cbcfc;
+  background: #000;
+}
+
+[data-timeline-shell] .pip-blue,
+[data-timeline-shell] .pip-red {
+  width: 10px;
+  height: 10px;
+}
+
+[data-timeline-shell] .pip-blue { background: #3cbcfc; box-shadow: inset 2px 2px 0 #fcfcfc; }
+[data-timeline-shell] .pip-red { background: #f83800; box-shadow: inset 2px 2px 0 #fce4a0; }
+
+[data-timeline-shell] .nes-pass-readout {
+  flex: 1 1 12rem;
+}
+
+[data-timeline-shell] .nes-pass-caption {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: #3cbcfc;
+  font-size: 0.48rem;
+}
+
+[data-timeline-shell] .nes-pass-code,
+[data-timeline-shell] .nes-pass-input {
+  display: block;
+  width: 100%;
+  padding: 0.55rem 0.4rem;
+  border: 3px solid #f8b800;
+  background: #000;
+  color: #f8d878;
+  font-family: inherit;
+  font-size: 0.56rem;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+[data-timeline-shell] .nes-btn-pair {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+[data-timeline-shell] .nes-btn-pair > .nes-action-btn {
+  flex: 1;
+  justify-content: center;
+}
+
+[data-timeline-shell] .nes-msg { margin: 0; font-size: 0.48rem; line-height: 1.5; }
+[data-timeline-shell] .nes-msg--err { color: #f83800; }
+[data-timeline-shell] .nes-msg--ok { color: #58f898; }
+
+[data-timeline-shell] .nes-opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.35rem 0;
+  border-bottom: 2px solid #001878;
+  font-size: 0.5rem;
+}
+
+[data-timeline-shell] .nes-pill-group {
+  display: flex;
+  gap: 3px;
+}
+
+[data-timeline-shell] .nes-pill-group button {
+  padding: 0.32rem 0.42rem;
+  border: 2px solid #3cbcfc;
+  background: #000;
+  color: #3cbcfc;
+  font-family: inherit;
+  font-size: 0.46rem;
+  cursor: pointer;
+}
+
+[data-timeline-shell] .nes-pill-group button.is-active {
+  border-color: #fcfcfc;
+  background: #f8b800;
+  color: #000;
+}

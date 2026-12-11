@@ -88,6 +88,8 @@ const bundles: Record<RouteStyleBundleName, RouteStyleBundle> = {
       appStyle('features/extracted/home-intro-environment.css'),
       appStyle('features/timeline/timeline-flight.css'),
       appStyle('features/timeline/timeline-selected-record.css'),
+      appStyle('features/timeline/timeline-game-chrome.css'),
+      appStyle('features/timeline/timeline-story-window.css'),
     ],
   },
   video: {
@@ -198,11 +200,14 @@ export function createRouteStyleEndpoint(
   bundleName: RouteStyleBundleName,
 ): APIRoute {
   return async () => {
+    const useCache = import.meta.env?.PROD ?? process.env.NODE_ENV === 'production'
     const css = await compileRouteStyleBundle(bundleName)
     return new Response(css, {
       headers: {
         'Content-Type': 'text/css; charset=utf-8',
-        'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',
+        'Cache-Control': useCache
+          ? 'public, max-age=3600, stale-while-revalidate=86400'
+          : 'no-store, must-revalidate',
       },
     })
   }

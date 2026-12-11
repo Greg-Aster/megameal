@@ -3,7 +3,7 @@ import {
   getRichMediaCapabilities,
   scheduleRichMediaActivation,
 } from '@/utils/richMediaCapabilities'
-import { onMount, tick } from 'svelte'
+import { createEventDispatcher, onMount, tick } from 'svelte'
 
 type TimelineBackgroundMediaState =
   | 'poster'
@@ -19,9 +19,15 @@ type TimelineBackgroundMediaPolicy =
 
 export let videoSrc = '/assets/banner/universbg0001-0121.webm'
 export let posterSrc = '/assets/banner/posters/universe-poster.webp'
+export let endPosterSrc = ''
+export let endLoopVideoSrc = ''
 export let playbackRate = 0.25
 export let eraKey = 'ancient-epoch'
 export let tintColor = 'rgba(15, 23, 42, 0.22)'
+export let loopStartSeconds = 0
+export let playOnceHoldEnd = false
+
+const dispatch = createEventDispatcher<{ settled: { settled: boolean } }>()
 
 let container: HTMLDivElement | null = null
 let video: HTMLVideoElement | null = null
@@ -31,10 +37,18 @@ let mediaPolicy: TimelineBackgroundMediaPolicy = 'pending'
 let failureMessage = ''
 let playbackTimeout = 0
 let loadedVideoSrc = ''
+let activeStreamSrc = ''
+let inEndLoop = false
 let mounted = false
+let endedHeld = false
 
+$: activePoster = (endedHeld || inEndLoop) && endPosterSrc ? endPosterSrc : posterSrc
 $: if (mounted && videoSrc !== loadedVideoSrc) {
+  endedHeld = false
+  inEndLoop = false
+  dispatch('settled', { settled: false })
   loadedVideoSrc = videoSrc
+  activeStreamSrc = videoSrc
   if (!videoSrc) {
     clearPlaybackTimeout()
     video?.pause()
@@ -113,6 +127,7 @@ async function startVideo() {
   mediaState = 'loading'
   showVideo = true
   loadedVideoSrc = videoSrc
+  activeStreamSrc = inEndLoop && endLoopVideoSrc ? endLoopVideoSrc : videoSrc
   await tick()
 
   if (!video) {
@@ -140,9 +155,52 @@ export function start() {
   if (mediaPolicy === 'manual') void startVideo()
 }
 
+export function replayFromStart() {
+  if (mediaPolicy === 'reduced-motion') return
+  const wasInEndLoop = inEndLoop
+  endedHeld = false
+  inEndLoop = false
+  activeStreamSrc = videoSrc
+  dispatch('settled', { settled: false })
+  if (video && (mediaState === 'playing' || showVideo)) {
+    if (wasInEndLoop) {
+      void reloadVideoForEra()
+    } else {
+      video.currentTime = 0
+      void video.play().then(markPlaying).catch(() => {})
+    }
+  } else {
+    void startVideo()
+  }
+}
+
+function handleVideoEnded() {
+  if (!video) return
+  if (playOnceHoldEnd) {
+    clearPlaybackTimeout()
+    dispatch('settled', { settled: true })
+    if (endLoopVideoSrc && !inEndLoop) {
+      inEndLoop = true
+      activeStreamSrc = endLoopVideoSrc
+      void reloadVideoForEra()
+      return
+    }
+    if (inEndLoop) {
+      video.currentTime = 0
+      void video.play().then(markPlaying).catch(() => {})
+      return
+    }
+    endedHeld = true
+    return
+  }
+  video.currentTime = loopStartSeconds > 0 ? loopStartSeconds : 0
+  void video.play().catch(() => {})
+}
+
 onMount(() => {
   mounted = true
   loadedVideoSrc = videoSrc
+  activeStreamSrc = videoSrc
   const reducedMotionQuery = window.matchMedia(
     '(prefers-reduced-motion: reduce)',
   )
@@ -223,10 +281,10 @@ onMount(() => {
   data-timeline-background-media-policy={mediaPolicy}
   aria-hidden="true"
 >
-  {#key posterSrc}
+  {#key activePoster}
     <img
-      class="h-full w-full object-cover brightness-[0.82] saturate-[1.15] transition-opacity duration-700"
-      src={posterSrc}
+      class="h-full w-full object-cover [image-rendering:pixelated] transition-opacity duration-500"
+      src={activePoster}
       alt=""
       loading="eager"
       fetchpriority="high"
@@ -236,17 +294,21 @@ onMount(() => {
   {#if showVideo}
     <video
       bind:this={video}
-      class={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${mediaState === 'playing' ? 'opacity-100' : 'opacity-0'} brightness-[0.82] saturate-[1.15]`}
+      class={`absolute inset-0 h-full w-full object-cover [image-rendering:pixelated] transition-opacity duration-500 ${mediaState === 'playing' || endedHeld || inEndLoop ? 'opacity-100' : 'opacity-0'}`}
       muted
-      loop
+      loop={inEndLoop || (!playOnceHoldEnd && loopStartSeconds <= 0)}
       playsinline
-      preload="none"
+      preload="auto"
       on:play={syncPlaybackRate}
       on:playing={markPlaying}
+      on:ended={handleVideoEnded}
       on:error={markUnavailable}
     >
-      <source src={videoSrc} type="video/webm" on:error={markUnavailable} />
+      <source src={activeStreamSrc || videoSrc} type="video/webm" on:error={markUnavailable} />
     </video>
+    {#if endLoopVideoSrc && !inEndLoop}
+      <video class="hidden" muted preload="auto" src={endLoopVideoSrc} aria-hidden="true"></video>
+    {/if}
   {/if}
   <div
     class="absolute inset-0 transition-colors duration-700"

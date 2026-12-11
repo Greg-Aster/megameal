@@ -1,4 +1,9 @@
 import {
+  type TimelineStageRuntime,
+  creditStageNodeDecoded,
+  resetStageRuntimeForNewGame,
+} from './timelineLevelMechanics'
+import {
   type TimelineCarouselInput,
   clamp,
 } from './timelinePortalCarouselModel'
@@ -9,6 +14,13 @@ import {
   setTimelineMapZoom,
   updateTimelinePointer,
 } from './timelinePortalPresentation'
+import {
+  type TimelineSaveSnapshot,
+  persistTimelineUnlockedRealms,
+  persistTimelineVisitedSlugs,
+} from './timelinePortalProgress'
+import { type TimelineShipState, placeShipAtNode } from './timelineShipFlight'
+import type { TimelineRealmId, TimelineSpacetimeGraph } from './timelineSpacetimeGraph'
 
 export const TIMELINE_CAROUSEL_CONSTANTS = {
   wheelMomentumDecay: 2.4,
@@ -83,6 +95,57 @@ export function getTimelineViewModeInstructions(
   return autopilotEnabled
     ? `Autopilot cruising the stage. Use WASD/Arrows or drag to fly · Space ${formattedAction}.`
     : `Manual flight: WASD/Arrows or drag to fly · Shift boost · Space ${formattedAction} · M overview.`
+}
+
+export function getTimelineContextualIdleHint(options: {
+  step: number
+  isMapMode: boolean
+  originVisited: boolean
+  lockedTitle: string | null
+  gateCharge: number
+  remainingSignals: number
+}): string {
+  const {
+    step,
+    isMapMode,
+    originVisited,
+    lockedTitle,
+    gateCharge,
+    remainingSignals,
+  } = options
+  if (isMapMode) {
+    const mapHints = [
+      'STAR CHART: Drag to orbit, scroll to zoom, and click any unlocked world to inspect its transmission.',
+      'TIP: Press [M] to return to your survey cockpit, or open [☰ MENU] top-right for Save Passcodes & Site Nav.',
+    ]
+    return mapHints[step % mapHints.length]
+  }
+  const hints: string[] = []
+  if (!originVisited) {
+    hints.push(
+      'ORIGIN BEACON NEARBY: Click "The Beginning of Time" world (or press [E]) to decode the first story.',
+    )
+  } else if (lockedTitle) {
+    hints.push(
+      `SIGNAL LOCKED: Click "${lockedTitle}" or press [E] to open its story transmission inside your cockpit.`,
+    )
+  }
+  if (gateCharge >= 1) {
+    hints.push(
+      'WARP GATE CHARGED (100%): Follow the waypoint arrow into the glowing portal to unlock the next Act!',
+    )
+  } else {
+    hints.push(
+      `EXPEDITION GOAL: Follow the golden starlight filament — decode ${Math.max(1, remainingSignals)} more signal(s) to charge this Act's Warp Gate.`,
+    )
+  }
+  hints.push(
+    'HELM CONTROLS: Fly with [W A S D], [ARROW KEYS], or drag · Tap [SPACE] for Pulse Scan · Hold [SHIFT] to Boost.',
+  )
+  hints.push(
+    'RETRO MENU: Click [☰ MENU] top-right (or press [ESC]) for your Save Passcode, Settings, and Site Navigation.',
+  )
+  return hints[step % hints.length]
 }
 
 export interface TimelineGestureControllerOptions {
@@ -430,4 +493,58 @@ export function bindTimelineWindowEvents(handlers: {
     window.removeEventListener('keyup', handlers.onKeyUp)
     window.removeEventListener('resize', handlers.onResize)
   }
+}
+
+export function resetShipAndRuntimeAtOrigin(options: {
+  ship: TimelineShipState
+  stageRuntime: TimelineStageRuntime
+  graph: TimelineSpacetimeGraph
+  wipeSavedProgress: boolean
+}): TimelineRealmId[] {
+  const { ship, stageRuntime, graph, wipeSavedProgress } = options
+  if (wipeSavedProgress) {
+    resetStageRuntimeForNewGame(stageRuntime)
+    persistTimelineUnlockedRealms(['primordial-seam'])
+  } else {
+    stageRuntime.enemyBolts = []
+    stageRuntime.shield = stageRuntime.maxShield
+    stageRuntime.activeRealmId = null
+  }
+  if (graph.nodes[0]) {
+    placeShipAtNode(ship, graph, 0, true)
+    ship.pos[0] = graph.nodes[0].worldPos[0] - 180
+    ship.pos[1] = graph.nodes[0].worldPos[1]
+  }
+  return [...stageRuntime.unlockedRealms]
+}
+
+export function restorePasscodeIntoRuntime(options: {
+  ship: TimelineShipState
+  stageRuntime: TimelineStageRuntime
+  graph: TimelineSpacetimeGraph
+  snapshot: TimelineSaveSnapshot
+  tunedIndexes: number[]
+  reloadVisited: () => void
+}): { unlockedRealms: TimelineRealmId[]; targetIndex: number } {
+  const { ship, stageRuntime, graph, snapshot, tunedIndexes, reloadVisited } =
+    options
+  resetStageRuntimeForNewGame(stageRuntime)
+  for (const r of snapshot.unlockedRealms) stageRuntime.unlockedRealms.add(r)
+  for (const idx of tunedIndexes) {
+    creditStageNodeDecoded(stageRuntime, idx, graph, snapshot.currentRealmId)
+  }
+  const unlockedRealms = [...stageRuntime.unlockedRealms]
+  persistTimelineUnlockedRealms(unlockedRealms)
+  persistTimelineVisitedSlugs(snapshot.visitedSlugs)
+  reloadVisited()
+
+  const targetNode =
+    graph.nodes.find(
+      n => n.realmId === snapshot.currentRealmId && !n.isRedacted,
+    ) ?? graph.nodes[0]
+  const targetIndex = targetNode ? targetNode.index : 0
+  if (targetNode) {
+    placeShipAtNode(ship, graph, targetIndex, true)
+  }
+  return { unlockedRealms, targetIndex }
 }

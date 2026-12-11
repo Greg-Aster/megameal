@@ -995,9 +995,16 @@ function drawEdgeWaypoint(
     alpha,
     isWarp,
   } = options
-  const padX = Math.min(72, Math.max(36, stageWidth * 0.08))
-  const padTop = Math.min(76, Math.max(52, stageHeight * 0.12))
-  const padBottom = Math.min(112, Math.max(76, stageHeight * 0.16))
+  const isLandscapeBezel = stageWidth >= stageHeight
+  const padX = isLandscapeBezel
+    ? Math.max(48, Math.round(stageWidth * 0.165))
+    : Math.min(72, Math.max(36, stageWidth * 0.08))
+  const padTop = isLandscapeBezel
+    ? Math.max(58, Math.round(stageHeight * 0.21))
+    : Math.min(76, Math.max(52, stageHeight * 0.12))
+  const padBottom = isLandscapeBezel
+    ? Math.max(84, Math.round(stageHeight * 0.22))
+    : Math.min(112, Math.max(76, stageHeight * 0.16))
 
   if (
     targetX >= padX &&
@@ -1193,13 +1200,13 @@ export function paintStageHudOverlay(
     }
   }
 
-  // 2. Retro 16-bit Act Intro Title Card when entering a new Act
+  // 2. Retro 16-bit Act Intro Title Card when entering a new Act (centered cleanly inside canopy window)
   if (runtime.stageBannerTimer > 0) {
     const alpha = Math.min(1, runtime.stageBannerTimer * 0.9)
-    const boxW = Math.min(stageWidth - 32, 430)
-    const boxH = 58
+    const boxW = Math.min(Math.round(stageWidth * 0.62), 390)
+    const boxH = 56
     const boxX = cx - Math.round(boxW / 2)
-    const boxY = Math.round(stageHeight * 0.18)
+    const boxY = Math.round(stageHeight * 0.29)
 
     ctx.globalAlpha = alpha * 0.9
     ctx.fillStyle = '#050814'

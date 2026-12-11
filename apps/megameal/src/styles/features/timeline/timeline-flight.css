@@ -99,8 +99,8 @@
 
 [data-timeline-shell] .timeline-flight-hud__progress {
   position: absolute;
-  top: 1rem;
-  right: 1rem;
+  top: 3.35rem;
+  right: 0.85rem;
   display: inline-flex;
   align-items: baseline;
   gap: 0.3rem;

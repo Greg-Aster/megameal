@@ -119,6 +119,7 @@ export type TimelineStageRuntime = {
   lastActionPressed: boolean
 
   // Core expedition loop: signal tuning, shards, varied mid-leg encounters & Warp Gate charge
+  unlockedRealms: Set<TimelineRealmId>
   revealedNodes: Set<number>
   tunedNodes: Set<number>
   discoveredEncounters: Set<string>
@@ -411,6 +412,7 @@ export function createTimelineStageRuntime(): TimelineStageRuntime {
     pulseWaveActive: false,
     scanHighlightTimer: 0,
     lastActionPressed: false,
+    unlockedRealms: new Set<TimelineRealmId>(['primordial-seam']),
     revealedNodes: new Set([0]),
     tunedNodes: new Set(),
     discoveredEncounters: new Set(),
@@ -452,6 +454,10 @@ export function createTimelineStageRuntime(): TimelineStageRuntime {
   }
 }
 
+export function requiredSignalsForRealm(corridorLength: number): number {
+  return Math.max(1, Math.min(3, corridorLength))
+}
+
 function updateRealmProgress(
   runtime: TimelineStageRuntime,
   realmId: TimelineRealmId,
@@ -464,8 +470,6 @@ function updateRealmProgress(
   }
   runtime.tunedInRealm = tuned
   runtime.totalInRealm = corridor.length
-  runtime.gateCharge =
-    corridor.length > 0 ? Math.min(1, tuned / corridor.length) : 1
 
   let relicsFound = 0
   let totalRelics = 0
@@ -480,6 +484,65 @@ function updateRealmProgress(
   }
   runtime.relicsInRealm = relicsFound
   runtime.totalRelicsInRealm = totalRelics
+
+  const needed = requiredSignalsForRealm(corridor.length)
+  runtime.gateCharge =
+    corridor.length > 0
+      ? Math.min(1, (tuned + relicsFound * 0.35) / needed)
+      : 1
+
+  if (runtime.gateCharge >= 1) {
+    const forward = graph.portals.find(
+      p => p.fromRealmId === realmId && p.isForward,
+    )
+    if (forward) runtime.unlockedRealms.add(forward.toRealmId)
+  }
+}
+
+export function creditStageNodeDecoded(
+  runtime: TimelineStageRuntime,
+  nodeIndex: number,
+  graph: TimelineSpacetimeGraph,
+  activeRealmId: TimelineRealmId,
+): boolean {
+  const node = graph.nodes[nodeIndex]
+  if (!node || node.isRedacted) return false
+  const newlyTuned = !runtime.tunedNodes.has(nodeIndex)
+  runtime.tunedNodes.add(nodeIndex)
+  runtime.revealedNodes.add(nodeIndex)
+  runtime.lastTunedNodeIndex = nodeIndex
+  runtime.tuneBeamTimer = 1.15
+  runtime.tuneRingOrigin = [node.worldPos[0], node.worldPos[1]]
+  runtime.tuneRingRadius = 40
+  updateRealmProgress(runtime, node.realmId, graph)
+  if (activeRealmId !== node.realmId) {
+    updateRealmProgress(runtime, activeRealmId, graph)
+  }
+  return newlyTuned
+}
+
+export function resetStageRuntimeForNewGame(runtime: TimelineStageRuntime) {
+  runtime.unlockedRealms.clear()
+  runtime.unlockedRealms.add('primordial-seam')
+  runtime.revealedNodes.clear()
+  runtime.revealedNodes.add(0)
+  runtime.tunedNodes.clear()
+  runtime.discoveredEncounters.clear()
+  runtime.lastTunedNodeIndex = null
+  runtime.tuneBeamTimer = 0
+  runtime.enemyBolts = []
+  runtime.shardBursts = []
+  runtime.shardStreak = 0
+  runtime.shardSurgeTimer = 0
+  runtime.shield = runtime.maxShield
+  runtime.shieldHitFlash = 0
+  runtime.shieldInvulnTimer = 0
+  runtime.speedBoostTimer = 0
+  runtime.speedMultiplier = 1
+  runtime.gateCharge = 0
+  runtime.tunedInRealm = 0
+  runtime.relicsInRealm = 0
+  runtime.activeRealmId = null
 }
 
 function lockSignalNode(

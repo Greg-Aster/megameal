@@ -26,6 +26,8 @@ export let boostDisabled = false
 export let actionActive = false
 export let timelineDockStyle = ''
 export let cameraPanStep = 0.2
+export let idleHint = ''
+export let canReadLocked = false
 
 const dispatch = createEventDispatcher<{
   pan: { x: number; y: number }
@@ -39,6 +41,7 @@ const dispatch = createEventDispatcher<{
   viewmode: TimelineViewMode
   autopilottoggle: undefined
   boosttoggle: undefined
+  openstory: undefined
 }>()
 
 let actionPointerId: number | null = null
@@ -101,6 +104,16 @@ function handleActionClick(event: MouseEvent) {
   data-timeline-dock
   data-timeline-interactive
 >
+  {#if idleHint}
+    <div
+      class="rounded border border-amber-300/35 bg-amber-950/55 px-2.5 py-1 text-center font-mono text-[0.6rem] font-bold tracking-[0.06em] text-amber-100"
+      role="status"
+      aria-live="polite"
+      data-timeline-idle-hint
+    >
+      💡 {idleHint}
+    </div>
+  {/if}
   <div class="hidden min-w-0 grid-cols-[minmax(9rem,1fr)_auto] items-center gap-2 text-left font-mono uppercase tracking-[0.12em] text-slate-50 md:grid md:gap-3 md:tracking-[0.14em]">
     <div class="grid min-w-0 flex-1 gap-0.5">
       <div class="truncate text-[0.68rem] font-extrabold text-cyan-200">
@@ -124,6 +137,18 @@ function handleActionClick(event: MouseEvent) {
         on:orbit={(event) => dispatch('orbit', event.detail)}
         on:reset={() => dispatch('reset')}
       />
+      {#if canReadLocked}
+        <button
+          type="button"
+          class={`${actionButtonBase} border-emerald-300/60 bg-emerald-950/75 text-emerald-100 hover:border-emerald-200 hover:bg-emerald-900/80`}
+          title="Decode locked world transmission (E)"
+          data-timeline-interactive
+          data-timeline-read-action
+          on:click={() => dispatch('openstory')}
+        >
+          DECODE [E]
+        </button>
+      {/if}
       {#if !isMapMode}
         <button
           type="button"

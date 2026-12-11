@@ -10,8 +10,16 @@ export let selectedScreen: TimelinePortalEvent | null = null
 export let selectedScreenView: TimelineCarouselScreen | null = null
 export let selectedCardStyle = ''
 export let selectedStatusStyle = ''
+export let openInModal = false
 
 const dispatch = createEventDispatcher<{ open: undefined }>()
+
+function handleRecordClick(event: MouseEvent) {
+  if (openInModal && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+    event.preventDefault()
+  }
+  dispatch('open')
+}
 
 function cssUrl(value = '') {
   return `url("${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}")`
@@ -42,7 +50,7 @@ $: selectedBackgroundStyle = selectedScreenView?.stillSrc
     </div>
     {#if selectedHref}
       <div class="timeline-selected-record__affordance" aria-hidden="true">
-        <span>Open record</span>
+        <span>{openInModal ? 'Decode transmission [E]' : 'Open record'}</span>
         <span class="timeline-selected-record__affordance-icon">&gt;</span>
       </div>
     {/if}
@@ -65,7 +73,7 @@ $: selectedBackgroundStyle = selectedScreenView?.stillSrc
       data-timeline-interactive
       data-sfx-hover="portal-hover"
       data-sfx-click="portal-activate"
-      on:click={() => dispatch('open')}
+      on:click={handleRecordClick}
     >
       {@render selectedRecordContent()}
     </a>

@@ -69,6 +69,7 @@ export function createShipCockpitHandlers(options: {
   getMaxWheel: () => number
   getSelectedIndex: () => number
   getIsBoosting: () => boolean
+  getUnlockedRealms?: () => ReadonlySet<TimelineRealmId>
   startMedia: () => void
   pauseAutopilotPreserveBoost: () => void
   onActionChange: (active: boolean) => void
@@ -115,6 +116,12 @@ export function createShipCockpitHandlers(options: {
       options.onRealmChange(options.ship.currentRealmId)
     },
     selectStage(realmId: TimelineRealmId) {
+      const unlocked = options.getUnlockedRealms?.()
+      if (unlocked && !unlocked.has(realmId)) {
+        options.ship.statusBanner = 'SECTOR LOCKED — CHARGE CURRENT WARP GATE TO UNLOCK'
+        options.ship.statusBannerTimer = 2.6
+        return
+      }
       const graph = options.getGraph()
       const firstNode = graph.nodes.find(n => n.realmId === realmId && !n.isRedacted)
       if (!firstNode) return
@@ -413,6 +420,7 @@ export function stepDeepSpaceEnvironment(
   animationTime: number,
   delta: number,
   autopilotActive = false,
+  stageRuntime?: TimelineStageRuntime,
 ) {
   ship.cameraShake = Math.max(0, ship.cameraShake - delta * 3.2)
   ship.statusBannerTimer = Math.max(0, ship.statusBannerTimer - delta)
@@ -467,11 +475,30 @@ export function stepDeepSpaceEnvironment(
       const dy = ship.pos[1] - portal.pos[1]
       const dz = ship.pos[2] - portal.pos[2]
       if (dx * dx + dy * dy + dz * dz < 250 * 250) {
+        if (
+          portal.isForward &&
+          stageRuntime &&
+          stageRuntime.gateCharge < 1 &&
+          !stageRuntime.unlockedRealms.has(portal.toRealmId)
+        ) {
+          const dist = Math.max(1, Math.hypot(dx, dy))
+          ship.pos[0] = portal.pos[0] + (dx / dist) * 285
+          ship.pos[1] = portal.pos[1] + (dy / dist) * 285
+          ship.vel[0] = (dx / dist) * 220
+          ship.vel[1] = (dy / dist) * 220
+          ship.cameraShake = Math.max(ship.cameraShake, 0.2)
+          ship.statusBanner = `WARP GATE LOCKED (${Math.round(stageRuntime.gateCharge * 100)}%) — DECODE WORLDS TO UNLOCK`
+          ship.statusBannerTimer = 2.8
+          break
+        }
+        if (stageRuntime) {
+          stageRuntime.unlockedRealms.add(portal.toRealmId)
+        }
         ship.lastPortalJumpAt = animationTime
         placeShipAtNode(ship, graph, portal.targetNodeIndex, true)
         ship.retrocausalJumpFlash = 1
         const destRealm = TIMELINE_REALMS[portal.toRealmId]
-        ship.statusBanner = `WARP ZONE → ${destRealm.name.toUpperCase()} (${destRealm.physics.label})`
+        ship.statusBanner = `ACT UNLOCKED → ${destRealm.name.toUpperCase()} (${destRealm.physics.label})`
         ship.statusBannerTimer = 3.4
         break
       }

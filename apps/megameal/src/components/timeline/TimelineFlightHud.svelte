@@ -59,9 +59,9 @@ $: lockStyle = lockPosition
     <i></i><i></i><i></i><i></i>
     {#if lockEvent && lockScreen}
       <div class="timeline-flight-hud__lock-label">
-        <span>{lockIsVisited ? 'Record accessed' : 'Signal acquired'}</span>
-        <strong>{formatTimelineYear(lockEvent.year)}</strong>
-        <small>{lockScreen.eraKey.replaceAll('-', ' ')}</small>
+        <span>{lockIsVisited ? '✓ Decoded · Click / [E]' : '► Click / [E] to Decode'}</span>
+        <strong>{lockEvent.title}</strong>
+        <small>{formatTimelineYear(lockEvent.year)} · {lockScreen.eraKey.replaceAll('-', ' ')}</small>
       </div>
     {/if}
   </div>
