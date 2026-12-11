@@ -50,8 +50,8 @@ export type TimelineShipState = {
   initialized: boolean
 }
 
-const CRUISE_SPEED_2D = 430
-const BOOST_SPEED_2D = 980
+const CRUISE_SPEED_2D = 680
+const BOOST_SPEED_2D = 1520
 const CRUISE_SPEED_VORTEX_Z = 480
 const BOOST_SPEED_VORTEX_Z = 1120
 const VORTEX_STRAFE_SPEED = 420
@@ -313,8 +313,11 @@ export function placeShipAtNode(
       node.worldPos[2] + (withStandOff ? 520 : 280),
     ]
   } else {
+    const standOffX = withStandOff
+      ? Math.max(240, Math.round(node.displayRadius * 0.96 + 45))
+      : 0
     ship.pos = [
-      node.worldPos[0] - (withStandOff ? 340 : 0),
+      node.worldPos[0] - standOffX,
       node.worldPos[1],
       0,
     ]
@@ -739,7 +742,7 @@ export function stepTimelineShipFlight(options: {
               runtime: stageRuntime,
             })
             const cap =
-              (control.boosting ? 1280 : 820) * speedPowerMult * pilot.speedScale
+              (control.boosting ? 1820 : 1180) * speedPowerMult * pilot.speedScale
             const desiredSpeed = clamp(pdist * 1.35, 190, cap)
             const ease = 1 - Math.exp(-delta * 4.2)
             ship.vel[0] += (pilot.dirX * desiredSpeed - ship.vel[0]) * ease
@@ -796,7 +799,7 @@ export function stepTimelineShipFlight(options: {
               runtime: stageRuntime,
             })
             const cap =
-              (control.boosting ? 1280 : 780) * speedPowerMult * pilot.speedScale
+              (control.boosting ? 1780 : 1120) * speedPowerMult * pilot.speedScale
             const desiredSpeed = clamp(dist * 1.35, 140, cap)
             const tx = pilot.dirX * desiredSpeed
             const ty = pilot.dirY * desiredSpeed

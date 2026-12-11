@@ -165,7 +165,9 @@ for (const [label, source] of [
   ['timelineLevelRenderer.ts', levelRenderer],
   ['timelineEraMedia.ts', eraMedia],
   ['TimelineGameMenu.svelte', gameMenu],
-  ['TimelineStoryWindow.svelte', storyWindow],
+    ['TimelineStoryWindow.svelte', storyWindow],
+  ['timelineWarpIntro.ts', readSource('src/components/timeline/timelineWarpIntro.ts')],
+  ['timelineMultiverseModes.ts', readSource('src/components/timeline/timelineMultiverseModes.ts')],
 ]) {
   if (source.includes('@threlte/core') || source.includes("from 'three'")) {
     failures.push(`${label} must not import Threlte or Three.js`)
@@ -187,7 +189,8 @@ if (
   !sceneRenderer.includes('paintPostBigBangGalaxyLife') ||
   !scene.includes('paintPostBigBangGalaxyLife') ||
   !carousel.includes('data-timeline-cockpit-bezel') ||
-  !gameChromeStyles.includes('/assets/sprites/timeline/cockpit-frame-snes.webp')
+  !gameChromeStyles.includes('/assets/sprites/timeline/cockpit-frame-snes.webp') ||
+  !gameChromeStyles.includes('/assets/sprites/timeline/map-frame-snes.webp')
 ) {
   failures.push('timeline must maintain its gated spacetime graph, free-turning ship flight, lo-fi Big Bang background video, and era-reactive background media')
 }

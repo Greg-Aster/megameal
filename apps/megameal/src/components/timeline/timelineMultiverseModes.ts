@@ -1,0 +1,1521 @@
+import type { TimelineCarouselScreen } from './timelinePortalCarouselModel'
+import type { ShipControlInput, TimelineShipState } from './timelineShipFlight'
+import {
+  TIMELINE_BRANCH_COLORS,
+  TIMELINE_REALMS,
+  type TimelineBodyType,
+  type TimelineSpacetimeGraph,
+  type TimelineSpacetimeNode,
+} from './timelineSpacetimeGraph'
+import {
+  type TimelineAnimatedSpriteId,
+  type TimelineChrBank,
+  resolveNodeAnimatedSpriteId,
+} from './timelineStarChr'
+
+export type TimelineGameplayPerspective =
+  | 'space-corridor'
+  | 'planet-horizon'
+  | 'metroid-shaft'
+  | 'cockpit-racer'
+
+export type TimelineCutsceneKind = 'orbital-descent' | 'warp-engage' | 'ascent-orbit'
+
+export type PlanetStageObstacle = {
+  id: string
+  x: number
+  y: number
+  z: number
+  radius: number
+  kind: 'planetoid' | 'leviathan' | 'tentacle' | 'ledge' | 'citadel-ruin' | 'shard'
+  spriteId: TimelineAnimatedSpriteId
+  phase: number
+  driftSpeed: number
+  collected?: boolean
+  stunTimer?: number
+}
+
+export type PlanetDescentMission = {
+  nodeIndex: number
+  nodeId: string
+  title: string
+  bodyType: TimelineBodyType
+  mode: 'planet-horizon' | 'metroid-shaft' | 'cockpit-racer'
+  accentColor: string
+  skyTopColor: string
+  skyHorizonColor: string
+  groundColor: string
+  planetSpriteId: TimelineAnimatedSpriteId
+  /** Player ship local coordinates inside the mission stage */
+  px: number
+  py: number
+  pz: number
+  vx: number
+  vy: number
+  vz: number
+  facingRight: boolean
+  /** Mission target core / archive chamber coordinates */
+  goalX: number
+  goalY: number
+  goalZ: number
+  stageLength: number
+  shaftDepth: number
+  shaftHalfWidth: number
+  progress: number
+  beaconReached: boolean
+  sauceCollected: number
+  obstacles: PlanetStageObstacle[]
+}
+
+export type TimelineMultiverseState = {
+  perspective: TimelineGameplayPerspective
+  cutscene: {
+    active: boolean
+    kind: TimelineCutsceneKind
+    elapsed: number
+    duration: number
+    title: string
+    subtitle: string
+    accentColor: string
+    targetMode: TimelineGameplayPerspective
+    targetNodeIndex: number
+  } | null
+  mission: PlanetDescentMission | null
+  /** 4X Conquest state */
+  quantumSauce: number
+  outpostNodeIndexes: Set<number>
+  conqueredCount: number
+  voidCorruptionPct: number
+  statusToast: string
+  statusToastTimer: number
+}
+
+const OUTPOST_STORAGE_KEY = 'megameal:timeline:4x-outposts:v1'
+const SAUCE_STORAGE_KEY = 'megameal:timeline:4x-sauce:v1'
+
+function clampVal(v: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, v))
+}
+
+function hashSeed(str: string): number {
+  let h = 2166136261
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+export function createMultiverseState(): TimelineMultiverseState {
+  let savedOutposts: number[] = []
+  let savedSauce = 15
+  if (typeof window !== 'undefined') {
+    try {
+      const rawO = window.localStorage.getItem(OUTPOST_STORAGE_KEY)
+      if (rawO) {
+        const parsed = JSON.parse(rawO)
+        if (Array.isArray(parsed)) {
+          savedOutposts = parsed.filter((n): n is number => typeof n === 'number')
+        }
+      }
+      const rawS = window.localStorage.getItem(SAUCE_STORAGE_KEY)
+      if (rawS && Number.isFinite(Number(rawS))) {
+        savedSauce = Math.max(0, Math.round(Number(rawS)))
+      }
+    } catch {}
+  }
+  return {
+    perspective: 'space-corridor',
+    cutscene: null,
+    mission: null,
+    quantumSauce: savedSauce,
+    outpostNodeIndexes: new Set(savedOutposts),
+    conqueredCount: 0,
+    voidCorruptionPct: 68,
+    statusToast: '',
+    statusToastTimer: 0,
+  }
+}
+
+export function persistMultiverse4xState(state: TimelineMultiverseState) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(
+      OUTPOST_STORAGE_KEY,
+      JSON.stringify([...state.outpostNodeIndexes]),
+    )
+    window.localStorage.setItem(SAUCE_STORAGE_KEY, String(state.quantumSauce))
+  } catch {}
+}
+
+export function grantQuantumSauce(state: TimelineMultiverseState, amount: number) {
+  state.quantumSauce = Math.min(999, Math.max(0, state.quantumSauce + amount))
+  persistMultiverse4xState(state)
+}
+
+export function deploy4xRelayOutpost(
+  state: TimelineMultiverseState,
+  nodeIndex: number,
+  graph: TimelineSpacetimeGraph,
+  visitedSlugs: ReadonlySet<string>,
+): { ok: boolean; message: string } {
+  const node = graph.nodes[nodeIndex]
+  if (!node || node.isRedacted) {
+    return { ok: false, message: 'CANNOT ANCHOR RELAY ON PRUNED VOID ANOMALY' }
+  }
+  if (state.outpostNodeIndexes.has(nodeIndex)) {
+    return { ok: false, message: `RELAY CITADEL ALREADY ACTIVE AT ${node.title.toUpperCase()}` }
+  }
+  if (!visitedSlugs.has(node.id)) {
+    return { ok: false, message: 'DESCEND & CLAIM WORLD ARCHIVE BEFORE BUILDING OUTPOST' }
+  }
+  const cost = 10
+  if (state.quantumSauce < cost) {
+    return {
+      ok: false,
+      message: `NEED ${cost} QUANTUM SAUCE (${state.quantumSauce}/${cost}) — HARVEST SHARDS IN DESCENT RUNS`,
+    }
+  }
+  state.quantumSauce -= cost
+  state.outpostNodeIndexes.add(nodeIndex)
+  persistMultiverse4xState(state)
+  state.statusToast = `4X RELAY CITADEL BUILT ON ${node.title.toUpperCase()} · VOID HUNGER PUSHED BACK!`
+  state.statusToastTimer = 3.4
+  return { ok: true, message: state.statusToast }
+}
+
+/**
+ * Picks the signature genre/perspective stage for a world so visiting planets, caverns,
+ * and singularities shatters flat 2D repetition with extreme gameplay variety!
+ */
+export function selectWorldMissionMode(
+  node: TimelineSpacetimeNode,
+): 'planet-horizon' | 'metroid-shaft' | 'cockpit-racer' {
+  if (
+    node.bodyType === 'black-hole' ||
+    node.bodyType === 'singularity' ||
+    node.bodyType === 'nebula' ||
+    node.bodyType === 'spiral-rift'
+  ) {
+    return 'cockpit-racer'
+  }
+  const slug = node.id.toLowerCase()
+  if (
+    node.bodyType === 'citadel' ||
+    node.bodyType === 'derelict' ||
+    node.bodyType === 'redacted' ||
+    slug.includes('canteen') ||
+    slug.includes('awakening') ||
+    slug.includes('metadata') ||
+    slug.includes('quarry') ||
+    slug.includes('spork') ||
+    node.index % 3 === 1
+  ) {
+    return 'metroid-shaft'
+  }
+  return 'planet-horizon'
+}
+
+export function buildPlanetDescentMission(
+  node: TimelineSpacetimeNode,
+  forcedMode?: 'planet-horizon' | 'metroid-shaft' | 'cockpit-racer',
+): PlanetDescentMission {
+  const mode = forcedMode ?? selectWorldMissionMode(node)
+  const accentColor = TIMELINE_BRANCH_COLORS[node.branchId] ?? '#67e8f9'
+  const planetSpriteId = resolveNodeAnimatedSpriteId(node)
+  let seed = hashSeed(`${node.id}:${mode}`)
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+
+  // Palette per planet sprite / branch
+  let skyTopColor = '#040714'
+  let skyHorizonColor = '#1e3a5f'
+  let groundColor = '#0f172a'
+  if (
+    planetSpriteId === 'planet-storm' ||
+    planetSpriteId === 'planet-volcanic' ||
+    node.branchId === 'quarnivor'
+  ) {
+    skyTopColor = '#14040a'
+    skyHorizonColor = '#7f1d1d'
+    groundColor = '#3b0712'
+  } else if (
+    planetSpriteId === 'planet-ringed' ||
+    planetSpriteId === 'planet-canyon' ||
+    node.branchId === 'corporate'
+  ) {
+    skyTopColor = '#120d04'
+    skyHorizonColor = '#78350f'
+    groundColor = '#361a06'
+  } else if (
+    node.branchId === 'singularity' ||
+    mode === 'cockpit-racer'
+  ) {
+    skyTopColor = '#090316'
+    skyHorizonColor = '#581c87'
+    groundColor = '#1e0836'
+  } else if (planetSpriteId === 'planet-ice') {
+    skyTopColor = '#03111f'
+    skyHorizonColor = '#0e7490'
+    groundColor = '#083344'
+  }
+
+  const obstacles: PlanetStageObstacle[] = []
+  const asteroidPool: readonly TimelineAnimatedSpriteId[] = [
+    'asteroid-crater',
+    'asteroid-magma',
+    'asteroid-sponge',
+    'asteroid-crystal',
+    'asteroid-comet',
+  ]
+  const horrorPool: readonly TimelineAnimatedSpriteId[] = [
+    'horror-worm',
+    'horror-manta',
+    'horror-eye-ring',
+    'horror-jellyfish',
+    'horror-dreadnought',
+    'landmark-void-manta',
+  ]
+
+  if (mode === 'metroid-shaft') {
+    // Metroid/Zebes-style vertical subterranean planetoid shaft! Plunge 3,600m down through alternating cavern ledges & colossal burrowers!
+    const shaftDepth = 3600
+    const shaftHalfWidth = 380
+    for (let i = 0; i < 16; i++) {
+      const depthY = -60 - i * 215
+      const side = i % 2 === 0 ? -1 : 1
+      // Alternating rocky Brioche/Obsidian cavern shelf extending from left or right wall
+      obstacles.push({
+        id: `ledge-${i}`,
+        x: side * (shaftHalfWidth * 0.46),
+        y: depthY,
+        z: 0,
+        radius: 135 + rand() * 38,
+        kind: 'ledge',
+        spriteId: asteroidPool[i % asteroidPool.length],
+        phase: rand() * Math.PI * 2,
+        driftSpeed: 0,
+      })
+      // Quantum Sauce collectible on opposite gap
+      obstacles.push({
+        id: `shaft-shard-${i}`,
+        x: -side * (115 + rand() * 110),
+        y: depthY - 55,
+        z: 0,
+        radius: 26,
+        kind: 'shard',
+        spriteId: 'asteroid-crystal',
+        phase: i * 0.8,
+        driftSpeed: 0,
+      })
+      if (i % 2 === 0) {
+        // Patrol cosmic cavern horror / giant planetoid core creature!
+        obstacles.push({
+          id: `shaft-horror-${i}`,
+          x: (rand() - 0.5) * 220,
+          y: depthY - 95,
+          z: 0,
+          radius: i % 4 === 0 ? 118 : 76,
+          kind: 'leviathan',
+          spriteId: horrorPool[(i + node.index) % horrorPool.length],
+          phase: rand() * Math.PI * 2,
+          driftSpeed: 95 + rand() * 75,
+        })
+      }
+    }
+    return {
+      nodeIndex: node.index,
+      nodeId: node.id,
+      title: node.title,
+      bodyType: node.bodyType,
+      mode,
+      accentColor,
+      skyTopColor,
+      skyHorizonColor,
+      groundColor,
+      planetSpriteId,
+      px: 0,
+      py: 120,
+      pz: 0,
+      vx: 0,
+      vy: -90,
+      vz: 0,
+      facingRight: true,
+      goalX: 0,
+      goalY: -shaftDepth,
+      goalZ: 0,
+      stageLength: shaftDepth,
+      shaftDepth,
+      shaftHalfWidth,
+      progress: 0,
+      beaconReached: false,
+      sauceCollected: 0,
+      obstacles,
+    }
+  }
+
+  if (mode === 'cockpit-racer') {
+    // 1st-Person Cockpit Singularity / Maelstrom Trench Racer! Weave through ginormous incoming rogue planetoids & leviathan jaws!
+    const runDepth = 5400
+    for (let i = 0; i < 26; i++) {
+      const z = 420 + i * 195
+      const isGinormousPlanetoid = i % 4 === 0
+      const isLeviathan = i % 5 === 2
+      obstacles.push({
+        id: `racer-obs-${i}`,
+        x: (rand() - 0.5) * (isGinormousPlanetoid ? 860 : 640),
+        y: (rand() - 0.5) * (isGinormousPlanetoid ? 520 : 390),
+        z,
+        radius: isGinormousPlanetoid
+          ? 210 + rand() * 130
+          : isLeviathan
+            ? 145 + rand() * 75
+            : 58 + rand() * 64,
+        kind: isLeviathan ? 'leviathan' : 'planetoid',
+        spriteId: isLeviathan
+          ? horrorPool[(i + node.index) % horrorPool.length]
+          : isGinormousPlanetoid
+            ? 'planet-volcanic'
+            : asteroidPool[i % asteroidPool.length],
+        phase: rand() * Math.PI * 2,
+        driftSpeed: isLeviathan ? 120 : 35,
+      })
+      if (i % 2 === 0) {
+        obstacles.push({
+          id: `racer-shard-${i}`,
+          x: (rand() - 0.5) * 340,
+          y: (rand() - 0.5) * 240,
+          z: z + 95,
+          radius: 42,
+          kind: 'shard',
+          spriteId: 'asteroid-crystal',
+          phase: i * 0.7,
+          driftSpeed: 0,
+        })
+      }
+    }
+    return {
+      nodeIndex: node.index,
+      nodeId: node.id,
+      title: node.title,
+      bodyType: node.bodyType,
+      mode,
+      accentColor,
+      skyTopColor,
+      skyHorizonColor,
+      groundColor,
+      planetSpriteId,
+      px: 0,
+      py: 0,
+      pz: 0,
+      vx: 0,
+      vy: 0,
+      vz: 680,
+      facingRight: true,
+      goalX: 0,
+      goalY: 0,
+      goalZ: runDepth,
+      stageLength: runDepth,
+      shaftDepth: 0,
+      shaftHalfWidth: 520,
+      progress: 0,
+      beaconReached: false,
+      sauceCollected: 0,
+      obstacles,
+    }
+  }
+
+  // 'planet-horizon': Atmospheric Low-Orbit Skim! Curved planet fills the entire lower horizon while ginormous moonlet planetoids & colossal horizon tentacles tower over your 24px ship!
+  const stageLength = 4200
+  for (let i = 0; i < 16; i++) {
+    const wx = 380 + i * 240
+    const roll = i % 4
+    if (roll === 0) {
+      // Ginormous rogue moonlet / planetoid hanging in low planetary orbit!
+      obstacles.push({
+        id: `orb-planetoid-${i}`,
+        x: wx,
+        y: 80 + rand() * 210,
+        z: 0,
+        radius: 140 + rand() * 110,
+        kind: 'planetoid',
+        spriteId: i % 8 === 0 ? 'planet-canyon' : asteroidPool[i % asteroidPool.length],
+        phase: rand() * Math.PI * 2,
+        driftSpeed: 18,
+      })
+    } else if (roll === 2) {
+      // Colossal cosmic-horror tentacle / leviathan breaching up out of the planet's cloud deck below!
+      obstacles.push({
+        id: `orb-tentacle-${i}`,
+        x: wx,
+        y: -155 + rand() * 55,
+        z: 0,
+        radius: 155 + rand() * 85,
+        kind: 'tentacle',
+        spriteId: i % 2 === 0 ? 'landmark-ouroboros' : horrorPool[i % horrorPool.length],
+        phase: rand() * Math.PI * 2,
+        driftSpeed: 55,
+      })
+    } else {
+      // Drifting asteroid & ruined diner-citadel debris
+      obstacles.push({
+        id: `orb-rock-${i}`,
+        x: wx,
+        y: (rand() - 0.35) * 320,
+        z: 0,
+        radius: roll === 1 ? 22 + rand() * 26 : 65 + rand() * 45,
+        kind: roll === 3 ? 'citadel-ruin' : 'planetoid',
+        spriteId:
+          roll === 3
+            ? 'derelict-gantry'
+            : asteroidPool[(i + 2) % asteroidPool.length],
+        phase: rand() * Math.PI * 2,
+        driftSpeed: 28,
+      })
+    }
+    obstacles.push({
+      id: `orb-shard-${i}`,
+      x: wx + 95,
+      y: (rand() - 0.3) * 240,
+      z: 0,
+      radius: 26,
+      kind: 'shard',
+      spriteId: 'asteroid-crystal',
+      phase: i * 0.9,
+      driftSpeed: 0,
+    })
+  }
+
+  return {
+    nodeIndex: node.index,
+    nodeId: node.id,
+    title: node.title,
+    bodyType: node.bodyType,
+    mode,
+    accentColor,
+    skyTopColor,
+    skyHorizonColor,
+    groundColor,
+    planetSpriteId,
+    px: 0,
+    py: 40,
+    pz: 0,
+    vx: 220,
+    vy: 0,
+    vz: 0,
+    facingRight: true,
+    goalX: stageLength,
+    goalY: 15,
+    goalZ: 0,
+    stageLength,
+    shaftDepth: 0,
+    shaftHalfWidth: 360,
+    progress: 0,
+    beaconReached: false,
+    sauceCollected: 0,
+    obstacles,
+  }
+}
+
+export function launchNodePerspectiveDescent(
+  state: TimelineMultiverseState,
+  node: TimelineSpacetimeNode,
+  forcedMode?: 'planet-horizon' | 'metroid-shaft' | 'cockpit-racer',
+) {
+  const mission = buildPlanetDescentMission(node, forcedMode)
+  const modeLabel =
+    mission.mode === 'metroid-shaft'
+      ? 'SUBTERRANEAN CAVERN SHAFT · VERTICAL DESCENT'
+      : mission.mode === 'cockpit-racer'
+        ? '1ST-PERSON COCKPIT TRENCH · SINGULARITY RUN'
+        : 'ATMOSPHERIC ORBITAL SKIM · PLANET HORIZON'
+  state.mission = mission
+  state.cutscene = {
+    active: true,
+    kind: mission.mode === 'cockpit-racer' ? 'warp-engage' : 'orbital-descent',
+    elapsed: 0,
+    duration: 1.55,
+    title: `ENTERING ${node.title.toUpperCase()}`,
+    subtitle: modeLabel,
+    accentColor: mission.accentColor,
+    targetMode: mission.mode,
+    targetNodeIndex: node.index,
+  }
+}
+
+export function returnToSpaceOverworld(state: TimelineMultiverseState) {
+  if (state.perspective === 'space-corridor' && !state.cutscene) return
+  state.cutscene = {
+    active: true,
+    kind: 'ascent-orbit',
+    elapsed: 0,
+    duration: 0.95,
+    title: 'ASCENDING TO 4X SECTOR CHART',
+    subtitle: 'ORBITAL VELOCITY ACHIEVED · STAR MAP ENGAGED',
+    accentColor: '#67e8f9',
+    targetMode: 'space-corridor',
+    targetNodeIndex: state.mission?.nodeIndex ?? 0,
+  }
+}
+
+export function triggerMissionPulseWave(state: TimelineMultiverseState) {
+  const m = state.mission
+  if (!m) return
+  for (const obs of m.obstacles) {
+    if (obs.kind === 'shard' && !obs.collected) {
+      const d =
+        m.mode === 'cockpit-racer'
+          ? Math.hypot(obs.x - m.px, obs.y - m.py, obs.z - m.pz)
+          : Math.hypot(obs.x - m.px, obs.y - m.py)
+      if (d < 340) {
+        obs.collected = true
+        m.sauceCollected += 2
+        grantQuantumSauce(state, 2)
+      }
+    } else if (obs.kind === 'leviathan' || obs.kind === 'tentacle') {
+      const d =
+        m.mode === 'cockpit-racer'
+          ? Math.hypot(obs.x - m.px, obs.y - m.py, obs.z - m.pz)
+          : Math.hypot(obs.x - m.px, obs.y - m.py)
+      if (d < 460) {
+        obs.stunTimer = 3.0
+      }
+    }
+  }
+  state.statusToast = 'PULSE SHOCKWAVE · CAVERN HORRORS STUNNED!'
+  state.statusToastTimer = 1.6
+}
+
+export function stepMultiverseModes(options: {
+  state: TimelineMultiverseState
+  control: ShipControlInput
+  ship: TimelineShipState
+  graph: TimelineSpacetimeGraph
+  visitedSlugs: ReadonlySet<string>
+  autopilotActive: boolean
+  animationTime: number
+  delta: number
+  onBeaconDecoded: (nodeIndex: number) => void
+}) {
+  const {
+    state,
+    control,
+    graph,
+    visitedSlugs,
+    autopilotActive,
+    animationTime,
+    delta,
+    onBeaconDecoded,
+  } = options
+
+  state.statusToastTimer = Math.max(0, state.statusToastTimer - delta)
+
+  // Update 4X conquest & Void Hunger corruption balance
+  const totalPub = Math.max(1, graph.publishedCount)
+  state.conqueredCount = visitedSlugs.size
+  const outpostBonus = state.outpostNodeIndexes.size * 5
+  state.voidCorruptionPct = clampVal(
+    Math.round(82 - (state.conqueredCount / totalPub) * 62 - outpostBonus),
+    4,
+    96,
+  )
+
+  // Step active cinematic descent / warp transition cutscene
+  if (state.cutscene?.active) {
+    state.cutscene.elapsed += delta
+    if (state.cutscene.elapsed >= state.cutscene.duration) {
+      const nextMode = state.cutscene.targetMode
+      state.perspective = nextMode
+      if (nextMode === 'space-corridor') {
+        state.mission = null
+      }
+      state.cutscene = null
+    }
+    return
+  }
+
+  const m = state.mission
+  if (!m || state.perspective === 'space-corridor') return
+
+  const boostMult = control.boosting ? 1.75 : 1
+
+  if (m.mode === 'cockpit-racer') {
+    // 1st-Person Cockpit Racer physics: high-speed forward Z rush + crisp banking X/Y strafe!
+    const targetVz = (control.braking ? 340 : 860) * boostMult
+    const strafeSpeed = 520 * (control.boosting ? 1.3 : 1)
+    const steerX = autopilotActive
+      ? Math.sin(animationTime * 1.4) * 0.55
+      : control.steerX
+    const steerY = autopilotActive
+      ? Math.cos(animationTime * 1.1) * 0.45
+      : control.steerY
+    const ease = 1 - Math.exp(-delta * 6.0)
+    m.vx += (steerX * strafeSpeed - m.vx) * ease
+    m.vy += (steerY * strafeSpeed - m.vy) * ease
+    m.vz += (targetVz - m.vz) * ease
+    m.px = clampVal(m.px + m.vx * delta, -460, 460)
+    m.py = clampVal(m.py + m.vy * delta, -300, 300)
+    m.pz += m.vz * delta
+    m.progress = clampVal(m.pz / Math.max(1, m.goalZ), 0, 1)
+
+    for (const obs of m.obstacles) {
+      if (obs.stunTimer && obs.stunTimer > 0) obs.stunTimer = Math.max(0, obs.stunTimer - delta)
+      const dz = obs.z - m.pz
+      if (Math.abs(dz) > 75) continue
+      const ox =
+        obs.x +
+        (obs.kind === 'leviathan' && !(obs.stunTimer && obs.stunTimer > 0)
+          ? Math.sin(animationTime * 1.6 + obs.phase) * 90
+          : 0)
+      const oy =
+        obs.y +
+        (obs.kind === 'leviathan' && !(obs.stunTimer && obs.stunTimer > 0)
+          ? Math.cos(animationTime * 1.3 + obs.phase) * 65
+          : 0)
+      const distXY = Math.hypot(ox - m.px, oy - m.py)
+      if (obs.kind === 'shard' && !obs.collected && distXY < 95) {
+        obs.collected = true
+        m.sauceCollected += 3
+        grantQuantumSauce(state, 3)
+      } else if (obs.kind !== 'shard' && distXY < obs.radius * 0.62) {
+        // Glancing deflection off ginormous planetoid / cosmic horror
+        const nx = distXY > 1 ? (m.px - ox) / distXY : 1
+        const ny = distXY > 1 ? (m.py - oy) / distXY : 0
+        m.vx = nx * 360
+        m.vy = ny * 360
+        m.vz = Math.max(260, m.vz * 0.65)
+        options.ship.cameraShake = Math.max(options.ship.cameraShake, 0.45)
+      }
+    }
+
+    if (!m.beaconReached && m.pz >= m.goalZ) {
+      m.beaconReached = true
+      grantQuantumSauce(state, 8)
+      state.statusToast = `SINGULARITY CORE CONQUERED (+8 SAUCE) · OPENING ARCHIVE!`
+      state.statusToastTimer = 3.2
+      onBeaconDecoded(m.nodeIndex)
+    }
+    return
+  }
+
+  if (m.mode === 'metroid-shaft') {
+    // Metroid-style Vertical Cavern Shaft: descend & climb freely with gravity-assisted thruster physics!
+    const maxVx = 420 * boostMult
+    const maxVy = 480 * boostMult
+    const sx = autopilotActive ? Math.sin(animationTime * 1.5) * 0.7 : control.steerX
+    const sy = autopilotActive ? -0.85 : control.steerY
+    const ease = 1 - Math.exp(-delta * 5.5)
+    const targetVx = sx * maxVx
+    // Gentle downward planetary gravity (-115) when neutral so descending the cavern feels tactile like Metroid!
+    const targetVy = Math.abs(sy) > 0.02 ? sy * maxVy : control.braking ? 0 : -115
+    m.vx += (targetVx - m.vx) * ease
+    m.vy += (targetVy - m.vy) * ease
+    if (Math.abs(sx) > 0.05) m.facingRight = sx > 0
+
+    m.px = clampVal(m.px + m.vx * delta, -m.shaftHalfWidth + 28, m.shaftHalfWidth - 28)
+    m.py = clampVal(m.py + m.vy * delta, m.goalY - 120, 220)
+    m.progress = clampVal((120 - m.py) / Math.max(1, 120 - m.goalY), 0, 1)
+
+    for (const obs of m.obstacles) {
+      if (obs.stunTimer && obs.stunTimer > 0) obs.stunTimer = Math.max(0, obs.stunTimer - delta)
+      const ox =
+        obs.kind === 'leviathan' && !(obs.stunTimer && obs.stunTimer > 0)
+          ? obs.x + Math.sin(animationTime * 1.5 + obs.phase) * 165
+          : obs.x
+      const oy = obs.y
+      const d = Math.hypot(m.px - ox, m.py - oy)
+      if (obs.kind === 'shard' && !obs.collected && d < 58) {
+        obs.collected = true
+        m.sauceCollected += 2
+        grantQuantumSauce(state, 2)
+      } else if (obs.kind === 'ledge' && d < obs.radius * 0.72) {
+        const nx = d > 1 ? (m.px - ox) / d : 0
+        const ny = d > 1 ? (m.py - oy) / d : 1
+        m.px = ox + nx * (obs.radius * 0.74)
+        m.py = oy + ny * (obs.radius * 0.74)
+        m.vx *= 0.4
+        m.vy *= 0.4
+      } else if (obs.kind === 'leviathan' && d < obs.radius * 0.68) {
+        const nx = d > 1 ? (m.px - ox) / d : 1
+        const ny = d > 1 ? (m.py - oy) / d : 1
+        m.vx = nx * 320
+        m.vy = ny * 320
+        options.ship.cameraShake = Math.max(options.ship.cameraShake, 0.4)
+      }
+    }
+
+    if (!m.beaconReached && Math.hypot(m.px - m.goalX, m.py - m.goalY) < 130) {
+      m.beaconReached = true
+      grantQuantumSauce(state, 8)
+      state.statusToast = `SUBTERRANEAN CORE CLAIMED (+8 SAUCE) · ARCHIVE DECODED!`
+      state.statusToastTimer = 3.2
+      onBeaconDecoded(m.nodeIndex)
+    }
+    return
+  }
+
+  // 'planet-horizon': Atmospheric Low-Orbit Sidescroller across the colossal curved planet below!
+  const maxVx = 560 * boostMult
+  const maxVy = 390 * boostMult
+  const sx = autopilotActive ? 0.92 : control.steerX
+  const sy = autopilotActive ? Math.sin(animationTime * 1.4) * 0.42 : control.steerY
+  const ease = 1 - Math.exp(-delta * 5.2)
+  // Maintain gentle orbital forward skim even if only steering up/down unless braking
+  const desiredVx =
+    Math.abs(sx) > 0.02 ? sx * maxVx : control.braking ? 0 : 195 * (m.facingRight ? 1 : -1)
+  m.vx += (desiredVx - m.vx) * ease
+  m.vy += (sy * maxVy - m.vy) * ease
+  if (Math.abs(sx) > 0.05) m.facingRight = sx > 0
+
+  m.px = clampVal(m.px + m.vx * delta, -120, m.goalX + 220)
+  m.py = clampVal(m.py + m.vy * delta, -185, 250)
+  m.progress = clampVal(m.px / Math.max(1, m.goalX), 0, 1)
+
+  for (const obs of m.obstacles) {
+    if (obs.stunTimer && obs.stunTimer > 0) obs.stunTimer = Math.max(0, obs.stunTimer - delta)
+    const ox = obs.x
+    const oy =
+      obs.kind === 'tentacle' && !(obs.stunTimer && obs.stunTimer > 0)
+        ? obs.y + Math.sin(animationTime * 1.8 + obs.phase) * 85
+        : obs.y + Math.sin(animationTime * 0.7 + obs.phase) * 22
+    const d = Math.hypot(m.px - ox, m.py - oy)
+    if (obs.kind === 'shard' && !obs.collected && d < 58) {
+      obs.collected = true
+      m.sauceCollected += 2
+      grantQuantumSauce(state, 2)
+    } else if (obs.kind !== 'shard' && d < obs.radius * 0.64) {
+      const nx = d > 1 ? (m.px - ox) / d : -1
+      const ny = d > 1 ? (m.py - oy) / d : 1
+      m.px = ox + nx * (obs.radius * 0.66)
+      m.py = oy + ny * (obs.radius * 0.66)
+      m.vx = nx * 290
+      m.vy = ny * 290
+      options.ship.cameraShake = Math.max(options.ship.cameraShake, 0.42)
+    }
+  }
+
+  if (!m.beaconReached && Math.hypot(m.px - m.goalX, m.py - m.goalY) < 145) {
+    m.beaconReached = true
+    grantQuantumSauce(state, 8)
+    state.statusToast = `PLANETARY BEACON CONQUERED (+8 SAUCE) · SECTOR CLAIMED!`
+    state.statusToastTimer = 3.2
+    onBeaconDecoded(m.nodeIndex)
+  }
+}
+
+/**
+ * Renders 4X Territory Conquest Hexes/Influence Rings, Supply Lines & Relay Citadels on the Star Chart!
+ */
+export function paint4xConquestOverlay(
+  ctx: CanvasRenderingContext2D,
+  graph: TimelineSpacetimeGraph,
+  projectedByIndex: Map<number, { x: number; y: number; visible: boolean }>,
+  options: {
+    visitedSlugs: ReadonlySet<string>
+    outpostNodeIndexes: ReadonlySet<number>
+    animationTime: number
+  },
+) {
+  const { visitedSlugs, outpostNodeIndexes, animationTime } = options
+  ctx.save()
+
+  // 1. Glowing green/gold 4X Supply Lines between conquered adjacent worlds
+  for (const edge of graph.edges) {
+    if (edge.kind === 'pruned') continue
+    const nA = graph.nodes[edge.fromIndex]
+    const nB = graph.nodes[edge.toIndex]
+    if (!nA || !nB) continue
+    const aClaimed = visitedSlugs.has(nA.id)
+    const bClaimed = visitedSlugs.has(nB.id)
+    if (!aClaimed && !bClaimed) continue
+    const pA = projectedByIndex.get(edge.fromIndex)
+    const pB = projectedByIndex.get(edge.toIndex)
+    if (!pA?.visible || !pB?.visible) continue
+
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = aClaimed && bClaimed ? '#34d399' : '#f59e0b'
+    ctx.lineWidth = aClaimed && bClaimed ? 2.6 : 1.4
+    ctx.globalAlpha = aClaimed && bClaimed ? 0.65 : 0.35
+    ctx.setLineDash(aClaimed && bClaimed ? [] : [5, 6])
+    ctx.lineDashOffset = -animationTime * 18
+    ctx.beginPath()
+    ctx.moveTo(Math.round(pA.x), Math.round(pA.y))
+    ctx.lineTo(Math.round(pB.x), Math.round(pB.y))
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // 2. 4X Hexagonal Territory Influence Domains & Void-Hunger Threat Borders
+  for (const node of graph.nodes) {
+    const pt = projectedByIndex.get(node.index)
+    if (!pt?.visible) continue
+    const claimed = visitedSlugs.has(node.id)
+    const hasOutpost = outpostNodeIndexes.has(node.index)
+    const hexR = hasOutpost ? 58 : claimed ? 44 : node.isKeyEvent ? 36 : 26
+
+    ctx.save()
+    ctx.translate(Math.round(pt.x), Math.round(pt.y))
+    ctx.beginPath()
+    for (let s = 0; s <= 6; s++) {
+      const a = (s / 6) * Math.PI * 2 + Math.PI / 6
+      const hx = Math.cos(a) * hexR
+      const hy = Math.sin(a) * hexR * 0.86
+      if (s === 0) ctx.moveTo(hx, hy)
+      else ctx.lineTo(hx, hy)
+    }
+    ctx.closePath()
+
+    if (claimed) {
+      ctx.fillStyle = hasOutpost
+        ? 'rgba(250, 204, 21, 0.16)'
+        : 'rgba(16, 185, 129, 0.13)'
+      ctx.fill()
+      ctx.strokeStyle = hasOutpost ? '#facc15' : '#34d399'
+      ctx.lineWidth = hasOutpost ? 2.0 : 1.35
+      ctx.globalAlpha = 0.78
+      ctx.stroke()
+    } else if (node.corruptionLevel >= 0.42 || node.isRedacted) {
+      // Unconquered Void-Hunger Dominion pulse!
+      ctx.fillStyle = 'rgba(225, 29, 72, 0.08)'
+      ctx.fill()
+      ctx.strokeStyle = '#fb7185'
+      ctx.lineWidth = 1.1
+      ctx.setLineDash([4, 4])
+      ctx.globalAlpha = 0.42 + Math.sin(animationTime * 2.5 + node.index) * 0.14
+      ctx.stroke()
+    }
+
+    if (hasOutpost) {
+      ctx.font = 'bold 8px monospace'
+      ctx.textAlign = 'center'
+      ctx.fillStyle = '#fef08a'
+      ctx.globalAlpha = 0.95
+      ctx.fillText('★ CITADEL', 0, -hexR * 0.92)
+    }
+    ctx.restore()
+  }
+
+  ctx.restore()
+}
+
+/**
+ * Renders the 3 dedicated sub-genre action stages + orbital descent / warp cutscenes!
+ */
+export function paintMultiverseMissionStage(
+  ctx: CanvasRenderingContext2D,
+  chrBank: TimelineChrBank,
+  state: TimelineMultiverseState,
+  options: {
+    stageWidth: number
+    stageHeight: number
+    animationTime: number
+    ship: TimelineShipState
+    screens: TimelineCarouselScreen[]
+  },
+): boolean {
+  const { stageWidth, stageHeight, animationTime } = options
+
+  // 1. Cinematic Orbital Descent / Warp Transition Cutscene!
+  if (state.cutscene?.active) {
+    const c = state.cutscene
+    const t = clampVal(c.elapsed / Math.max(0.01, c.duration), 0, 1)
+    ctx.save()
+    ctx.fillStyle = '#030612'
+    ctx.fillRect(0, 0, stageWidth, stageHeight)
+
+    const cx = stageWidth * 0.5
+    const cy = stageHeight * 0.5
+
+    if (c.kind === 'orbital-descent') {
+      // Planet grows rapidly to swallow the entire lower horizon while atmospheric plasma streaks scream past!
+      const planetR = stageWidth * (0.18 + t * t * 1.45)
+      const planetY = cy + stageHeight * (0.15 + t * 0.88)
+      const grad = ctx.createRadialGradient(
+        cx,
+        planetY - planetR * 0.65,
+        planetR * 0.1,
+        cx,
+        planetY,
+        planetR,
+      )
+      grad.addColorStop(0, c.accentColor)
+      grad.addColorStop(0.35, '#1e293b')
+      grad.addColorStop(1, '#020617')
+      ctx.fillStyle = grad
+      ctx.beginPath()
+      ctx.arc(cx, planetY, planetR, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Re-entry heat plasma lines
+      ctx.globalCompositeOperation = 'lighter'
+      for (let i = 0; i < 34; i++) {
+        const sx = ((i * 137) % stageWidth)
+        const sy = ((animationTime * 1100 + i * 83) % (stageHeight + 160)) - 80
+        ctx.strokeStyle = i % 3 === 0 ? '#fef08a' : c.accentColor
+        ctx.lineWidth = i % 4 === 0 ? 2.5 : 1.2
+        ctx.globalAlpha = 0.55
+        ctx.beginPath()
+        ctx.moveTo(sx, sy)
+        ctx.lineTo(sx - 18, sy - 68)
+        ctx.stroke()
+      }
+
+      // Diving ship banking toward the planet's cloud deck!
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.save()
+      ctx.translate(cx - stageWidth * 0.12 * (1 - t), cy - stageHeight * 0.14 * (1 - t))
+      ctx.rotate(0.48)
+      chrBank.drawAnimatedSprite(ctx, 'player-ship-bank-down', 46 - t * 14, animationTime * 2, 0, {
+        allowGlitch: false,
+      })
+      ctx.restore()
+    } else {
+      // Warp / Ascent radial tunnel burst
+      ctx.globalCompositeOperation = 'lighter'
+      for (let i = 0; i < 38; i++) {
+        const ang = (i / 38) * Math.PI * 2
+        const r0 = 18 + t * 110
+        const r1 = 90 + t * stageWidth * 0.75
+        ctx.strokeStyle = i % 2 === 0 ? '#fef08a' : c.accentColor
+        ctx.lineWidth = 2
+        ctx.globalAlpha = 0.72 * (1 - t * 0.35)
+        ctx.beginPath()
+        ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0)
+        ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1)
+        ctx.stroke()
+      }
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.save()
+      ctx.translate(cx, cy + 28)
+      chrBank.drawAnimatedSprite(ctx, 'player-ship-aft', 52 * (1 - t * 0.45), animationTime * 2, 0, {
+        allowGlitch: false,
+      })
+      ctx.restore()
+    }
+
+    // Cinematic letterbox bars & crisp 16-bit stage card
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.84)'
+    ctx.fillRect(0, 0, stageWidth, Math.round(stageHeight * 0.11))
+    ctx.fillRect(0, Math.round(stageHeight * 0.89), stageWidth, Math.ceil(stageHeight * 0.11))
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#fef08a'
+    ctx.font = 'bold 14px monospace'
+    ctx.fillText(c.title, cx, Math.round(stageHeight * 0.32))
+    ctx.fillStyle = c.accentColor
+    ctx.font = 'bold 10px monospace'
+    ctx.fillText(c.subtitle, cx, Math.round(stageHeight * 0.32 + 19))
+    ctx.restore()
+    return true
+  }
+
+  const m = state.mission
+  if (!m || state.perspective === 'space-corridor') return false
+
+  if (m.mode === 'cockpit-racer') {
+    paintCockpitRacerStage(ctx, chrBank, m, stageWidth, stageHeight, animationTime)
+    return true
+  }
+  if (m.mode === 'metroid-shaft') {
+    paintMetroidShaftStage(ctx, chrBank, m, stageWidth, stageHeight, animationTime)
+    return true
+  }
+  paintPlanetHorizonStage(ctx, chrBank, m, stageWidth, stageHeight, animationTime)
+  return true
+}
+
+function paintPlanetHorizonStage(
+  ctx: CanvasRenderingContext2D,
+  chrBank: TimelineChrBank,
+  m: PlanetDescentMission,
+  W: number,
+  H: number,
+  t: number,
+) {
+  ctx.save()
+  // 1. Deep Exoplanet Atmospheric Sky Gradient (upper void -> glowing atmospheric limb!)
+  const sky = ctx.createLinearGradient(0, 0, 0, H)
+  sky.addColorStop(0, m.skyTopColor)
+  sky.addColorStop(0.62, m.skyHorizonColor)
+  sky.addColorStop(1, m.groundColor)
+  ctx.fillStyle = sky
+  ctx.fillRect(0, 0, W, H)
+
+  // Upper exosphere starlight motes
+  ctx.fillStyle = '#f8fafc'
+  for (let i = 0; i < 48; i++) {
+    const sx = (((i * 211 - m.px * 0.08) % W) + W) % W
+    const sy = (i * 79) % Math.round(H * 0.56)
+    ctx.globalAlpha = 0.25 + (i % 4) * 0.15
+    ctx.fillRect(Math.round(sx), Math.round(sy), i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1)
+  }
+  ctx.globalAlpha = 1
+
+  // Giant looming sister moon / binary singularity high in the planet's sky!
+  ctx.save()
+  ctx.translate(Math.round(W * 0.78 - m.px * 0.035), Math.round(H * 0.24))
+  ctx.globalAlpha = 0.46
+  chrBank.drawAnimatedSprite(
+    ctx,
+    m.planetSpriteId === 'planet-ringed' ? 'singularity-horizon' : 'planet-ringed',
+    Math.round(Math.min(W, H) * 0.34),
+    t * 0.5,
+    1.2,
+    { allowGlitch: false },
+  )
+  ctx.restore()
+
+  // 2. THE PLANET IS THE LANDSCAPE: Colossal curved planetary limb filling the entire lower 32% of the viewport!
+  const limbRadius = W * 1.95
+  const limbCenterX = W * 0.5
+  const limbTopY = H * 0.73 + m.py * 0.14
+  const limbCenterY = limbTopY + limbRadius
+
+  // Glowing atmospheric scatter halo along planetary curvature
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.strokeStyle = m.accentColor
+  ctx.lineWidth = 14
+  ctx.globalAlpha = 0.22
+  ctx.beginPath()
+  ctx.arc(limbCenterX, limbCenterY, limbRadius + 5, -Math.PI * 0.7, -Math.PI * 0.3)
+  ctx.stroke()
+  ctx.lineWidth = 3
+  ctx.globalAlpha = 0.72
+  ctx.beginPath()
+  ctx.arc(limbCenterX, limbCenterY, limbRadius, -Math.PI * 0.7, -Math.PI * 0.3)
+  ctx.stroke()
+  ctx.restore()
+
+  // Solid curved planetary body + scrolling parallax brioche/obsidian ridges & cloud bands
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(limbCenterX, limbCenterY, limbRadius, 0, Math.PI * 2)
+  ctx.clip()
+  const surfGrad = ctx.createLinearGradient(0, limbTopY, 0, H)
+  surfGrad.addColorStop(0, m.skyHorizonColor)
+  surfGrad.addColorStop(0.42, m.groundColor)
+  surfGrad.addColorStop(1, '#02040a')
+  ctx.fillStyle = surfGrad
+  ctx.fillRect(0, Math.max(0, limbTopY - 20), W, H)
+
+  // Parallax scrolling planetary cloud bands / magma fissures across the planet's surface!
+  for (let band = 0; band < 5; band++) {
+    const by = limbTopY + 18 + band * 26
+    const speed = 0.22 + band * 0.14
+    ctx.strokeStyle = band % 2 === 0 ? m.accentColor : '#f59e0b'
+    ctx.globalAlpha = 0.16 + band * 0.05
+    ctx.lineWidth = 4 + band * 2
+    ctx.beginPath()
+    for (let x = 0; x <= W; x += 24) {
+      const worldX = x + m.px * speed
+      const waveY = by + Math.sin(worldX * 0.012 + band * 1.7 + t * 0.8) * (7 + band * 2)
+      if (x === 0) ctx.moveTo(x, waveY)
+      else ctx.lineTo(x, waveY)
+    }
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  // 3. Camera projection for sidescroller entities (ship anchored at 28% screen X)
+  const shipScreenX = W * 0.28
+  const shipScreenY = H * 0.45 - m.py * 0.62
+  const worldScale = Math.min(W, H) / 540
+
+  // Obstacles: Ginormous Planetoids, Breaching Horizon Tentacles, Citadel Ruins & Sauce Shards!
+  for (const obs of m.obstacles) {
+    if (obs.kind === 'shard' && obs.collected) continue
+    const sx = shipScreenX + (obs.x - m.px) * worldScale
+    const oy =
+      obs.kind === 'tentacle' && !(obs.stunTimer && obs.stunTimer > 0)
+        ? obs.y + Math.sin(t * 1.8 + obs.phase) * 85
+        : obs.y + Math.sin(t * 0.7 + obs.phase) * 22
+    const sy = H * 0.45 - oy * 0.62
+    const drawPx = Math.round(obs.radius * 2.3 * worldScale)
+    if (sx + drawPx < -80 || sx - drawPx > W + 80) continue
+
+    ctx.save()
+    ctx.translate(Math.round(sx), Math.round(sy))
+    if (obs.kind === 'shard') {
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.fillStyle = '#fef08a'
+      ctx.globalAlpha = 0.88
+      ctx.beginPath()
+      ctx.moveTo(0, -8)
+      ctx.lineTo(7, 0)
+      ctx.lineTo(0, 8)
+      ctx.lineTo(-7, 0)
+      ctx.closePath()
+      ctx.fill()
+    } else {
+      if (obs.kind === 'planetoid') ctx.rotate(t * 0.14 + obs.phase)
+      if (obs.stunTimer && obs.stunTimer > 0) ctx.globalAlpha = 0.55
+      chrBank.drawAnimatedSprite(ctx, obs.spriteId, drawPx, t, obs.phase, {
+        allowGlitch: obs.kind === 'tentacle',
+      })
+    }
+    ctx.restore()
+  }
+
+  // 4. Destination Planetary Archive Tower / Orbital Beacon
+  const goalSX = shipScreenX + (m.goalX - m.px) * worldScale
+  const goalSY = H * 0.45 - m.goalY * 0.62
+  if (goalSX > -160 && goalSX < W + 220) {
+    ctx.save()
+    ctx.translate(Math.round(goalSX), Math.round(goalSY))
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = '#fef08a'
+    ctx.lineWidth = 2.2
+    ctx.setLineDash([7, 5])
+    ctx.beginPath()
+    ctx.arc(0, 0, Math.round(64 + Math.sin(t * 4) * 6), 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.globalCompositeOperation = 'source-over'
+    chrBank.drawAnimatedSprite(ctx, 'landmark-diner', 132, t, 0, { allowGlitch: false })
+    ctx.font = 'bold 9px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#fef08a'
+    ctx.fillText('▼ ARCHIVE BEACON · FLY IN ▼', 0, -76)
+    ctx.restore()
+  }
+
+  // 5. Nimble Player Ship Banking Across the Planet's Sky!
+  ctx.save()
+  ctx.translate(Math.round(shipScreenX), Math.round(shipScreenY))
+  if (!m.facingRight) ctx.scale(-1, 1)
+  const shipSprite: TimelineAnimatedSpriteId =
+    m.vy > 55 ? 'player-ship-bank-up' : m.vy < -55 ? 'player-ship-bank-down' : 'player-ship-side'
+  chrBank.drawAnimatedSprite(ctx, shipSprite, 30, t * 1.6, 0, { allowGlitch: false })
+  ctx.restore()
+
+  paintMissionTopProgressHud(ctx, m, W, 'HORIZON SKIM', 'FLY EAST ACROSS LIMB TO BEACON')
+  ctx.restore()
+}
+
+function paintMetroidShaftStage(
+  ctx: CanvasRenderingContext2D,
+  chrBank: TimelineChrBank,
+  m: PlanetDescentMission,
+  W: number,
+  H: number,
+  t: number,
+) {
+  ctx.save()
+  // 1. Subterranean Zebes/Brioche Cavern Core Backdrop
+  const bg = ctx.createLinearGradient(0, 0, 0, H)
+  bg.addColorStop(0, '#050712')
+  bg.addColorStop(0.5, m.groundColor)
+  bg.addColorStop(1, m.skyHorizonColor)
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, W, H)
+
+  const worldScale = Math.min(W, H) / 560
+  const cx = W * 0.5
+  const shipSY = H * 0.36
+  const shipSX = cx + m.px * worldScale
+
+  // Rising subterranean geothermal embers / spores
+  ctx.fillStyle = m.accentColor
+  for (let i = 0; i < 36; i++) {
+    const ex = cx + Math.sin(i * 3.7 + t * 0.4) * m.shaftHalfWidth * worldScale * 0.9
+    const ey = (((i * 97 - m.py * 0.45 - t * 38) % H) + H) % H
+    ctx.globalAlpha = 0.25 + (i % 3) * 0.16
+    ctx.fillRect(Math.round(ex), Math.round(ey), 2, 2)
+  }
+  ctx.globalAlpha = 1
+
+  // 2. Jagged Left & Right Vertical Cavern Shaft Walls (Metroid vertical shaft homage!)
+  const wallHalfPx = m.shaftHalfWidth * worldScale
+  for (const side of [-1, 1] as const) {
+    const wallGrad = ctx.createLinearGradient(
+      side < 0 ? 0 : cx + wallHalfPx * 0.7,
+      0,
+      side < 0 ? cx - wallHalfPx * 0.7 : W,
+      0,
+    )
+    wallGrad.addColorStop(0, side < 0 ? '#05070e' : m.groundColor)
+    wallGrad.addColorStop(1, side < 0 ? m.groundColor : '#05070e')
+    ctx.fillStyle = wallGrad
+    ctx.strokeStyle = m.accentColor
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    const edgeX = side < 0 ? 0 : W
+    const baseWallX = cx + side * wallHalfPx
+    ctx.moveTo(edgeX, 0)
+    for (let sy = 0; sy <= H + 24; sy += 24) {
+      const worldY = m.py + (shipSY - sy) / worldScale
+      const jag =
+        Math.sin(worldY * 0.018 + (side < 0 ? 0 : 2.1)) * 28 +
+        Math.cos(worldY * 0.047) * 14
+      ctx.lineTo(baseWallX + side * jag, sy)
+    }
+    ctx.lineTo(edgeX, H)
+    ctx.closePath()
+    ctx.fill()
+    ctx.globalAlpha = 0.78
+    ctx.stroke()
+    ctx.globalAlpha = 1
+  }
+
+  // 3. Cavern Ledges, Burrowing Leviathans & Sauce Shards!
+  for (const obs of m.obstacles) {
+    if (obs.kind === 'shard' && obs.collected) continue
+    const ox =
+      obs.kind === 'leviathan' && !(obs.stunTimer && obs.stunTimer > 0)
+        ? obs.x + Math.sin(t * 1.5 + obs.phase) * 165
+        : obs.x
+    const sx = cx + ox * worldScale
+    const sy = shipSY + (m.py - obs.y) * worldScale
+    const drawPx = Math.round(obs.radius * 2.1 * worldScale)
+    if (sy + drawPx < -80 || sy - drawPx > H + 80) continue
+
+    ctx.save()
+    ctx.translate(Math.round(sx), Math.round(sy))
+    if (obs.kind === 'shard') {
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.fillStyle = '#34d399'
+      ctx.beginPath()
+      ctx.arc(0, 0, 6, 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      if (obs.stunTimer && obs.stunTimer > 0) ctx.globalAlpha = 0.5
+      chrBank.drawAnimatedSprite(ctx, obs.spriteId, drawPx, t, obs.phase, {
+        allowGlitch: obs.kind === 'leviathan',
+      })
+    }
+    ctx.restore()
+  }
+
+  // 4. Deep Subterranean Mother-Core Archive Chamber at the bottom of the shaft!
+  const goalSY = shipSY + (m.py - m.goalY) * worldScale
+  if (goalSY > -140 && goalSY < H + 200) {
+    ctx.save()
+    ctx.translate(Math.round(cx), Math.round(goalSY))
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = '#34d399'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.arc(0, 0, 72 + Math.sin(t * 5) * 6, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.globalCompositeOperation = 'source-over'
+    chrBank.drawAnimatedSprite(ctx, 'horror-eye-ring', 148, t, 0, { allowGlitch: true })
+    ctx.font = 'bold 9px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#fef08a'
+    ctx.fillText('▼ SUBTERRANEAN ARCHIVE CORE ▼', 0, -84)
+    ctx.restore()
+  }
+
+  // 5. Player Ship Diving / Climbing Vertically Through the Shaft!
+  ctx.save()
+  ctx.translate(Math.round(shipSX), Math.round(shipSY))
+  const angle = Math.atan2(-m.vy, m.vx || (m.facingRight ? 120 : -120))
+  ctx.rotate(angle)
+  if (Math.cos(angle) < -0.2) ctx.scale(1, -1)
+  chrBank.drawAnimatedSprite(ctx, 'player-ship-bank-down', 28, t * 1.7, 0, { allowGlitch: false })
+  ctx.restore()
+
+  paintMissionTopProgressHud(
+    ctx,
+    m,
+    W,
+    'METROID CAVERN SHAFT',
+    'DIVE [S/↓] & WEAVE LEDGES [A/D]',
+  )
+  ctx.restore()
+}
+
+function paintCockpitRacerStage(
+  ctx: CanvasRenderingContext2D,
+  chrBank: TimelineChrBank,
+  m: PlanetDescentMission,
+  W: number,
+  H: number,
+  t: number,
+) {
+  ctx.save()
+  // 1. 1st-Person Singularity Maelstrom Tunnel (pure first-person cockpit windshield view — NO 3rd-person ship sprite!)
+  const vxCenter = W * 0.5 - m.px * 0.24
+  const vyCenter = H * 0.45 + m.py * 0.24
+  const bankTilt = clampVal(-m.vx / 1150, -0.22, 0.22)
+  ctx.translate(W * 0.5, H * 0.5)
+  ctx.rotate(bankTilt)
+  ctx.translate(-W * 0.5, -H * 0.5)
+  ctx.fillStyle = '#03040c'
+  ctx.fillRect(-60, -60, W + 120, H + 120)
+
+  const coreGrad = ctx.createRadialGradient(vxCenter, vyCenter, 8, vxCenter, vyCenter, W * 0.62)
+  coreGrad.addColorStop(0, m.accentColor)
+  coreGrad.addColorStop(0.28, m.skyHorizonColor)
+  coreGrad.addColorStop(1, 'rgba(3, 4, 12, 0)')
+  ctx.globalAlpha = 0.52
+  ctx.fillStyle = coreGrad
+  ctx.fillRect(0, 0, W, H)
+  ctx.globalAlpha = 1
+
+  // Perspective warp speed rings rushing past the cockpit windshield!
+  ctx.globalCompositeOperation = 'lighter'
+  for (let r = 0; r < 9; r++) {
+    const zMod = (((r * 180 - m.pz * 0.85) % 1620) + 1620) % 1620
+    if (zMod < 35) continue
+    const focal = H * 0.72
+    const rad = (260 * focal) / zMod
+    ctx.strokeStyle = r % 2 === 0 ? m.accentColor : '#fef08a'
+    ctx.lineWidth = clampVal(180 / zMod, 0.8, 3.5)
+    ctx.globalAlpha = clampVal(1 - zMod / 1620, 0.1, 0.62)
+    ctx.beginPath()
+    ctx.arc(vxCenter, vyCenter, rad, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  ctx.globalCompositeOperation = 'source-over'
+
+  // 2. Sort incoming 3D ginormous planetoids, leviathans & core beacon back-to-front!
+  const focal = H * 0.74
+  const drawables: Array<{
+    dz: number
+    sx: number
+    sy: number
+    pxSize: number
+    obs?: PlanetStageObstacle
+    isGoal?: boolean
+  }> = []
+
+  const goalDz = m.goalZ - m.pz
+  if (goalDz > 25 && goalDz < 3600) {
+    drawables.push({
+      dz: goalDz,
+      sx: vxCenter + ((0 - m.px) * focal) / goalDz,
+      sy: vyCenter - ((0 - m.py) * focal) / goalDz,
+      pxSize: clampVal((480 * focal) / goalDz, 26, 780),
+      isGoal: true,
+    })
+  }
+
+  for (const obs of m.obstacles) {
+    if (obs.kind === 'shard' && obs.collected) continue
+    const dz = obs.z - m.pz
+    if (dz <= 28 || dz > 2600) continue
+    const ox =
+      obs.x +
+      (obs.kind === 'leviathan' && !(obs.stunTimer && obs.stunTimer > 0)
+        ? Math.sin(t * 1.6 + obs.phase) * 90
+        : 0)
+    const oy =
+      obs.y +
+      (obs.kind === 'leviathan' && !(obs.stunTimer && obs.stunTimer > 0)
+        ? Math.cos(t * 1.3 + obs.phase) * 65
+        : 0)
+    const sx = vxCenter + ((ox - m.px) * focal) / dz
+    const sy = vyCenter - ((oy - m.py) * focal) / dz
+    const pxSize = clampVal((obs.radius * 2.5 * focal) / dz, 10, 860)
+    drawables.push({ dz, sx, sy, pxSize, obs })
+  }
+
+  drawables.sort((a, b) => b.dz - a.dz)
+
+  for (const item of drawables) {
+    ctx.save()
+    ctx.translate(Math.round(item.sx), Math.round(item.sy))
+    if (item.isGoal) {
+      chrBank.drawAnimatedSprite(ctx, m.planetSpriteId, item.pxSize, t, 0, {
+        allowGlitch: true,
+      })
+      ctx.font = 'bold 10px monospace'
+      ctx.textAlign = 'center'
+      ctx.fillStyle = '#fef08a'
+      ctx.fillText('◊ SINGULARITY ARCHIVE CORE ◊', 0, Math.round(-item.pxSize * 0.52 - 8))
+    } else if (item.obs) {
+      if (item.obs.kind === 'shard') {
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.fillStyle = '#fef08a'
+        const r = Math.max(4, item.pxSize * 0.25)
+        ctx.beginPath()
+        ctx.arc(0, 0, r, 0, Math.PI * 2)
+        ctx.fill()
+      } else {
+        chrBank.drawAnimatedSprite(ctx, item.obs.spriteId, item.pxSize, t, item.obs.phase, {
+          allowGlitch: item.obs.kind === 'leviathan',
+        })
+      }
+    }
+    ctx.restore()
+  }
+
+  // 3. Pure First-Person Cockpit HUD Vector Reticle & Twin Wingtip Ion Rails (zero 3rd-person ship!)
+  ctx.save()
+  const retX = Math.round(W * 0.5 + m.vx * 0.045)
+  const retY = Math.round(H * 0.47 - m.vy * 0.045)
+  ctx.translate(retX, retY)
+  ctx.strokeStyle = '#67e8f9'
+  ctx.globalAlpha = 0.85
+  ctx.lineWidth = 1.5
+  for (const [bx, by] of [
+    [-18, -14],
+    [18, -14],
+    [-18, 14],
+    [18, 14],
+  ] as const) {
+    ctx.beginPath()
+    ctx.moveTo(bx, by - Math.sign(by) * 6)
+    ctx.lineTo(bx, by)
+    ctx.lineTo(bx - Math.sign(bx) * 6, by)
+    ctx.stroke()
+  }
+  ctx.fillStyle = '#fef08a'
+  ctx.fillRect(-1, -1, 3, 3)
+  ctx.restore()
+
+  paintMissionTopProgressHud(
+    ctx,
+    m,
+    W,
+    '1ST-PERSON COCKPIT RACER',
+    'STEER [WASD] · [SHIFT] HYPER-BOOST',
+  )
+  ctx.restore()
+}
+
+function paintMissionTopProgressHud(
+  ctx: CanvasRenderingContext2D,
+  m: PlanetDescentMission,
+  W: number,
+  modeTag: string,
+  hint: string,
+) {
+  const barW = Math.min(250, Math.round(W * 0.3))
+  const barX = Math.round(W - barW - 58)
+  const barY = 74
+
+  ctx.save()
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.82)'
+  ctx.fillRect(barX - 10, barY - 20, barW + 20, 40)
+  ctx.strokeStyle = m.accentColor
+  ctx.lineWidth = 1.2
+  ctx.strokeRect(barX - 10, barY - 20, barW + 20, 40)
+
+  ctx.textAlign = 'center'
+  const cx = Math.round(barX + barW * 0.5)
+  ctx.font = 'bold 8px monospace'
+  ctx.fillStyle = '#fef08a'
+  ctx.fillText(
+    `${modeTag.slice(0, 26)} · ${Math.round(m.progress * 100)}%`,
+    cx,
+    barY - 8,
+  )
+
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.9)'
+  ctx.fillRect(barX, barY - 2, barW, 5)
+  ctx.fillStyle = m.beaconReached ? '#34d399' : m.accentColor
+  ctx.fillRect(barX, barY - 2, Math.round(barW * m.progress), 5)
+
+  ctx.font = '7px monospace'
+  ctx.fillStyle = '#cbd5e1'
+  ctx.fillText(
+    m.beaconReached ? '✓ ARCHIVE CONQUERED — [R] ORBIT' : hint.slice(0, 42),
+    cx,
+    barY + 13,
+  )
+  ctx.restore()
+}

@@ -547,8 +547,8 @@ export function paintAmbientDeepSpaceEntities(
       ent.baseSize *
         projected.pixelsPerUnit *
         (ship.sceneMode === 'spiral-vortex' ? 2.4 : 1),
-      18,
-      780,
+      14,
+      920,
     )
     const rot =
       ent.kind === 'void-tentacle'
@@ -556,7 +556,12 @@ export function paintAmbientDeepSpaceEntities(
         : ent.kind === 'leviathan'
           ? Math.sin(animationTime * 0.22 + ent.phase) * 0.08
           : 0
-    const alpha = isHorror ? 0.92 : 0.96
+    const alpha =
+      ent.parallax < 0.22
+        ? 0.42 + ent.parallax * 1.15
+        : isHorror
+          ? 0.86
+          : 0.88
     drawItems.push({
       parallax: ent.parallax,
       depthZ: projected.depthZ,
@@ -775,14 +780,15 @@ export function paintRealmPortalsAndShip(
     ctx.restore()
   }
 
-  // 2. Animated 16-bit Survey Interceptor Vessel in 2D sidescroller & fault-line modes
-  if (ship.sceneMode !== 'spiral-vortex') {
+  // 2. Animated 16-bit Survey Interceptor Vessel (tiny nimble craft dwarfed by colossal worlds!)
+  {
+    const isVortex = ship.sceneMode === 'spiral-vortex'
     const cx = Math.round(stageWidth * 0.5)
-    const cy = Math.round(stageHeight * 0.5)
-    const shipSize = 54
+    const cy = Math.round(stageHeight * (isVortex ? 0.64 : 0.5))
+    const shipSize = isVortex ? 30 : 24
     const thrustTime =
       ship.speed > 28
-        ? animationTime * (ship.speed > 550 || shardSurgeActive ? 1.95 : 1.15)
+        ? animationTime * (ship.speed > 650 || shardSurgeActive ? 1.95 : 1.15)
         : 0
     ctx.save()
     ctx.translate(cx, cy)
@@ -797,15 +803,15 @@ export function paintRealmPortalsAndShip(
           : shieldRatio < 0.35
             ? '#f59e0b'
             : '#67e8f9'
-      const bubbleR = 31 + shieldHitFlash * 5
+      const bubbleR = 15 + shieldHitFlash * 3
       ctx.strokeStyle = shieldColor
-      ctx.lineWidth = shieldHitFlash > 0.15 ? 2.4 : 1.2
+      ctx.lineWidth = shieldHitFlash > 0.15 ? 2.0 : 1.0
       ctx.globalAlpha =
         shieldHitFlash > 0.15
           ? 0.35 + shieldHitFlash * 0.55
           : shieldInvulnActive
             ? 0.45 + Math.sin(animationTime * 28) * 0.25
-            : 0.18 + shieldRatio * 0.16
+            : 0.16 + shieldRatio * 0.14
       ctx.beginPath()
       ctx.arc(0, 0, Math.round(bubbleR), 0, Math.PI * 2)
       ctx.stroke()
@@ -823,32 +829,69 @@ export function paintRealmPortalsAndShip(
       ctx.rotate(ship.facingAngle)
       ctx.globalCompositeOperation = 'lighter'
       ctx.strokeStyle = '#fef08a'
-      ctx.lineWidth = 1.8
+      ctx.lineWidth = 1.4
       ctx.globalAlpha = 0.62
       ctx.beginPath()
-      ctx.moveTo(-18, -10)
-      ctx.lineTo(-42 - Math.sin(animationTime * 22) * 8, 0)
-      ctx.lineTo(-18, 10)
+      ctx.moveTo(-9, -5)
+      ctx.lineTo(-22 - Math.sin(animationTime * 22) * 5, 0)
+      ctx.lineTo(-9, 5)
       ctx.stroke()
       ctx.strokeStyle = '#67e8f9'
-      ctx.lineWidth = 1.2
-      ctx.globalAlpha = 0.48
+      ctx.lineWidth = 1.0
+      ctx.globalAlpha = 0.46
       ctx.beginPath()
-      ctx.arc(0, 0, 26 + Math.sin(animationTime * 16) * 3, 0, Math.PI * 2)
+      ctx.arc(0, 0, 13 + Math.sin(animationTime * 16) * 2, 0, Math.PI * 2)
       ctx.stroke()
       ctx.restore()
     }
-    ctx.rotate(ship.facingAngle)
+    // Select dynamic multi-angle ship perspective based on flight mode & banking attitude
+    let shipSpriteId:
+      | 'player-ship'
+      | 'player-ship-side'
+      | 'player-ship-bank-up'
+      | 'player-ship-bank-down'
+      | 'player-ship-aft' = 'player-ship'
+
+    if (isVortex) {
+      shipSpriteId = 'player-ship-aft'
+      ctx.rotate(ship.roll * 0.65)
+    } else {
+      const vx = ship.vel[0]
+      const vy = ship.vel[1]
+      const vMag = Math.hypot(vx, vy)
+      if (vMag > 45) {
+        const climbRatio = vy / vMag
+        const goingLeft = Math.cos(ship.facingAngle) < -0.25
+        if (Math.abs(climbRatio) < 0.24) {
+          shipSpriteId = 'player-ship-side'
+        } else if ((climbRatio > 0 && !goingLeft) || (climbRatio < 0 && goingLeft)) {
+          shipSpriteId = 'player-ship-bank-up'
+        } else {
+          shipSpriteId = 'player-ship-bank-down'
+        }
+        ctx.rotate(ship.facingAngle)
+        if (goingLeft) {
+          ctx.scale(1, -1)
+        }
+      } else {
+        // Resting cruise silhouette: sleek 3/4 dorsal angle instead of flat overhead stamp
+        shipSpriteId = 'player-ship-bank-up'
+        ctx.rotate(ship.facingAngle)
+        if (Math.cos(ship.facingAngle) < -0.25) {
+          ctx.scale(1, -1)
+        }
+      }
+    }
+
     ctx.globalCompositeOperation = 'source-over'
     ctx.globalAlpha = 0.98
-    const drewShip = chrBank.drawAnimatedSprite(
-      ctx,
-      'player-ship',
-      shipSize,
-      thrustTime,
-      0,
-      { allowGlitch: false },
-    )
+    const drewShip =
+      chrBank.drawAnimatedSprite(ctx, shipSpriteId, shipSize, thrustTime, 0, {
+        allowGlitch: false,
+      }) ||
+      chrBank.drawAnimatedSprite(ctx, 'player-ship', shipSize, thrustTime, 0, {
+        allowGlitch: false,
+      })
     if (!drewShip) {
       const shipSprite = chrBank.decodeBody('player-ship', '#e0f2fe', '#38bdf8')
       ctx.drawImage(
@@ -1011,31 +1054,38 @@ export function paintChrBodySprite(
       ? '#fb923c'
       : TIMELINE_BRANCH_COLORS[node.branchId] ?? visual.glowColor
 
-  const maxPx = isMapMode ? 104 : node.isRedacted ? 220 : 760
-  const minPx = isMapMode ? 14 : node.isRedacted ? 22 : 34
+  const maxPx = isMapMode ? 104 : node.isRedacted ? 220 : 940
+  const minPx = isMapMode ? 14 : node.isRedacted ? 22 : 26
   const scaleMult = node.isRedacted ? 1.45 : 2.65
   const bodyPx = clampSceneValue(unitPx * scaleMult, minPx, maxPx)
-  const orbitPx = clampSceneValue(bodyPx * 1.14, minPx + 4, maxPx * 1.1)
+  const orbitPx = clampSceneValue(bodyPx * 1.12, minPx + 4, maxPx * 1.08)
 
   if (activeAmount > 0.05 || node.isKeyEvent || isMapMode) {
-    const orbitSprite = chrBank.decodeOrbit(glowColor)
     ctx.save()
     ctx.translate(Math.round(x), Math.round(y))
     ctx.rotate(visual.orbitRotation)
     ctx.globalCompositeOperation = 'lighter'
-    ctx.globalAlpha =
+    const ringAlpha =
       clampSceneValue(
-        node.isRedacted ? 0.72 : visual.orbitOpacity * 0.85,
-        0.1,
-        0.78,
+        node.isRedacted ? 0.62 : visual.orbitOpacity * (bodyPx > 280 ? 0.36 : 0.65),
+        0.08,
+        0.58,
       ) * alphaMultiplier
-    ctx.drawImage(
-      orbitSprite,
-      Math.round(-orbitPx / 2),
-      Math.round(-orbitPx / 2),
-      Math.round(orbitPx),
-      Math.round(orbitPx),
-    )
+    ctx.strokeStyle = glowColor
+    ctx.globalAlpha = ringAlpha
+    ctx.lineWidth = isMapMode ? 1.15 : 1.4
+    ctx.setLineDash(isMapMode ? [4, 4] : [10, 12])
+    ctx.beginPath()
+    ctx.arc(0, 0, Math.round(orbitPx * 0.45), 0, Math.PI * 2)
+    ctx.stroke()
+    if (!isMapMode && bodyPx > 220) {
+      ctx.globalAlpha = ringAlpha * 0.52
+      ctx.lineWidth = 1.0
+      ctx.setLineDash([4, 14])
+      ctx.beginPath()
+      ctx.arc(0, 0, Math.round(orbitPx * 0.36), 0, Math.PI * 2)
+      ctx.stroke()
+    }
     ctx.restore()
   }
 

@@ -21,6 +21,7 @@ export let visitedSlugs: string[] = []
 export let orderedSlugs: string[] = []
 export let totalRecords = 0
 export let attractCountdown = 9
+export let introPhase = 'done'
 
 const dispatch = createEventDispatcher<{
   startgame: undefined
@@ -177,51 +178,62 @@ onDestroy(() => {
       on:click={() => dispatch('togglemap')}
     >{isMapMode ? '◄ SHIP' : 'MAP·M'}</button>
   {/if}
-  <button
-    type="button" class="nes-plate-btn nes-plate-btn--start" class:is-active={menuOpen}
-    aria-expanded={menuOpen} aria-controls="timeline-retro-pause-menu"
-    aria-label={menuOpen ? 'Close game menu and hide site navbar' : 'Open game menu and reveal site navbar'}
-    data-timeline-hamburger
-    on:click={() => (menuOpen ? closeMenu() : openMenu('main'))}
-  ><span>{menuOpen ? '✕' : '☰'}</span><span>START</span></button>
+  {#if introPhase !== 'big-bang' || menuOpen}
+    <button
+      type="button" class="nes-plate-btn nes-plate-btn--start" class:is-active={menuOpen}
+      aria-expanded={menuOpen} aria-controls="timeline-retro-pause-menu"
+      aria-label={menuOpen ? 'Close game menu and hide site navbar' : 'Open game menu and reveal site navbar'}
+      data-timeline-hamburger
+      on:click={() => (menuOpen ? closeMenu() : openMenu('main'))}
+    ><span>{menuOpen ? '✕' : '☰'}</span><span>START</span></button>
+  {/if}
 </div>
 
 {#if sessionState === 'title' && !menuOpen}
-  <section class="nes-title-stage pointer-events-none" aria-label="Chronology Expedition Title Screen" data-timeline-title-screen>
-    <div class="nes-smb3-plaque pointer-events-auto" data-timeline-interactive>
-      <div class="nes-checker-strip" aria-hidden="true"></div>
-      <span class="nes-bolt nes-bolt--tl" aria-hidden="true"></span>
-      <span class="nes-bolt nes-bolt--tr" aria-hidden="true"></span>
-      <span class="nes-bolt nes-bolt--bl" aria-hidden="true"></span>
-      <span class="nes-bolt nes-bolt--br" aria-hidden="true"></span>
-      <div class="nes-plaque-kicker">MEGA MEAL CHRONO-QUEST</div>
-      <h2 class="nes-plaque-logo">THE BEGINNING OF TIME</h2>
-      <div class="nes-plaque-sub">WASD:FLY · SPACE:SCAN · E:READ</div>
+  {#if introPhase === 'warp-tunnel' || introPhase === 'autopilot-approach'}
+    <div class="nes-intro-prompt pointer-events-auto" data-timeline-interactive>
+      <button type="button" class="nes-intro-prompt__btn" on:click={() => dispatch('startgame')}>
+        <span class="nes-blink-dot">►</span>
+        <span>{introPhase === 'warp-tunnel' ? 'WARP APPROACH · PUSH START' : 'AUTOPILOT TO ORIGIN · PUSH START'}</span>
+      </button>
     </div>
+  {:else if introPhase === 'await-takeover' || introPhase === 'done'}
+    <section class="nes-title-stage pointer-events-none" aria-label="Chronology Expedition Title Screen" data-timeline-title-screen>
+      <div class="nes-smb3-plaque pointer-events-auto" data-timeline-interactive>
+        <div class="nes-checker-strip" aria-hidden="true"></div>
+        <span class="nes-bolt nes-bolt--tl" aria-hidden="true"></span>
+        <span class="nes-bolt nes-bolt--tr" aria-hidden="true"></span>
+        <span class="nes-bolt nes-bolt--bl" aria-hidden="true"></span>
+        <span class="nes-bolt nes-bolt--br" aria-hidden="true"></span>
+        <div class="nes-plaque-kicker">FIRST STOP REACHED // TAKE HELM</div>
+        <h2 class="nes-plaque-logo">THE BEGINNING OF TIME</h2>
+        <div class="nes-plaque-sub">WASD:FLY · SPACE:SCAN · E:READ</div>
+      </div>
 
-    <div class="nes-select-box pointer-events-auto" data-timeline-interactive>
-      <button
-        type="button" class="nes-cursor-row" class:is-selected={titleCursor === 0}
-        data-timeline-start-btn
-        on:mouseenter={() => (titleCursor = 0)} on:focus={() => (titleCursor = 0)}
-        on:click={() => triggerTitleChoice(0)}
-      ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>1P START GAME</span></button>
+      <div class="nes-select-box pointer-events-auto" data-timeline-interactive>
+        <button
+          type="button" class="nes-cursor-row" class:is-selected={titleCursor === 0}
+          data-timeline-start-btn
+          on:mouseenter={() => (titleCursor = 0)} on:focus={() => (titleCursor = 0)}
+          on:click={() => triggerTitleChoice(0)}
+        ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>1P TAKE HELM</span></button>
 
-      <button
-        type="button" class="nes-cursor-row" class:is-selected={titleCursor === 1}
-        on:mouseenter={() => (titleCursor = 1)} on:focus={() => (titleCursor = 1)}
-        on:click={() => triggerTitleChoice(1)}
-      ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>PASS WORD</span></button>
+        <button
+          type="button" class="nes-cursor-row" class:is-selected={titleCursor === 1}
+          on:mouseenter={() => (titleCursor = 1)} on:focus={() => (titleCursor = 1)}
+          on:click={() => triggerTitleChoice(1)}
+        ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>PASS WORD</span></button>
 
-      <button
-        type="button" class="nes-cursor-row" class:is-selected={titleCursor === 2}
-        on:mouseenter={() => (titleCursor = 2)} on:focus={() => (titleCursor = 2)}
-        on:click={() => triggerTitleChoice(2)}
-      ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>DEMO PLAY ({String(attractCountdown).padStart(2, '0')})</span></button>
+        <button
+          type="button" class="nes-cursor-row" class:is-selected={titleCursor === 2}
+          on:mouseenter={() => (titleCursor = 2)} on:focus={() => (titleCursor = 2)}
+          on:click={() => triggerTitleChoice(2)}
+        ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>DEMO PLAY ({String(attractCountdown).padStart(2, '0')})</span></button>
 
-      <div class="nes-copyright">© MEGAMEAL · {visitedSlugs.length}/{totalRecords} CLEAR</div>
-    </div>
-  </section>
+        <div class="nes-copyright">© MEGAMEAL · {visitedSlugs.length}/{totalRecords} CLEAR</div>
+      </div>
+    </section>
+  {/if}
 {/if}
 
 {#if sessionState === 'demo' && !menuOpen}

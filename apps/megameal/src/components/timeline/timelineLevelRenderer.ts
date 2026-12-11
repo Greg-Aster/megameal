@@ -383,8 +383,8 @@ function paintAdventureEncounters(
         const [rx, ry] = getClusterRockPosition(enc, rock, animationTime)
         const pt = projectWorld([rx, ry, 0], 1)
         const sizePx = Math.max(
-          34,
-          Math.min(118, rock.radius * 2.15 * pt.pixelsPerUnit),
+          11,
+          Math.min(126, rock.radius * 2.15 * pt.pixelsPerUnit),
         )
         if (
           !pt.visible ||

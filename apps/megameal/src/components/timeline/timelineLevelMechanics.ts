@@ -672,10 +672,11 @@ function buildCorridorShardsAndEncounters(
     const arcSide = i % 2 === 0 ? 1 : -1
     const heading = Math.atan2(uy, ux)
 
-    // 1. Curved trail of 3–4 Slipstream Shards guiding your line across the wider leg
-    const shardStops = dist > 2300 ? [0.22, 0.42, 0.62, 0.8] : [0.26, 0.5, 0.74]
+    // 1. Sparse trail of 2–3 distant Slipstream Shards across non-void legs (every 3rd leg stays pure empty void!)
+    const isQuietVoidLeg = i % 3 === 1
+    const shardStops = isQuietVoidLeg ? [0.5] : dist > 3800 ? [0.28, 0.52, 0.76] : [0.34, 0.68]
     for (const t of shardStops) {
-      const arch = Math.sin(t * Math.PI) * 145 * arcSide
+      const arch = Math.sin(t * Math.PI) * 210 * arcSide
       shards.push({
         id: `shard-${realmId}-${i}-${t}`,
         x: ax + dx * t + nx * arch,
@@ -686,10 +687,14 @@ function buildCorridorShardsAndEncounters(
       })
     }
 
-    // 2. Varied Mid-Leg Adventure Encounter right in the heart of this stretch!
-    const kind = pattern[i % pattern.length]
-    const midT = 0.5 + (rand() - 0.5) * 0.12
-    const midArch = Math.sin(midT * Math.PI) * 145 * arcSide
+    // Leave every 3rd corridor stretch as pure, quiet, hauntingly empty cosmic void!
+    if (isQuietVoidLeg) continue
+
+    // 2. Varied Mid-Leg Adventure Encounter out in the expanse of non-void stretches
+    const encounterIdx = i - Math.floor((i + 1) / 3)
+    const kind = pattern[encounterIdx % pattern.length]
+    const midT = 0.5 + (rand() - 0.5) * 0.14
+    const midArch = Math.sin(midT * Math.PI) * 210 * arcSide
     const midX = ax + dx * midT + nx * midArch
     const midY = ay + dy * midT + ny * midArch
     const encId = `enc-${realmId}-${i}-${kind}`
@@ -730,14 +735,23 @@ function buildCorridorShardsAndEncounters(
       })
     } else if (kind === 'asteroid-cluster') {
       const rocks: StageClusterRock[] = []
-      const rockCount = 4
+      // Realistic astronomical asteroid-field hierarchy: 1 giant crag, 2 mid boulders, 3 tiny gravel/crumb rocks (< 24px ship!)
+      const radiusTiers = [
+        48 + rand() * 18,
+        24 + rand() * 10,
+        19 + rand() * 9,
+        11 + rand() * 5,
+        9 + rand() * 5,
+        8 + rand() * 4,
+      ]
+      const rockCount = radiusTiers.length
       for (let r = 0; r < rockCount; r++) {
-        const spreadAngle = (r / rockCount) * Math.PI * 2 + rand() * 0.6
-        const spreadDist = 170 + rand() * 210
+        const spreadAngle = (r / rockCount) * Math.PI * 2 + rand() * 0.75
+        const spreadDist = 110 + rand() * 340
         rocks.push({
           offsetX: Math.cos(spreadAngle) * spreadDist,
           offsetY: Math.sin(spreadAngle) * spreadDist,
-          radius: 48 + rand() * 28,
+          radius: radiusTiers[r],
           spriteId: ASTEROID_SPRITES[(i + r) % ASTEROID_SPRITES.length],
           driftX: (rand() - 0.5) * 26,
           driftY: (rand() - 0.5) * 26,
@@ -1181,10 +1195,11 @@ export function stepTimelineStageMechanics(options: {
       node.worldPos[0] - ship.pos[0],
       node.worldPos[1] - ship.pos[1],
     )
-    if (dist < 1350) {
+    if (dist < 1850) {
       runtime.revealedNodes.add(node.index)
     }
-    if (!node.isRedacted && dist < 275 && !runtime.tunedNodes.has(node.index)) {
+    const lockRadius = Math.max(275, node.displayRadius * 0.92)
+    if (!node.isRedacted && dist < lockRadius && !runtime.tunedNodes.has(node.index)) {
       lockSignalNode(runtime, ship, graph, node.index, true)
     }
   }
@@ -1268,7 +1283,7 @@ export function stepTimelineStageMechanics(options: {
         const dx = ship.pos[0] - rx
         const dy = ship.pos[1] - ry
         const d = Math.hypot(dx, dy)
-        const minSep = rock.radius + 26
+        const minSep = rock.radius + 13
         if (d > 1 && d < minSep) {
           const nx = dx / d
           const ny = dy / d
@@ -1384,7 +1399,7 @@ export function stepTimelineStageMechanics(options: {
       continue
     }
     const bd = Math.hypot(bolt.x - ship.pos[0], bolt.y - ship.pos[1])
-    if (bd < 46) {
+    if (bd < 28) {
       runtime.shardBursts.push({
         x: bolt.x,
         y: bolt.y,

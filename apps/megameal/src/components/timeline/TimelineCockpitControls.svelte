@@ -1,16 +1,23 @@
 <script lang="ts">
 import { createEventDispatcher } from 'svelte'
 import { STAGE_METADATA, STAGE_ORDER } from './timelineLevelMechanics'
-import type {
-  TimelineRealmId,
-  TimelineSpacetimeNode,
-} from './timelineSpacetimeGraph'
+import type { TimelineRealmId, TimelineSpacetimeNode } from './timelineSpacetimeGraph'
+import type { TimelineGameplayPerspective } from './timelineMultiverseModes'
 
 export let isMapMode = false
 export let isBannerPresentation = false
 export let currentRealmId: TimelineRealmId = 'primordial-seam'
 export let unlockedRealms: TimelineRealmId[] = ['primordial-seam']
 export let hasLockedWorld = false
+export let lockedNodeTitle = ''
+export let perspective: TimelineGameplayPerspective = 'space-corridor'
+export let quantumSauce = 0
+export let conqueredCount = 0
+export let totalPublished = 37
+export let outpostCount = 0
+export let voidCorruptionPct = 68
+export let canBuildOutpost = false
+export let statusToast = ''
 export let retrocausalNode: TimelineSpacetimeNode | null = null
 export let selectedRedactedNode: TimelineSpacetimeNode | null = null
 export let isBoosting = false
@@ -21,6 +28,9 @@ const dispatch = createEventDispatcher<{
   action: { active: boolean }
   actionpulse: undefined
   selectstage: { realmId: TimelineRealmId }
+  descend: { mode?: 'planet-horizon' | 'metroid-shaft' | 'cockpit-racer' }
+  ascend: undefined
+  buildoutpost: undefined
   jump: undefined
   boost: { active: boolean }
   openstory: undefined
@@ -139,6 +149,134 @@ function handleActionClick(event: MouseEvent) {
         <span class="mt-0.5 block text-slate-300/90">{currentMeta.rule}</span>
       </div>
     </nav>
+  {:else}
+    <!-- 4X Star Chart Conquest Command Bar -->
+    <aside
+      aria-label="4X Sector Conquest Telemetry"
+      class="pointer-events-auto absolute left-3 top-3 z-[7] flex max-w-[calc(100%-12rem)] flex-wrap items-center gap-1.5 rounded border border-emerald-300/35 bg-slate-950/88 px-2.5 py-1.5 font-mono text-[0.58rem] uppercase tracking-[0.11em] text-slate-100 shadow-[0_0_1.2rem_rgba(16,185,129,0.22)] backdrop-blur md:left-4 md:top-4"
+      data-timeline-interactive
+      data-timeline-4x-hud
+    >
+      <span class="font-black text-emerald-300">4X CONQUEST: {conqueredCount}/{totalPublished}</span>
+      <span class="text-slate-500">·</span>
+      <span class="font-bold text-amber-300">SAUCE: {quantumSauce}</span>
+      <span class="text-slate-500">·</span>
+      <span class="font-bold text-yellow-200">CITADELS: {outpostCount}</span>
+      <span class="text-slate-500">·</span>
+      <span class="font-bold text-rose-300">VOID HUNGER: {voidCorruptionPct}%</span>
+      {#if hasLockedWorld}
+        <button
+          type="button"
+          class="ml-1 rounded border border-cyan-300/65 bg-cyan-950/85 px-2 py-0.5 font-black text-cyan-100 hover:border-cyan-100 hover:bg-cyan-800/80"
+          title="Drop from 4X Star Chart into Planetary / Singularity Action Stage (F)"
+          data-timeline-4x-descend
+          on:click={() => dispatch('descend', {})}
+        >
+          ▼ DESCEND TO {lockedNodeTitle.slice(0, 16) || 'WORLD'} [F]
+        </button>
+      {/if}
+      {#if canBuildOutpost}
+        <button
+          type="button"
+          class="rounded border border-amber-300/70 bg-amber-950/85 px-2 py-0.5 font-black text-amber-100 hover:border-amber-100 hover:bg-amber-800/80"
+          title="Spend 10 Quantum Sauce to fortify this conquered world with a 4X Relay Citadel (B)"
+          data-timeline-4x-outpost
+          on:click={() => dispatch('buildoutpost')}
+        >
+          ★ BUILD CITADEL (10 SAUCE) [B]
+        </button>
+      {/if}
+    </aside>
+  {/if}
+
+  <!-- Multidimensional Perspective Mode Switcher & Descent/Ascent Action Strip -->
+  {#if !isMapMode}
+    <div
+      class="pointer-events-auto absolute left-4 top-16 z-[7] flex flex-wrap items-center gap-1 font-mono text-[0.55rem] font-black uppercase tracking-[0.09em] md:left-14 md:top-[4.25rem]"
+      data-timeline-interactive
+      data-timeline-perspective-bar
+    >
+      {#if perspective === 'space-corridor'}
+        {#if hasLockedWorld}
+          <button
+            type="button"
+            class="rounded border border-amber-300/75 bg-amber-950/88 px-2.5 py-1 text-amber-100 shadow-[0_0_0.9rem_rgba(251,191,36,0.35)] hover:bg-amber-800/85"
+            title="Drop into low planetary horizon / cavern shaft / singularity cockpit stage (F)"
+            data-timeline-descend-btn
+            on:click={() => dispatch('descend', {})}
+          >
+            ▼ PLANET DESCENT [F]
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="rounded border border-cyan-300/45 bg-slate-950/82 px-2 py-1 text-cyan-200 hover:border-cyan-200 hover:text-white"
+          title="Enter Atmospheric Planet-Horizon Sidescroller"
+          on:click={() => dispatch('descend', { mode: 'planet-horizon' })}
+        >
+          HORIZON SKIM [1]
+        </button>
+        <button
+          type="button"
+          class="rounded border border-emerald-300/45 bg-slate-950/82 px-2 py-1 text-emerald-200 hover:border-emerald-200 hover:text-white"
+          title="Enter Metroid-Style Subterranean Vertical Shaft"
+          on:click={() => dispatch('descend', { mode: 'metroid-shaft' })}
+        >
+          METROID SHAFT [2]
+        </button>
+        <button
+          type="button"
+          class="rounded border border-fuchsia-300/45 bg-slate-950/82 px-2 py-1 text-fuchsia-200 hover:border-fuchsia-200 hover:text-white"
+          title="Enter 1st-Person Cockpit Singularity Racer"
+          on:click={() => dispatch('descend', { mode: 'cockpit-racer' })}
+        >
+          1ST-PERSON RACER [3]
+        </button>
+      {:else}
+        <button
+          type="button"
+          class="rounded border border-cyan-200/80 bg-cyan-950/90 px-2.5 py-1 text-cyan-100 shadow-[0_0_0.9rem_rgba(34,211,238,0.35)] hover:bg-cyan-800/90"
+          title="Ascend back to Space Overworld / 4X Sector Chart (R)"
+          data-timeline-ascend-btn
+          on:click={() => dispatch('ascend')}
+        >
+          ▲ ASCEND TO ORBIT [R]
+        </button>
+        <button
+          type="button"
+          class={`rounded border px-2 py-1 ${perspective === 'planet-horizon' ? 'border-amber-300 bg-amber-500/30 text-amber-50' : 'border-slate-600/60 bg-slate-950/80 text-slate-300'}`}
+          on:click={() => dispatch('descend', { mode: 'planet-horizon' })}
+        >
+          1·HORIZON
+        </button>
+        <button
+          type="button"
+          class={`rounded border px-2 py-1 ${perspective === 'metroid-shaft' ? 'border-emerald-300 bg-emerald-500/30 text-emerald-50' : 'border-slate-600/60 bg-slate-950/80 text-slate-300'}`}
+          on:click={() => dispatch('descend', { mode: 'metroid-shaft' })}
+        >
+          2·SHAFT
+        </button>
+        <button
+          type="button"
+          class={`rounded border px-2 py-1 ${perspective === 'cockpit-racer' ? 'border-fuchsia-300 bg-fuchsia-500/30 text-fuchsia-50' : 'border-slate-600/60 bg-slate-950/80 text-slate-300'}`}
+          on:click={() => dispatch('descend', { mode: 'cockpit-racer' })}
+        >
+          3·COCKPIT
+        </button>
+        <span class="rounded border border-amber-300/35 bg-slate-950/82 px-2 py-1 text-amber-200">
+          SAUCE: {quantumSauce}
+        </span>
+      {/if}
+    </div>
+  {/if}
+
+  {#if statusToast}
+    <div
+      class="pointer-events-none absolute left-1/2 top-24 z-[9] -translate-x-1/2 rounded border border-amber-300/70 bg-slate-950/92 px-3 py-1 font-mono text-[0.62rem] font-black uppercase tracking-[0.13em] text-amber-200 shadow-[0_0_1.2rem_rgba(251,191,36,0.35)]"
+      role="status"
+    >
+      {statusToast}
+    </div>
   {/if}
 
   <!-- Retrocausal Jump Rift CTA when approaching a time-loop node -->

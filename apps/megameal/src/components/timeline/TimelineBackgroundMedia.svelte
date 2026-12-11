@@ -26,8 +26,12 @@ export let eraKey = 'ancient-epoch'
 export let tintColor = 'rgba(15, 23, 42, 0.22)'
 export let loopStartSeconds = 0
 export let playOnceHoldEnd = false
+export let pauseVideo = false
 
-const dispatch = createEventDispatcher<{ settled: { settled: boolean } }>()
+const dispatch = createEventDispatcher<{
+  settled: { settled: boolean }
+  crescendo: { currentTime: number }
+}>()
 
 let container: HTMLDivElement | null = null
 let video: HTMLVideoElement | null = null
@@ -39,6 +43,7 @@ let playbackTimeout = 0
 let loadedVideoSrc = ''
 let activeStreamSrc = ''
 let inEndLoop = false
+let crescendoFired = false
 let mounted = false
 let endedHeld = false
 
@@ -46,6 +51,7 @@ $: activePoster = (endedHeld || inEndLoop) && endPosterSrc ? endPosterSrc : post
 $: if (mounted && videoSrc !== loadedVideoSrc) {
   endedHeld = false
   inEndLoop = false
+  crescendoFired = false
   dispatch('settled', { settled: false })
   loadedVideoSrc = videoSrc
   activeStreamSrc = videoSrc
@@ -54,12 +60,23 @@ $: if (mounted && videoSrc !== loadedVideoSrc) {
     video?.pause()
     showVideo = false
     mediaState = 'poster'
-  } else if (mediaPolicy !== 'reduced-motion') {
+  } else if (mediaPolicy !== 'reduced-motion' && !pauseVideo) {
     if (!showVideo) {
       void startVideo()
     } else if (video) {
       void reloadVideoForEra()
     }
+  }
+}
+
+$: if (mounted && video) {
+  if (pauseVideo && mediaState === 'playing') {
+    video.pause()
+    mediaState = 'paused'
+  } else if (!pauseVideo && mediaState === 'paused' && mediaPolicy !== 'reduced-motion') {
+    void video.play().then(markPlaying).catch(() => {})
+  } else if (!pauseVideo && !showVideo && videoSrc && mediaPolicy === 'automatic') {
+    void startVideo()
   }
 }
 
@@ -113,9 +130,10 @@ async function reloadVideoForEra() {
   }
 }
 
-async function startVideo() {
+async function startVideo(ignorePause = false) {
   if (
     !videoSrc ||
+    (pauseVideo && !ignorePause) ||
     mediaPolicy === 'reduced-motion' ||
     mediaState === 'loading' ||
     mediaState === 'playing'
@@ -160,9 +178,10 @@ export function replayFromStart() {
   const wasInEndLoop = inEndLoop
   endedHeld = false
   inEndLoop = false
+  crescendoFired = false
   activeStreamSrc = videoSrc
   dispatch('settled', { settled: false })
-  if (video && (mediaState === 'playing' || showVideo)) {
+  if (video && (mediaState === 'playing' || mediaState === 'paused' || showVideo)) {
     if (wasInEndLoop) {
       void reloadVideoForEra()
     } else {
@@ -170,7 +189,30 @@ export function replayFromStart() {
       void video.play().then(markPlaying).catch(() => {})
     }
   } else {
+    void startVideo(true)
+  }
+}
+
+export function switchToEndLoopNow() {
+  if (mediaPolicy === 'reduced-motion' || !endLoopVideoSrc || inEndLoop) return
+  clearPlaybackTimeout()
+  inEndLoop = true
+  crescendoFired = true
+  activeStreamSrc = endLoopVideoSrc
+  dispatch('settled', { settled: true })
+  if (video && showVideo) {
+    void reloadVideoForEra()
+  } else {
     void startVideo()
+  }
+}
+
+function handleTimeUpdate() {
+  if (!video || inEndLoop || !playOnceHoldEnd || crescendoFired) return
+  // Big Bang reaches maximum explosive crescendo right at ~4.75s
+  if (video.currentTime >= 4.75) {
+    crescendoFired = true
+    dispatch('crescendo', { currentTime: video.currentTime })
   }
 }
 
@@ -301,6 +343,7 @@ onMount(() => {
       preload="auto"
       on:play={syncPlaybackRate}
       on:playing={markPlaying}
+      on:timeupdate={handleTimeUpdate}
       on:ended={handleVideoEnded}
       on:error={markUnavailable}
     >

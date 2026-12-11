@@ -51,6 +51,10 @@ export type TimelineAnimatedSpriteId =
   | 'asteroid-shard'
   | 'asteroid-sponge'
   | 'player-ship'
+  | 'player-ship-side'
+  | 'player-ship-bank-up'
+  | 'player-ship-bank-down'
+  | 'player-ship-aft'
   | 'redacted-monolith'
   | 'stage-tachyon-shelter'
   | 'stage-sauce-rift'
@@ -320,6 +324,34 @@ export const TIMELINE_ANIMATED_SPRITES: Record<
     frames: ANIMATED_FRAME_COUNT,
     frameSize: ANIMATED_FRAME_SIZE,
     fps: 9.0,
+  },
+  'player-ship-side': {
+    src: '/assets/sprites/timeline/player-ship-side.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 9.0,
+    scaleBoost: 1.08,
+  },
+  'player-ship-bank-up': {
+    src: '/assets/sprites/timeline/player-ship-bank-up.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 9.0,
+    scaleBoost: 1.08,
+  },
+  'player-ship-bank-down': {
+    src: '/assets/sprites/timeline/player-ship-bank-down.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 9.0,
+    scaleBoost: 1.08,
+  },
+  'player-ship-aft': {
+    src: '/assets/sprites/timeline/player-ship-aft.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: ANIMATED_FRAME_SIZE,
+    fps: 10.0,
+    scaleBoost: 1.15,
   },
   'redacted-monolith': {
     src: '/assets/sprites/timeline/redacted-monolith.webp',
@@ -1170,7 +1202,7 @@ export function createTimelineChrBank(onSpriteLoad?: () => void) {
     const half = Math.round(-drawSize / 2)
 
     const prevSmooth = ctx.imageSmoothingEnabled
-    ctx.imageSmoothingEnabled = drawSize < 140
+    ctx.imageSmoothingEnabled = false
     ctx.drawImage(
       img,
       srcX,

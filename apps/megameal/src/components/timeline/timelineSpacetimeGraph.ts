@@ -73,8 +73,11 @@ export type TimelineAmbientEntity = {
   id: string
   realmId: TimelineRealmId
   kind:
+    | 'planet'
     | 'brown-dwarf'
     | 'planet-giant'
+    | 'black-hole'
+    | 'singularity'
     | 'leviathan'
     | 'void-tentacle'
     | 'nebula'
@@ -189,13 +192,13 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     baseCorruption: 0.08,
     physics: {
       label: 'HORIZON CRUISE',
-      maxSpeed: 540,
-      boostSpeed: 1120,
-      accel: 4.0,
-      drag: 1.1,
+      maxSpeed: 820,
+      boostSpeed: 1680,
+      accel: 4.2,
+      drag: 1.05,
     },
-    boundsX: 34000,
-    boundsY: 6400,
+    boundsX: 62000,
+    boundsY: 10800,
     boundsZ: 1000,
   },
   'orbital-graveyard': {
@@ -212,13 +215,13 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     baseCorruption: 0.18,
     physics: {
       label: 'ORBITAL SLINGSHOT',
-      maxSpeed: 580,
-      boostSpeed: 1180,
+      maxSpeed: 880,
+      boostSpeed: 1760,
       accel: 4.6,
-      drag: 1.25,
+      drag: 1.18,
     },
-    boundsX: 28000,
-    boundsY: 6800,
+    boundsX: 52000,
+    boundsY: 11400,
     boundsZ: 1000,
   },
   'alpha-omega-rift': {
@@ -235,14 +238,14 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     baseCorruption: 0.42,
     physics: {
       label: 'TEMPORAL SHEAR',
-      maxSpeed: 560,
-      boostSpeed: 1160,
+      maxSpeed: 850,
+      boostSpeed: 1720,
       accel: 4.4,
-      drag: 1.3,
-      shearCurrentX: 52,
+      drag: 1.22,
+      shearCurrentX: 64,
     },
-    boundsX: 40000,
-    boundsY: 7200,
+    boundsX: 72000,
+    boundsY: 12200,
     boundsZ: 1000,
   },
   'neon-abyss': {
@@ -259,13 +262,13 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     baseCorruption: 0.28,
     physics: {
       label: 'SLIPSTREAM',
-      maxSpeed: 640,
-      boostSpeed: 1280,
-      accel: 5.8,
-      drag: 1.65,
+      maxSpeed: 940,
+      boostSpeed: 1880,
+      accel: 5.6,
+      drag: 1.5,
     },
-    boundsX: 34000,
-    boundsY: 6600,
+    boundsX: 62000,
+    boundsY: 11200,
     boundsZ: 1000,
   },
   'terminal-void': {
@@ -282,13 +285,13 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     baseCorruption: 0.68,
     physics: {
       label: 'DEEP INERTIA',
-      maxSpeed: 520,
-      boostSpeed: 1060,
-      accel: 3.3,
-      drag: 0.85,
+      maxSpeed: 790,
+      boostSpeed: 1620,
+      accel: 3.5,
+      drag: 0.82,
     },
-    boundsX: 22000,
-    boundsY: 6800,
+    boundsX: 44000,
+    boundsY: 11600,
     boundsZ: 1000,
   },
 }
@@ -313,7 +316,7 @@ const PRUNED_NODE_SPECS: readonly PrunedNodeSpec[] = [
     eraKey: 'singularity-conflict',
     realmId: 'alpha-omega-rift',
     parentSlug: 'timelines/the-miranda-incident',
-    worldPos: [-3200, 2150, 0],
+    worldPos: [-5600, 3450, 0],
     mapOffset: [-480, 620, 0],
     hint: 'TEMPORAL SECURITY 773-B: Alternate Celsius timeline where Miranda survived. Stranded north of the main rift canyon.',
   },
@@ -324,7 +327,7 @@ const PRUNED_NODE_SPECS: readonly PrunedNodeSpec[] = [
     eraKey: 'conflict-epoch',
     realmId: 'alpha-omega-rift',
     parentSlug: 'timelines/snuggaliod-emergence',
-    worldPos: [5400, -2100, 0],
+    worldPos: [9200, -3500, 0],
     mapOffset: [-520, -680, 0],
     hint: 'EXTRADIMENSIONAL ECHO: Colossal mascot horror resonating between dead Quarnivor and Miranda.',
   },
@@ -335,7 +338,7 @@ const PRUNED_NODE_SPECS: readonly PrunedNodeSpec[] = [
     eraKey: 'golden-age',
     realmId: 'neon-abyss',
     parentSlug: 'timelines/corporate-empire',
-    worldPos: [1800, -2050, 0],
+    worldPos: [3400, -3450, 0],
     mapOffset: [680, -590, 0],
     hint: 'SECTOR 12 SUB-ABYSS: Off-map culinary bootstrap loop hidden beneath the Orion corporate skyway.',
   },
@@ -346,7 +349,7 @@ const PRUNED_NODE_SPECS: readonly PrunedNodeSpec[] = [
     eraKey: 'final-epoch',
     realmId: 'terminal-void',
     parentSlug: 'timelines/end-of-time',
-    worldPos: [400, 1950, 0],
+    worldPos: [900, 3350, 0],
     mapOffset: [540, 720, 0],
     hint: 'RW-78 MEMORY CRYSTAL: 1,342 causal iterations preserved at the heat-death boundary. Directive 42 active.',
   },
@@ -425,31 +428,31 @@ export function classifyEventBodyType(event: TimelinePortalEvent): {
   const slug = event.slug
   const type = event.contentType ?? ''
   if (slug === 'timeline' || slug === 'timelines/quantum-time-travel') {
-    return { bodyType: 'singularity', displayRadius: 190 }
+    return { bodyType: 'singularity', displayRadius: 480 }
   }
   if (
     slug === 'timelines/singularity-battle' ||
     slug === 'timelines/end-of-time'
   ) {
-    return { bodyType: 'black-hole', displayRadius: 260 }
+    return { bodyType: 'black-hole', displayRadius: 560 }
   }
   if (
     slug === 'timelines/scattering-and-silence' ||
     slug === 'timelines/the-miranda-incident'
   ) {
-    return { bodyType: 'nebula', displayRadius: 250 }
+    return { bodyType: 'nebula', displayRadius: 510 }
   }
   if (
     slug === 'timelines/spork-uprising' ||
     slug === 'timelines/snuggaliod-emergence'
   ) {
-    return { bodyType: 'planet-giant', displayRadius: 290 }
+    return { bodyType: 'planet-giant', displayRadius: 540 }
   }
   if (
     slug === 'timelines/the-forgotten-masses' ||
     slug === 'timelines/digital-awakening'
   ) {
-    return { bodyType: 'planet', displayRadius: 220 }
+    return { bodyType: 'planet', displayRadius: 390 }
   }
   if (
     slug === 'timelines/the-first-singularities' ||
@@ -457,23 +460,23 @@ export function classifyEventBodyType(event: TimelinePortalEvent): {
     slug === 'timelines/corporate-empire' ||
     slug === 'meat-cake'
   ) {
-    return { bodyType: 'citadel', displayRadius: 210 }
+    return { bodyType: 'citadel', displayRadius: 215 }
   }
   if (
     slug === 'timelines/metadata-sentience' ||
     slug === 'puppy-rescue-rations'
   ) {
-    return { bodyType: 'derelict', displayRadius: 155 }
+    return { bodyType: 'derelict', displayRadius: 118 }
   }
   if (type === 'video' || type === 'store' || type === 'cookbook') {
     return {
-      bodyType: hashString(slug, 71) > 0.68 ? 'brown-dwarf' : 'beacon',
-      displayRadius: hashString(slug, 71) > 0.68 ? 230 : 96,
+      bodyType: hashString(slug, 71) > 0.64 ? 'brown-dwarf' : 'beacon',
+      displayRadius: hashString(slug, 71) > 0.64 ? 330 : 48,
     }
   }
   return {
     bodyType: event.isKeyEvent ? 'planet' : 'beacon',
-    displayRadius: event.isKeyEvent ? 185 : 92,
+    displayRadius: event.isKeyEvent ? 360 : 52,
   }
 }
 
@@ -515,11 +518,42 @@ function buildAmbientDeepSpace(
   for (const realm of Object.values(realms)) {
     const isVortex = realm.sceneMode === 'spiral-vortex'
 
-    // 1. Giant lonely Brown Dwarfs floating in the vast dark
-    const dwarfCount = isVortex ? 7 : 5
+    // 0. Ultra-far Deep-Space Horizon Worlds & Distant Singularities (silent astronomical depth behind the void)
+    if (!isVortex) {
+      const farCount = 8
+      const farKinds: readonly TimelineAmbientEntity['kind'][] = [
+        'planet-giant',
+        'planet',
+        'black-hole',
+        'singularity',
+        'planet-giant',
+        'brown-dwarf',
+      ]
+      for (let i = 0; i < farCount; i++) {
+        const fx = (nextRand() - 0.5) * realm.boundsX * 0.42
+        const fy = (nextRand() - 0.5) * realm.boundsY * 0.36
+        const kind = farKinds[(i + realm.actNumber) % farKinds.length]
+        entities.push({
+          id: `far-world-${realm.id}-${i}`,
+          realmId: realm.id,
+          kind,
+          pos: [fx, fy, 0],
+          parallax: 0.08 + nextRand() * 0.11,
+          baseSize: 65 + nextRand() * 115,
+          coreColor: '#334155',
+          glowColor: '#94a3b8',
+          driftSpeed: 0.4 + nextRand() * 0.8,
+          phase: nextRand() * Math.PI * 2,
+          corruptionAura: 0.04,
+        })
+      }
+    }
+
+    // 1. Colossal lonely Gas Giants & Brown Dwarfs suspended far apart across the vast dark
+    const dwarfCount = isVortex ? 6 : 4
     for (let i = 0; i < dwarfCount; i++) {
-      const x = (nextRand() - 0.5) * realm.boundsX * 1.5
-      const y = (nextRand() - 0.5) * realm.boundsY * 1.4
+      const x = (nextRand() - 0.5) * realm.boundsX * 1.35
+      const y = (nextRand() - 0.5) * realm.boundsY * 1.25
       const z = isVortex ? -1400 - nextRand() * (realm.boundsZ - 2000) : 0
       const palettes: Array<[string, string]> = [
         ['#9a3412', '#fb923c'],
@@ -533,7 +567,7 @@ function buildAmbientDeepSpace(
           ? 'derelict'
           : realm.id === 'orbital-graveyard' && i % 3 === 2
             ? 'beacon'
-            : i % 3 === 0
+            : i % 2 === 0
               ? 'planet-giant'
               : 'brown-dwarf'
       entities.push({
@@ -541,29 +575,31 @@ function buildAmbientDeepSpace(
         realmId: realm.id,
         kind,
         pos: [x, y, z],
-        parallax: isVortex ? 1 : 0.34 + nextRand() * 0.36,
+        parallax: isVortex ? 1 : 0.32 + nextRand() * 0.28,
         baseSize:
-          kind === 'derelict' || kind === 'beacon'
-            ? 170 + nextRand() * 140
-            : 310 + nextRand() * 290,
+          kind === 'beacon'
+            ? 45 + nextRand() * 35
+            : kind === 'derelict'
+              ? 180 + nextRand() * 110
+              : 620 + nextRand() * 520,
         coreColor: core,
         glowColor: glow,
-        driftSpeed: 2 + nextRand() * 4,
+        driftSpeed: 1.5 + nextRand() * 3,
         phase: nextRand() * Math.PI * 2,
         corruptionAura: 0.15,
       })
     }
 
-    // 2. Lurking Deep-Space Horrors (Leviathans & Void Tentacles in dark reaches!)
+    // 2. Lurking Deep-Space Horrors (Colossal Leviathans & Void Tentacles out in the abyssal fringes!)
     const horrorCount =
-      realm.id === 'alpha-omega-rift' || realm.id === 'terminal-void' ? 6 : 4
+      realm.id === 'alpha-omega-rift' || realm.id === 'terminal-void' ? 5 : 3
     for (let i = 0; i < horrorCount; i++) {
-      // Lurk out in the eerie fringes / upper & lower dark abysses!
+      // Lurk far out in the eerie upper & lower dark abysses!
       const sideY = i % 2 === 0 ? 1 : -1
-      const x = (nextRand() - 0.5) * realm.boundsX * 1.6
+      const x = (nextRand() - 0.5) * realm.boundsX * 1.45
       const y = isVortex
         ? (nextRand() - 0.5) * realm.boundsY * 1.3
-        : sideY * (realm.boundsY * (0.28 + nextRand() * 0.52))
+        : sideY * (realm.boundsY * (0.3 + nextRand() * 0.48))
       const z = isVortex ? -2200 - nextRand() * (realm.boundsZ - 2800) : 0
       const isTentacle = i % 2 === 1
       entities.push({
@@ -571,11 +607,11 @@ function buildAmbientDeepSpace(
         realmId: realm.id,
         kind: isTentacle ? 'void-tentacle' : 'leviathan',
         pos: [x, y, z],
-        parallax: isVortex ? 1 : 0.48 + nextRand() * 0.34,
-        baseSize: 280 + nextRand() * 260,
+        parallax: isVortex ? 1 : 0.44 + nextRand() * 0.28,
+        baseSize: 540 + nextRand() * 440,
         coreColor: isTentacle ? '#a21caf' : '#be123c',
         glowColor: isTentacle ? '#e879f9' : '#fb7185',
-        driftSpeed: 6 + nextRand() * 9,
+        driftSpeed: 5 + nextRand() * 8,
         phase: nextRand() * Math.PI * 2,
         corruptionAura: 0.85,
       })
@@ -620,17 +656,17 @@ export function buildTimelineSpacetimeGraph(
     const rank = Math.max(0, bucket.indexOf(index))
     const count = Math.max(1, bucket.length)
 
-    // Expansive adventure corridors with distinct vertical choreography per Act (~2,350–2,950u between records)
+    // Vast, lonely deep-space corridors (~4,300–5,300u between worlds so empty void evokes awe & dread)
     const hA = hashString(event.slug, 13)
     const hB = hashString(event.slug, 37)
     const hC = hashString(event.slug, 89)
     const goldenAngle = rank * 2.399963 + hA * 1.4
     const stepXByAct: Record<TimelineRealmId, number> = {
-      'primordial-seam': 2350,
-      'orbital-graveyard': 2500,
-      'alpha-omega-rift': 2400,
-      'neon-abyss': 2600,
-      'terminal-void': 2950,
+      'primordial-seam': 4300,
+      'orbital-graveyard': 4600,
+      'alpha-omega-rift': 4500,
+      'neon-abyss': 4750,
+      'terminal-void': 5350,
     }
     const stepX = stepXByAct[realmId]
     const totalSpan = Math.max(1, count - 1) * stepX
@@ -640,28 +676,28 @@ export function buildTimelineSpacetimeGraph(
     let shapedY = 0
     if (realmId === 'primordial-seam') {
       // Act I: Grand orbital arch rising high above and dipping below the carrier horizon
-      shapedY = Math.sin(progress * Math.PI * 2.4) * 1080 + (hB - 0.5) * 420
+      shapedY = Math.sin(progress * Math.PI * 2.4) * 1680 + (hB - 0.5) * 620
     } else if (realmId === 'orbital-graveyard') {
       // Act II: Dramatic ascending/descending orbital switchback through derelict arrays
-      shapedY = (rank % 2 === 0 ? 1 : -1) * (880 + hB * 480)
+      shapedY = (rank % 2 === 0 ? 1 : -1) * (1380 + hB * 720)
     } else if (realmId === 'alpha-omega-rift') {
       // Act III: Deep fault-line canyon plunge crossing back & forth across the temporal shear seam
       shapedY =
-        Math.sin(rank * 1.35 + 0.6) * 1380 +
-        Math.cos(rank * 0.55) * 340 +
-        (hB - 0.5) * 380
+        Math.sin(rank * 1.35 + 0.6) * 2120 +
+        Math.cos(rank * 0.55) * 520 +
+        (hB - 0.5) * 560
     } else if (realmId === 'neon-abyss') {
       // Act IV: Long fast corporate skyway swoops with sweeping elevation dives
-      shapedY = Math.cos(progress * Math.PI * 3.0) * 1120 + (hB - 0.5) * 360
+      shapedY = Math.cos(progress * Math.PI * 3.0) * 1720 + (hB - 0.5) * 540
     } else {
       // Act V: Vast descending abyssal pilgrimage toward the Rebirth Singularity
-      shapedY = (0.5 - progress) * 1550 + Math.sin(rank * 2.1) * 520
+      shapedY = (0.5 - progress) * 2380 + Math.sin(rank * 2.1) * 780
     }
 
     const corridorX =
       rank === 0 && realmId === 'primordial-seam'
         ? startX
-        : startX + rank * stepX + (hA - 0.5) * 340
+        : startX + rank * stepX + (hA - 0.5) * 520
     const corridorY =
       rank === 0 && realmId === 'primordial-seam' ? 0 : shapedY
     const worldPos: [number, number, number] = [corridorX, corridorY, 0]
@@ -893,7 +929,7 @@ export function buildTimelineSpacetimeGraph(
       label: isRebirth ? 'ACT I · REBIRTH LOOP' : actShortLabel[nextId],
       isForward: true,
       isRetrocausal: isRebirth,
-      pos: [lastNode.worldPos[0] + 1850, lastNode.worldPos[1] * 0.5, 0],
+      pos: [lastNode.worldPos[0] + 2950, lastNode.worldPos[1] * 0.5, 0],
       color: isRebirth ? '#e879f9' : actPortalColor[nextId],
     })
 
@@ -908,14 +944,14 @@ export function buildTimelineSpacetimeGraph(
         label: actShortLabel[prevId],
         isForward: false,
         isRetrocausal: true,
-        pos: [firstNode.worldPos[0] - 1850, firstNode.worldPos[1] * 0.5, 0],
+        pos: [firstNode.worldPos[0] - 2950, firstNode.worldPos[1] * 0.5, 0],
         color: actPortalColor[prevId],
       })
     }
   }
 
   // Keep every Warp Zone portal safely clear of same-realm nodes and their arrival stand-off spawns
-  const minPortalClearance = 860
+  const minPortalClearance = 1350
   for (const portal of portals) {
     const realm = TIMELINE_REALMS[portal.fromRealmId]
     const realmNodes = nodes.filter(n => n.realmId === portal.fromRealmId)
