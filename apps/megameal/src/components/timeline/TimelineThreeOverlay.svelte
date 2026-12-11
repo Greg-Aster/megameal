@@ -208,6 +208,12 @@ function renderTick(now: number) {
       )
       planetMesh.rotation.x = t * 0.22
       planetMesh.rotation.y = t * 0.16
+    } else if (mission.mode === 'unsquadron-sky') {
+      // Distant 3D moon / ringed gas giant sinking gently beneath the stratosphere climb!
+      const camY = mission.camY ?? 0
+      planetGroup.position.set(11, 5 - camY * 0.004, -32)
+      planetMesh.rotation.y = t * 0.14
+      if (ringMesh) ringMesh.rotation.z = t * 0.2
     } else {
       // 1st-Person Cockpit Racer: 3D planet/singularity swelling dead-ahead as you close in!
       const zDist = -38 + mission.progress * 22

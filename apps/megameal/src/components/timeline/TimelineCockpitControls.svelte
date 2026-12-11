@@ -2,7 +2,7 @@
 import { createEventDispatcher } from 'svelte'
 import { STAGE_METADATA, STAGE_ORDER } from './timelineLevelMechanics'
 import type { TimelineRealmId, TimelineSpacetimeNode } from './timelineSpacetimeGraph'
-import type { TimelineGameplayPerspective } from './timelineMultiverseModes'
+import type { TimelineGameplayPerspective, TimelineMissionSubMode } from './timelineMultiverseModes'
 
 export let isMapMode = false
 export let isBannerPresentation = false
@@ -28,7 +28,7 @@ const dispatch = createEventDispatcher<{
   action: { active: boolean }
   actionpulse: undefined
   selectstage: { realmId: TimelineRealmId }
-  descend: { mode?: 'planet-horizon' | 'metroid-shaft' | 'cockpit-racer' }
+  descend: { mode?: TimelineMissionSubMode }
   ascend: undefined
   buildoutpost: undefined
   jump: undefined
@@ -232,6 +232,14 @@ function handleActionClick(event: MouseEvent) {
         >
           1ST-PERSON RACER [3]
         </button>
+        <button
+          type="button"
+          class="rounded border border-sky-300/55 bg-slate-950/82 px-2 py-1 text-sky-200 hover:border-sky-200 hover:text-white"
+          title="Enter U.N. Squadron Multi-Layer Cloud & Diagonal Stratosphere Climb (4)"
+          on:click={() => dispatch('descend', { mode: 'unsquadron-sky' })}
+        >
+          U.N. SQUADRON [4]
+        </button>
       {:else}
         <button
           type="button"
@@ -262,6 +270,13 @@ function handleActionClick(event: MouseEvent) {
           on:click={() => dispatch('descend', { mode: 'cockpit-racer' })}
         >
           3·COCKPIT
+        </button>
+        <button
+          type="button"
+          class={`rounded border px-2 py-1 ${perspective === 'unsquadron-sky' ? 'border-sky-300 bg-sky-500/30 text-sky-50' : 'border-slate-600/60 bg-slate-950/80 text-slate-300'}`}
+          on:click={() => dispatch('descend', { mode: 'unsquadron-sky' })}
+        >
+          4·SQUADRON
         </button>
         <span class="rounded border border-amber-300/35 bg-slate-950/82 px-2 py-1 text-amber-200">
           SAUCE: {quantumSauce}

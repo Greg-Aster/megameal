@@ -13,7 +13,7 @@ import TimelineThreeOverlay from './TimelineThreeOverlay.svelte'
 import { getTimelineEraMedia } from './timelineEraMedia'
 import { createTimelineStageRuntime, creditStageNodeDecoded, requiredSignalsForRealm } from './timelineLevelMechanics'
 import {
-  type TimelineGameplayPerspective, createMultiverseState, deploy4xRelayOutpost,
+  type TimelineGameplayPerspective, type TimelineMissionSubMode, createMultiverseState, deploy4xRelayOutpost,
   launchNodePerspectiveDescent, returnToSpaceOverworld,
 } from './timelineMultiverseModes'
 import {
@@ -224,7 +224,7 @@ function applyPasscodeState(detail: { snapshot: TimelineSaveSnapshot; tunedIndex
   timelineBackgroundMedia?.switchToEndLoopNow(); menuOpen = false; sessionState = 'playing'; recordPlayerActivity()
 }
 
-function triggerDescentMode(forcedMode?: 'planet-horizon' | 'metroid-shaft' | 'cockpit-racer', explicitIdx?: number) {
+function triggerDescentMode(forcedMode?: TimelineMissionSubMode, explicitIdx?: number) {
   const idx = explicitIdx ?? (lockOnIndex >= 0 ? lockOnIndex : ship.nearestNodeIndex)
   const node = spacetimeGraph.nodes[idx] ?? spacetimeGraph.nodes[0]
   if (!node) return
@@ -310,8 +310,8 @@ function handleKeyboardScroll(event: KeyboardEvent) {
   if (event.shiftKey) return
   const keyLower = event.key.toLowerCase()
   if (keyLower === 'm') { if (activePerspective !== 'space-corridor') triggerAscendOrbit(); setViewMode(isMapMode ? 'travel' : 'map'); event.preventDefault(); return }
-  if (keyLower === 'f' || keyLower === '1' || keyLower === '2' || keyLower === '3') {
-    triggerDescentMode(keyLower === '1' ? 'planet-horizon' : keyLower === '2' ? 'metroid-shaft' : keyLower === '3' ? 'cockpit-racer' : undefined)
+  if (keyLower === 'f' || keyLower === '1' || keyLower === '2' || keyLower === '3' || keyLower === '4') {
+    triggerDescentMode(keyLower === '1' ? 'planet-horizon' : keyLower === '2' ? 'metroid-shaft' : keyLower === '3' ? 'cockpit-racer' : keyLower === '4' ? 'unsquadron-sky' : undefined)
     event.preventDefault(); return
   }
   if ((keyLower === 'r' && activePerspective !== 'space-corridor') || (keyLower === 'b' && isMapMode)) {

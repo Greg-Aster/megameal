@@ -18,8 +18,22 @@ export type TimelineGameplayPerspective =
   | 'planet-horizon'
   | 'metroid-shaft'
   | 'cockpit-racer'
+  | 'unsquadron-sky'
+
+export type TimelineMissionSubMode = Exclude<
+  TimelineGameplayPerspective,
+  'space-corridor'
+>
 
 export type TimelineCutsceneKind = 'orbital-descent' | 'warp-engage' | 'ascent-orbit'
+
+export type SquadronVulcanShot = {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  age: number
+}
 
 export type PlanetStageObstacle = {
   id: string
@@ -27,12 +41,23 @@ export type PlanetStageObstacle = {
   y: number
   z: number
   radius: number
-  kind: 'planetoid' | 'leviathan' | 'tentacle' | 'ledge' | 'citadel-ruin' | 'shard'
+  kind:
+    | 'planetoid'
+    | 'leviathan'
+    | 'tentacle'
+    | 'ledge'
+    | 'citadel-ruin'
+    | 'shard'
+    | 'interceptor'
+    | 'sky-carrier'
   spriteId: TimelineAnimatedSpriteId
   phase: number
   driftSpeed: number
   collected?: boolean
   stunTimer?: number
+  hp?: number
+  maxHp?: number
+  destroyed?: boolean
 }
 
 export type PlanetDescentMission = {
@@ -40,13 +65,13 @@ export type PlanetDescentMission = {
   nodeId: string
   title: string
   bodyType: TimelineBodyType
-  mode: 'planet-horizon' | 'metroid-shaft' | 'cockpit-racer'
+  mode: TimelineMissionSubMode
   accentColor: string
   skyTopColor: string
   skyHorizonColor: string
   groundColor: string
   planetSpriteId: TimelineAnimatedSpriteId
-  /** Player ship local coordinates inside the mission stage */
+  /** Player ship coordinates (or local offset in auto-scrolling UN Squadron sky climb) */
   px: number
   py: number
   pz: number
@@ -54,6 +79,12 @@ export type PlanetDescentMission = {
   vy: number
   vz: number
   facingRight: boolean
+  /** Auto-scrolling camera coordinates & climb pitch for UN Squadron multi-layer cloudclimb! */
+  camX?: number
+  camY?: number
+  climbAngle?: number
+  vulcanCooldown?: number
+  shots?: SquadronVulcanShot[]
   /** Mission target core / archive chamber coordinates */
   goalX: number
   goalY: number
@@ -190,7 +221,7 @@ export function deploy4xRelayOutpost(
  */
 export function selectWorldMissionMode(
   node: TimelineSpacetimeNode,
-): 'planet-horizon' | 'metroid-shaft' | 'cockpit-racer' {
+): TimelineMissionSubMode {
   if (
     node.bodyType === 'black-hole' ||
     node.bodyType === 'singularity' ||
@@ -201,6 +232,17 @@ export function selectWorldMissionMode(
   }
   const slug = node.id.toLowerCase()
   if (
+    node.bodyType === 'planet-giant' ||
+    slug.includes('corporate') ||
+    slug.includes('burger') ||
+    slug.includes('sad-snax') ||
+    slug.includes('miranda') ||
+    slug.includes('uprising') ||
+    node.index % 4 === 2
+  ) {
+    return 'unsquadron-sky'
+  }
+  if (
     node.bodyType === 'citadel' ||
     node.bodyType === 'derelict' ||
     node.bodyType === 'redacted' ||
@@ -209,16 +251,39 @@ export function selectWorldMissionMode(
     slug.includes('metadata') ||
     slug.includes('quarry') ||
     slug.includes('spork') ||
-    node.index % 3 === 1
+    node.index % 4 === 1
   ) {
     return 'metroid-shaft'
   }
   return 'planet-horizon'
 }
 
+function getSquadronCameraClimbRate(camX: number): number {
+  // Phase 1 (0..1300): Low-altitude supersonic cloud-deck skim
+  if (camX < 1300) return 0
+  // Phase 2 (1300..3100): Iconic U.N. Squadron diagonal thunderhead cloud-climb! (+0.78 vertical per X)
+  if (camX < 3100) {
+    const ramp = Math.min(1, (camX - 1300) / 350)
+    return 0.78 * ramp
+  }
+  // Phase 3 (3100..4400): Steep stratospheric breakthrough climb (+1.05 vertical per X) into upper sky-carrier deck!
+  if (camX < 4400) return 1.05
+  // Phase 4 (4400+): Level off in high golden stratosphere to duel the colossal Sky-Carrier!
+  return Math.max(0, 1.05 * (1 - (camX - 4400) / 360))
+}
+
+function integrateSquadronClimbY(targetX: number): number {
+  let y = 0
+  const step = 40
+  for (let x = 0; x < targetX; x += step) {
+    y += getSquadronCameraClimbRate(x) * Math.min(step, targetX - x)
+  }
+  return y
+}
+
 export function buildPlanetDescentMission(
   node: TimelineSpacetimeNode,
-  forcedMode?: 'planet-horizon' | 'metroid-shaft' | 'cockpit-racer',
+  forcedMode?: TimelineMissionSubMode,
 ): PlanetDescentMission {
   const mode = forcedMode ?? selectWorldMissionMode(node)
   const accentColor = TIMELINE_BRANCH_COLORS[node.branchId] ?? '#67e8f9'
@@ -278,6 +343,110 @@ export function buildPlanetDescentMission(
     'horror-dreadnought',
     'landmark-void-manta',
   ]
+
+  if (mode === 'unsquadron-sky') {
+    // U.N. Squadron (Area 88 SNES) Homage: Multi-speed parallax cloud ocean that pitches UP into a dramatic diagonal/vertical stratospheric climb & Sky-Carrier boss intercept!
+    const stageLength = 5100
+    const interceptorSprites: readonly TimelineAnimatedSpriteId[] = [
+      'derelict-fighter',
+      'derelict-crescent',
+      'horror-manta',
+      'derelict-cruiser',
+    ]
+    for (let i = 0; i < 22; i++) {
+      const wx = 520 + i * 195
+      const climbCenterY = integrateSquadronClimbY(wx)
+      const waveOffset = Math.sin(i * 1.15) * 145 + (rand() - 0.5) * 70
+      obstacles.push({
+        id: `sq-wing-${i}`,
+        x: wx,
+        y: climbCenterY + waveOffset,
+        z: 0,
+        radius: i % 5 === 4 ? 62 : 34,
+        kind: 'interceptor',
+        spriteId:
+          i % 5 === 4
+            ? 'horror-dreadnought'
+            : interceptorSprites[i % interceptorSprites.length],
+        phase: rand() * Math.PI * 2,
+        driftSpeed: 85 + rand() * 55,
+        hp: i % 5 === 4 ? 4 : 2,
+        maxHp: i % 5 === 4 ? 4 : 2,
+      })
+      if (i % 2 === 0) {
+        obstacles.push({
+          id: `sq-sauce-${i}`,
+          x: wx + 80,
+          y: climbCenterY - waveOffset * 0.65,
+          z: 0,
+          radius: 26,
+          kind: 'shard',
+          spriteId: 'asteroid-crystal',
+          phase: i * 0.6,
+          driftSpeed: 0,
+        })
+      }
+    }
+    // Colossal Stratosphere Sky-Fortress Boss (Burger-Train / Dreadnought Carrier) cruising above the top cloud deck!
+    const bossX = stageLength - 180
+    const bossY = integrateSquadronClimbY(bossX) + 25
+    obstacles.push({
+      id: 'sq-sky-carrier-boss',
+      x: bossX,
+      y: bossY,
+      z: 0,
+      radius: 175,
+      kind: 'sky-carrier',
+      spriteId:
+        node.branchId === 'corporate'
+          ? 'landmark-burger-train'
+          : 'horror-dreadnought',
+      phase: 0,
+      driftSpeed: 40,
+      hp: 14,
+      maxHp: 14,
+    })
+
+    return {
+      nodeIndex: node.index,
+      nodeId: node.id,
+      title: node.title,
+      bodyType: node.bodyType,
+      mode,
+      accentColor,
+      skyTopColor: '#07132c',
+      skyHorizonColor:
+        node.branchId === 'corporate'
+          ? '#d97706'
+          : node.branchId === 'quarnivor'
+            ? '#be123c'
+            : '#0284c7',
+      groundColor: '#1e293b',
+      planetSpriteId,
+      px: -120,
+      py: 0,
+      pz: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      facingRight: true,
+      camX: 0,
+      camY: 0,
+      climbAngle: 0,
+      vulcanCooldown: 0,
+      shots: [],
+      goalX: stageLength,
+      goalY: bossY,
+      goalZ: 0,
+      stageLength,
+      shaftDepth: 0,
+      shaftHalfWidth: 360,
+      progress: 0,
+      beaconReached: false,
+      sauceCollected: 0,
+      obstacles,
+    }
+  }
 
   if (mode === 'metroid-shaft') {
     // Metroid/Zebes-style vertical subterranean planetoid shaft! Plunge 3,600m down through alternating cavern ledges & colossal burrowers!
@@ -522,15 +691,17 @@ export function buildPlanetDescentMission(
 export function launchNodePerspectiveDescent(
   state: TimelineMultiverseState,
   node: TimelineSpacetimeNode,
-  forcedMode?: 'planet-horizon' | 'metroid-shaft' | 'cockpit-racer',
+  forcedMode?: TimelineMissionSubMode,
 ) {
   const mission = buildPlanetDescentMission(node, forcedMode)
   const modeLabel =
-    mission.mode === 'metroid-shaft'
-      ? 'SUBTERRANEAN CAVERN SHAFT · VERTICAL DESCENT'
-      : mission.mode === 'cockpit-racer'
-        ? '1ST-PERSON COCKPIT TRENCH · SINGULARITY RUN'
-        : 'ATMOSPHERIC ORBITAL SKIM · PLANET HORIZON'
+    mission.mode === 'unsquadron-sky'
+      ? 'U.N. SQUADRON STRATOSPHERE CLIMB · MULTI-LAYER SKY ASSAULT'
+      : mission.mode === 'metroid-shaft'
+        ? 'SUBTERRANEAN CAVERN SHAFT · VERTICAL DESCENT'
+        : mission.mode === 'cockpit-racer'
+          ? '1ST-PERSON COCKPIT TRENCH · SINGULARITY RUN'
+          : 'ATMOSPHERIC ORBITAL SKIM · PLANET HORIZON'
   state.mission = mission
   state.cutscene = {
     active: true,
@@ -640,6 +811,128 @@ export function stepMultiverseModes(options: {
   if (!m || state.perspective === 'space-corridor') return
 
   const boostMult = control.boosting ? 1.75 : 1
+
+  if (m.mode === 'unsquadron-sky') {
+    // U.N. Squadron Auto-Scrolling Multi-Layer Sky & Diagonal Cloud-Climb Physics!
+    const camX = m.camX ?? 0
+    const camY = m.camY ?? 0
+    const scrollSpeed = (camX > m.goalX - 360 ? 85 : 350) * (control.boosting ? 1.55 : 1)
+    const climbRate = getSquadronCameraClimbRate(camX)
+    const nextCamX = Math.min(m.goalX, camX + scrollSpeed * delta)
+    const nextCamY = camY + scrollSpeed * climbRate * delta
+    m.camX = nextCamX
+    m.camY = nextCamY
+    const targetAngle = Math.atan2(climbRate, 1)
+    m.climbAngle = (m.climbAngle ?? 0) + (targetAngle - (m.climbAngle ?? 0)) * (1 - Math.exp(-delta * 4.5))
+
+    // Player maneuvers freely inside the screen frame (px in [-225..200], py in [-165..165])
+    const sx = autopilotActive ? Math.sin(animationTime * 1.8) * 0.55 : control.steerX
+    const sy = autopilotActive ? Math.cos(animationTime * 2.1) * 0.65 : control.steerY
+    const ease = 1 - Math.exp(-delta * 7.5)
+    m.vx += (sx * 360 - m.vx) * ease
+    m.vy += (sy * 340 - m.vy) * ease
+    m.px = clampVal(m.px + m.vx * delta, -225, 200)
+    m.py = clampVal(m.py + m.vy * delta, -165, 165)
+    m.progress = clampVal(nextCamX / Math.max(1, m.goalX), 0, 1)
+
+    const shipWorldX = nextCamX + m.px
+    const shipWorldY = nextCamY + m.py
+
+    // Rapid-fire U.N. Squadron Twin Nose Vulcan Cannons (auto-bursts when steering, holding Space/Boost, or engaging Sky-Carrier!)
+    m.shots ??= []
+    m.vulcanCooldown = Math.max(0, (m.vulcanCooldown ?? 0) - delta)
+    const wantFire =
+      Boolean(control.braking) ||
+      control.boosting ||
+      autopilotActive ||
+      Math.abs(sx) > 0.05 ||
+      Math.abs(sy) > 0.05 ||
+      nextCamX > m.goalX - 720
+    if (wantFire && m.vulcanCooldown <= 0) {
+      m.vulcanCooldown = 0.13
+      const fireAng = (m.climbAngle ?? 0) * 0.65 + clampVal(m.vy / 950, -0.25, 0.25)
+      const spd = 1120
+      for (const barrelOffset of [-7, 7]) {
+        m.shots.push({
+          x: shipWorldX + 22,
+          y: shipWorldY + barrelOffset,
+          vx: Math.cos(fireAng) * spd,
+          vy: Math.sin(fireAng) * spd,
+          age: 0,
+        })
+      }
+    }
+
+    // Step Vulcan bolts & intercept enemy fighters + Sky-Carrier Boss!
+    for (let s = m.shots.length - 1; s >= 0; s--) {
+      const shot = m.shots[s]
+      shot.x += shot.vx * delta
+      shot.y += shot.vy * delta
+      shot.age += delta
+      if (shot.age > 0.95) {
+        m.shots.splice(s, 1)
+        continue
+      }
+      let hit = false
+      for (const obs of m.obstacles) {
+        if (obs.destroyed || (obs.kind !== 'interceptor' && obs.kind !== 'sky-carrier')) continue
+        const oy =
+          obs.y +
+          Math.sin(animationTime * (obs.kind === 'sky-carrier' ? 1.1 : 2.3) + obs.phase) *
+            (obs.kind === 'sky-carrier' ? 55 : 42)
+        if (Math.hypot(shot.x - obs.x, shot.y - oy) < obs.radius * 0.85) {
+          hit = true
+          obs.hp = (obs.hp ?? 1) - 1
+          obs.stunTimer = 0.12
+          if (obs.hp <= 0) {
+            obs.destroyed = true
+            const reward = obs.kind === 'sky-carrier' ? 12 : 2
+            m.sauceCollected += reward
+            grantQuantumSauce(state, reward)
+            if (obs.kind === 'sky-carrier' && !m.beaconReached) {
+              m.beaconReached = true
+              state.statusToast = `STRATOSPHERE SKY-CARRIER DOWN (+12 SAUCE) · SECTOR CONQUERED!`
+              state.statusToastTimer = 3.4
+              onBeaconDecoded(m.nodeIndex)
+            }
+          }
+          break
+        }
+      }
+      if (hit) m.shots.splice(s, 1)
+    }
+
+    // Check pickups & collisions against active squadron waves
+    for (const obs of m.obstacles) {
+      if (obs.destroyed) continue
+      if (obs.stunTimer && obs.stunTimer > 0) obs.stunTimer = Math.max(0, obs.stunTimer - delta)
+      if (obs.kind === 'interceptor' && obs.x - nextCamX < 520) {
+        obs.x -= obs.driftSpeed * delta
+      }
+      const oy =
+        obs.kind === 'interceptor' || obs.kind === 'sky-carrier'
+          ? obs.y + Math.sin(animationTime * 2.1 + obs.phase) * 42
+          : obs.y
+      const d = Math.hypot(shipWorldX - obs.x, shipWorldY - oy)
+      if (obs.kind === 'shard' && !obs.collected && d < 54) {
+        obs.collected = true
+        m.sauceCollected += 2
+        grantQuantumSauce(state, 2)
+      } else if ((obs.kind === 'interceptor' || obs.kind === 'sky-carrier') && d < obs.radius * 0.65) {
+        m.vx = -220
+        options.ship.cameraShake = Math.max(options.ship.cameraShake, 0.38)
+      }
+    }
+
+    if (!m.beaconReached && nextCamX >= m.goalX - 15) {
+      const boss = m.obstacles.find(o => o.kind === 'sky-carrier')
+      if (!boss || boss.destroyed) {
+        m.beaconReached = true
+        onBeaconDecoded(m.nodeIndex)
+      }
+    }
+    return
+  }
 
   if (m.mode === 'cockpit-racer') {
     // 1st-Person Cockpit Racer physics: high-speed forward Z rush + crisp banking X/Y strafe!
@@ -1014,6 +1307,10 @@ export function paintMultiverseMissionStage(
   const m = state.mission
   if (!m || state.perspective === 'space-corridor') return false
 
+  if (m.mode === 'unsquadron-sky') {
+    paintUnSquadronSkyStage(ctx, chrBank, m, stageWidth, stageHeight, animationTime)
+    return true
+  }
   if (m.mode === 'cockpit-racer') {
     paintCockpitRacerStage(ctx, chrBank, m, stageWidth, stageHeight, animationTime)
     return true
@@ -1024,6 +1321,347 @@ export function paintMultiverseMissionStage(
   }
   paintPlanetHorizonStage(ctx, chrBank, m, stageWidth, stageHeight, animationTime)
   return true
+}
+
+function paintUnSquadronSkyStage(
+  ctx: CanvasRenderingContext2D,
+  chrBank: TimelineChrBank,
+  m: PlanetDescentMission,
+  W: number,
+  H: number,
+  t: number,
+) {
+  ctx.save()
+  const camX = m.camX ?? 0
+  const camY = m.camY ?? 0
+  const altRatio = clampVal(camY / 2600, 0, 1)
+
+  // 1. Dynamic Altitude Sky Gradient: Golden/Cerulean troposphere at low altitude -> deep indigo/starlit stratosphere as you climb!
+  const sky = ctx.createLinearGradient(0, 0, 0, H)
+  sky.addColorStop(0, altRatio > 0.55 ? '#020617' : '#0b1938')
+  sky.addColorStop(0.52, altRatio > 0.65 ? '#1e1b4b' : m.skyHorizonColor)
+  sky.addColorStop(1, altRatio > 0.7 ? m.skyHorizonColor : '#fde68a')
+  ctx.fillStyle = sky
+  ctx.fillRect(0, 0, W, H)
+
+  // Upper stratosphere stars emerge naturally as camY climbs above the lower cloud sea!
+  if (altRatio > 0.18) {
+    ctx.fillStyle = '#f8fafc'
+    const starAlpha = clampVal((altRatio - 0.18) * 1.15, 0, 0.85)
+    for (let i = 0; i < 42; i++) {
+      const sx = (((i * 197 - camX * 0.04) % W) + W) % W
+      const sy = (((i * 89 + camY * 0.05) % (H * 0.65)) + H * 0.65) % (H * 0.65)
+      ctx.globalAlpha = starAlpha * (0.4 + (i % 3) * 0.25)
+      ctx.fillRect(Math.round(sx), Math.round(sy), i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1)
+    }
+    ctx.globalAlpha = 1
+  }
+
+  // Distant celestial moon / gas giant hanging behind the high cirrus clouds (parallax 0.06x)
+  ctx.save()
+  ctx.translate(
+    Math.round(W * 0.74 - camX * 0.03),
+    Math.round(H * 0.22 + camY * 0.04),
+  )
+  ctx.globalAlpha = 0.42
+  chrBank.drawAnimatedSprite(ctx, m.planetSpriteId, Math.round(Math.min(W, H) * 0.36), t * 0.4, 0, {
+    allowGlitch: false,
+  })
+  ctx.restore()
+
+  // 2. U.N. SQUADRON 6-TIER MULTI-SPEED 16-BIT PIXEL CUMULUS & MOUNTAIN PARALLAX DECKS!
+  // Continuous billowing SNES cloud banks (rim highlight -> cloud body -> deep underbelly shadow, ZERO detached semicircles!)
+  const drawCloudDeck = (opts: {
+    parallaxX: number
+    parallaxY: number
+    baseY: number
+    amp: number
+    freq: number
+    rimHex: string
+    bodyHex: string
+    shadeHex: string
+    alpha: number
+    isMountain?: boolean
+  }) => {
+    const {
+      parallaxX,
+      parallaxY,
+      baseY,
+      amp,
+      freq,
+      rimHex,
+      bodyHex,
+      shadeHex,
+      alpha,
+      isMountain,
+    } = opts
+    const layerY = baseY + camY * parallaxY
+    if (layerY - amp * 1.8 > H + 60) return
+    ctx.save()
+    ctx.globalAlpha = alpha
+    const scrollX = camX * parallaxX + t * (26 * parallaxX)
+    const stepPx = 6
+
+    const sampleCrest = (sx: number) => {
+      const wx = sx + scrollX
+      if (isMountain) {
+        // Jagged 16-bit SNES mountain ridge silhouette
+        const tri1 = Math.abs((((wx * freq * 0.6) % 2) + 2) % 2 - 1) * 2 - 1
+        const tri2 = Math.abs((((wx * freq * 1.35 + 0.4) % 2) + 2) % 2 - 1) * 2 - 1
+        return layerY - Math.round((tri1 * amp * 0.65 + tri2 * amp * 0.35) / 3) * 3
+      }
+      // Quantized multi-octave cumulus billows (smooth rounded domes + crisp 3px pixel steps!)
+      const b1 = Math.abs(Math.sin(wx * freq)) * amp * 0.68
+      const b2 = Math.abs(Math.sin(wx * freq * 2.15 + 1.3)) * amp * 0.32
+      const b3 = Math.cos(wx * freq * 0.45 + parallaxX * 7) * amp * 0.24
+      return layerY - Math.round((b1 + b2 + b3) / 3) * 3
+    }
+
+    const bottomY = H + 80
+
+    // Pass 1: Sunlit upper cloud rim highlight (top crest)
+    ctx.fillStyle = rimHex
+    ctx.beginPath()
+    ctx.moveTo(-12, bottomY)
+    for (let sx = -12; sx <= W + 12; sx += stepPx) {
+      ctx.lineTo(sx, sampleCrest(sx))
+    }
+    ctx.lineTo(W + 12, bottomY)
+    ctx.closePath()
+    ctx.fill()
+
+    // Pass 2: Mid-tone 16-bit cloud body Band (+7px below sunlit rim)
+    ctx.fillStyle = bodyHex
+    ctx.beginPath()
+    ctx.moveTo(-12, bottomY)
+    for (let sx = -12; sx <= W + 12; sx += stepPx) {
+      ctx.lineTo(sx, sampleCrest(sx) + (isMountain ? 5 : 8))
+    }
+    ctx.lineTo(W + 12, bottomY)
+    ctx.closePath()
+    ctx.fill()
+
+    // Pass 3: Deep atmospheric cloud underbelly shadow (+22px below crest)
+    ctx.fillStyle = shadeHex
+    ctx.beginPath()
+    ctx.moveTo(-12, bottomY)
+    for (let sx = -12; sx <= W + 12; sx += stepPx) {
+      const shadowJitter = Math.round(Math.sin((sx + scrollX) * freq * 1.7) * 4)
+      ctx.lineTo(sx, sampleCrest(sx) + (isMountain ? 18 : 22 + shadowJitter))
+    }
+    ctx.lineTo(W + 12, bottomY)
+    ctx.closePath()
+    ctx.fill()
+
+    ctx.restore()
+  }
+
+  // Layer 1 (0.10x): Distant horizon mountain range (sinks out of sight as you climb into the clouds!)
+  drawCloudDeck({
+    parallaxX: 0.1,
+    parallaxY: 0.22,
+    baseY: H * 0.66,
+    amp: 46,
+    freq: 0.0045,
+    rimHex: '#64748b',
+    bodyHex: '#334155',
+    shadeHex: '#1e293b',
+    alpha: 0.85,
+    isMountain: true,
+  })
+  // Layer 2 (0.24x): Far golden-pink anvil thunderhead bank
+  drawCloudDeck({
+    parallaxX: 0.24,
+    parallaxY: 0.28,
+    baseY: H * 0.72,
+    amp: 56,
+    freq: 0.0065,
+    rimHex: '#fef08a',
+    bodyHex: '#cbd5e1',
+    shadeHex: '#475569',
+    alpha: 0.92,
+  })
+  // Layer 3 (0.48x): Mid-altitude towering cumulus deck (drops past your wings during the diagonal climb!)
+  drawCloudDeck({
+    parallaxX: 0.48,
+    parallaxY: 0.4,
+    baseY: H * 0.81,
+    amp: 52,
+    freq: 0.0085,
+    rimHex: '#ffffff',
+    bodyHex: '#e2e8f0',
+    shadeHex: '#64748b',
+    alpha: 0.96,
+  })
+  // Layer 4 (0.82x): Fast low-troposphere cloud sea rushing beneath your belly
+  drawCloudDeck({
+    parallaxX: 0.82,
+    parallaxY: 0.56,
+    baseY: H * 0.91,
+    amp: 44,
+    freq: 0.011,
+    rimHex: '#fffbeb',
+    bodyHex: '#cbd5e1',
+    shadeHex: '#334155',
+    alpha: 0.98,
+  })
+
+  // Layer 5: Floating mid-sky lenticular cloud islands at multiple altitudes so climbing through the sky passes distinct cloud shelves!
+  for (let c = 0; c < 14; c++) {
+    const pX = 0.34 + (c % 4) * 0.22
+    const islandWorldY = -40 + c * 175
+    const sy = H * 0.5 - (islandWorldY - camY) * 0.52
+    if (sy < -60 || sy > H + 60) continue
+    const spanW = W + 380
+    const sx = ((((c * 310 - camX * pX - t * 45 * pX) % spanW) + spanW) % spanW) - 190
+    const w = 95 + (c % 4) * 38
+    ctx.save()
+    ctx.globalAlpha = 0.76
+    // Flat-bottomed 16-bit SNES cumulus shelf (3 stacked pixel terraces)
+    ctx.fillStyle = '#475569'
+    ctx.fillRect(Math.round(sx - w * 0.48), Math.round(sy + 4), Math.round(w * 0.96), 8)
+    ctx.fillStyle = '#cbd5e1'
+    ctx.fillRect(Math.round(sx - w * 0.44), Math.round(sy - 3), Math.round(w * 0.88), 8)
+    ctx.fillStyle = '#fef9c3'
+    ctx.fillRect(Math.round(sx - w * 0.32), Math.round(sy - 10), Math.round(w * 0.64), 7)
+    ctx.fillRect(Math.round(sx - w * 0.16), Math.round(sy - 15), Math.round(w * 0.32), 5)
+    ctx.restore()
+  }
+
+  // Layer 6: High-altitude Stratosphere Cloud Carpet waiting at the top of the climb (emerges from BELOW once camY > 1400!)
+  const upperDeckBaseY = H * 0.86 + (1950 - camY) * 0.42
+  if (upperDeckBaseY - 65 < H + 70) {
+    drawCloudDeck({
+      parallaxX: 0.66,
+      parallaxY: 0,
+      baseY: upperDeckBaseY,
+      amp: 38,
+      freq: 0.009,
+      rimHex: '#fef3c7',
+      bodyHex: '#a5b4fc',
+      shadeHex: '#1e1b4b',
+      alpha: 0.88,
+    })
+  }
+
+  // 3. World-to-screen projection centered on the auto-climbing Squadron camera (camX, camY)
+  const worldScale = Math.min(W, H) / 480
+  const cx = W * 0.5
+  const cy = H * 0.5
+
+  // Enemy Interceptor Squadrons, Sauce Pickups & Colossal Stratosphere Sky-Carrier Boss!
+  for (const obs of m.obstacles) {
+    if (obs.destroyed || (obs.kind === 'shard' && obs.collected)) continue
+    const oy =
+      obs.kind === 'interceptor' || obs.kind === 'sky-carrier'
+        ? obs.y +
+          Math.sin(t * (obs.kind === 'sky-carrier' ? 1.1 : 2.3) + obs.phase) *
+            (obs.kind === 'sky-carrier' ? 55 : 42)
+        : obs.y
+    const sx = cx + (obs.x - camX) * worldScale
+    const sy = cy - (oy - camY) * worldScale
+    const drawPx = Math.round(obs.radius * 2.25 * worldScale)
+    if (sx + drawPx < -120 || sx - drawPx > W + 140 || sy + drawPx < -120 || sy - drawPx > H + 120) {
+      continue
+    }
+
+    ctx.save()
+    ctx.translate(Math.round(sx), Math.round(sy))
+    if (obs.kind === 'shard') {
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.fillStyle = '#fef08a'
+      ctx.beginPath()
+      ctx.moveTo(0, -8)
+      ctx.lineTo(8, 0)
+      ctx.lineTo(0, 8)
+      ctx.lineTo(-8, 0)
+      ctx.closePath()
+      ctx.fill()
+    } else {
+      // Face enemy fighters westward toward the player!
+      if (obs.kind === 'interceptor') ctx.scale(-1, 1)
+      if (obs.stunTimer && obs.stunTimer > 0) {
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = 0.95
+      }
+      chrBank.drawAnimatedSprite(ctx, obs.spriteId, drawPx, t * 1.4, obs.phase, {
+        allowGlitch: obs.kind === 'sky-carrier',
+      })
+      if (obs.kind === 'sky-carrier' && obs.hp !== undefined && obs.maxHp) {
+        // SNES Boss Armor Gauge above the colossal Sky-Carrier!
+        const bw = 128
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.85)'
+        ctx.fillRect(-bw / 2, -drawPx * 0.44 - 16, bw, 8)
+        ctx.fillStyle = '#fb7185'
+        ctx.fillRect(-bw / 2 + 1, -drawPx * 0.44 - 15, Math.round(((bw - 2) * obs.hp) / obs.maxHp), 6)
+        ctx.font = 'bold 8px monospace'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = '#fef08a'
+        ctx.fillText('STRATOSPHERE SKY-CARRIER', 0, -drawPx * 0.44 - 20)
+      }
+    }
+    ctx.restore()
+  }
+
+  // 4. Twin Nose Vulcan Plasma Tracer Stream!
+  if (m.shots && m.shots.length > 0) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = '#fef08a'
+    ctx.lineWidth = 2.6
+    for (const shot of m.shots) {
+      const sx = cx + (shot.x - camX) * worldScale
+      const sy = cy - (shot.y - camY) * worldScale
+      ctx.beginPath()
+      ctx.moveTo(Math.round(sx - 14), Math.round(sy))
+      ctx.lineTo(Math.round(sx + 8), Math.round(sy))
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  // 5. Player Fighter Jet Banking & Pitching Up into the Climb!
+  const shipSX = cx + m.px * worldScale
+  const shipSY = cy - m.py * worldScale
+  const pitchAngle = -((m.climbAngle ?? 0) * 0.62 + clampVal(m.vy / 850, -0.32, 0.32))
+  ctx.save()
+  ctx.translate(Math.round(shipSX), Math.round(shipSY))
+  ctx.rotate(pitchAngle)
+  const jetSprite: TimelineAnimatedSpriteId =
+    m.vy > 45 || (m.climbAngle ?? 0) > 0.25
+      ? 'player-ship-bank-up'
+      : m.vy < -45
+        ? 'player-ship-bank-down'
+        : 'player-ship-side'
+  chrBank.drawAnimatedSprite(ctx, jetSprite, 34, t * 2.0, 0, { allowGlitch: false })
+  ctx.restore()
+
+  // 6. Layer 7 (1.38x): Fast 16-bit Pixel Vapor Streaks whipping past IN FRONT of your fighter jet!
+  ctx.save()
+  for (let w = 0; w < 8; w++) {
+    const spanX = W + 340
+    const wx = (((w * 240 - camX * 1.38 - t * 160) % spanX) + spanX) % spanX - 170
+    const wy = (((w * 131 + camY * 0.92) % (H + 120)) + (H + 120)) % (H + 120) - 60
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
+    ctx.fillRect(Math.round(wx), Math.round(wy), 54 + (w % 3) * 24, 3)
+    ctx.fillRect(Math.round(wx + 10), Math.round(wy - 3), 30 + (w % 2) * 16, 3)
+  }
+  ctx.restore()
+
+  const climbTag =
+    (m.climbAngle ?? 0) > 0.22
+      ? 'U.N. SQUADRON · CLIMBING!'
+      : altRatio > 0.72
+        ? 'U.N. SQUADRON · STRATOSPHERE'
+        : 'U.N. SQUADRON · CLOUD DECK'
+  paintMissionTopProgressHud(
+    ctx,
+    m,
+    W,
+    climbTag,
+    'FLY [WASD] · [SPACE/SHIFT] TWIN VULCAN',
+  )
+  ctx.restore()
 }
 
 function paintPlanetHorizonStage(
