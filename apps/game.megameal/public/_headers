@@ -1,0 +1,38 @@
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/audio/*.mp3
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/audio/*.ogg
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/audio/*.wav
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/host
+  Cache-Control: public, max-age=0, must-revalidate
+
+/host/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/editor
+  Cache-Control: public, max-age=0, must-revalidate
+
+/editor/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/editor/level
+  Cache-Control: public, max-age=0, must-revalidate
+
+/editor/level/
+  Cache-Control: public, max-age=0, must-revalidate

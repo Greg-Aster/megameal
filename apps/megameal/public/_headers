@@ -1,0 +1,107 @@
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/ads/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/assets/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/first-contact/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/fonts/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/models/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/runtime-world-partitions/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=86400
+
+/styles/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=86400
+
+/terrain/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/thumb/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/vendor/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/pagefind/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=86400
+
+/favicon.ico
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/audio/*.mp3
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/audio/*.ogg
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/audio/*.wav
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/about/*.webp
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/about/*.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/about/*.webm
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/merkin/*.webp
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/posts/*.webp
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/posts/*.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/posts/*.jpg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/posts/*.gif
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/posts/*.webm
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/posts/*.mp4
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/snuggaloids/*.webp
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/snuggaloids/*.jpg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/snuggaloids/*.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/store/*.glb
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/store/*.webp
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/store/*.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/store/*.jpg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/videos/*.webm
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/videos/*.mp4
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/videos/*.webp
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
