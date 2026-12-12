@@ -8,7 +8,8 @@ deployment target is hardcoded to `main`.
 
 ## Preview
 
-Set the repository's Pages source to **GitHub Actions**. If the
+Set the repository's Pages source to **GitHub Actions**. If the first
+build finished before setup, use **Re-run all jobs** to check again. If the
 `github-pages` environment has a branch restriction, allow
 `timeline-game-dev` in that environment. The expected project URL is
 `https://greg-aster.github.io/megameal/timeline/`. This preview is public.
