@@ -1,0 +1,51 @@
+name: Timeline preview on GitHub Pages
+
+on:
+  push:
+    branches: [timeline-game-dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: timeline-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node apps/megameal/scripts/audit-timeline-interactions.mjs
+      - name: Build the website for the project subdirectory
+        env:
+          SITE_URL: https://greg-aster.github.io
+          SITE_BASE: /megameal/
+        run: |
+          pnpm build:megameal
+          node scripts/prepare-timeline-preview.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/megameal/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish only to GitHub Pages
+        id: publish
+        uses: actions/deploy-pages@v4
