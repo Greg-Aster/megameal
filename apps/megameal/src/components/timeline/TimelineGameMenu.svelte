@@ -20,11 +20,10 @@ export let unlockedRealms: TimelineRealmId[] = ['primordial-seam']
 export let visitedSlugs: string[] = []
 export let orderedSlugs: string[] = []
 export let totalRecords = 0
-export let attractCountdown = 9
-export let introPhase = 'done'
 
 const dispatch = createEventDispatcher<{
   startgame: undefined
+  campaign: undefined
   startdemo: undefined
   togglemenu: { open: boolean }
   togglemap: undefined
@@ -33,7 +32,7 @@ const dispatch = createEventDispatcher<{
 }>()
 
 const DEMO_SLIDES = [
-  { step: 'STAGE 1 // GENESIS', heading: 'BIG BANG ORIGIN', body: 'START AT YEAR 1. FLY ACROSS 5 GATED ACTS OF SPACE-TIME AND SURVIVE COSMIC HAZARDS.' },
+  { step: 'STAGE 1 // GENESIS', heading: 'BIG BANG ORIGIN', body: 'START AT YEAR 1. FLY ACROSS 5 GATED ACTS OF SPACE-TIME AND TRACE THE SIGNALS IN FREE FLIGHT.' },
   { step: 'CONTROLS // HELM', heading: 'FLY & PULSE SCAN', body: 'WASD OR ARROWS TO FLY. HOLD SHIFT TO BOOST. TAP SPACE FOR PULSE SCAN TO STUN WATCHERS.' },
   { step: 'RECORDS // DECODER', heading: 'READ WORLDS IN GAME', body: 'FLY TO ANY WORLD AND CLICK OR PRESS [E] TO OPEN ITS STORY TRANSMISSION IN YOUR COCKPIT.' },
   { step: 'WARP // PASSWORDS', heading: 'CHARGE WARP GATES', body: 'DECODE 3 WORLDS TO UNLOCK THE ACT WARP GATE. OPEN [START] TOP-RIGHT FOR YOUR PASSWORD!' },
@@ -43,7 +42,6 @@ const GRID_ROWS = ['A', 'B', 'C', 'D'] as const
 const GRID_COLS = ['1', '2', '3', '4'] as const
 
 let activeTab: MenuTab = 'main'
-let titleCursor = 0
 let passcodeInput = ''
 let passcodeError = ''
 let passcodeSuccess = ''
@@ -99,24 +97,6 @@ function closeMenu() {
   dispatch('togglemenu', { open: false })
 }
 
-function triggerTitleChoice(index: number) {
-  titleCursor = index
-  if (index === 0) dispatch('startgame')
-  else if (index === 1) openMenu('load')
-  else dispatch('startdemo')
-}
-
-function handleTitleKeydown(event: KeyboardEvent) {
-  if (sessionState !== 'title' || menuOpen) return
-  if (event.key === 'ArrowDown' || event.key.toLowerCase() === 's') {
-    titleCursor = (titleCursor + 1) % 3; event.preventDefault(); event.stopPropagation()
-  } else if (event.key === 'ArrowUp' || event.key.toLowerCase() === 'w') {
-    titleCursor = (titleCursor + 2) % 3; event.preventDefault(); event.stopPropagation()
-  } else if (event.key === 'Enter' || event.key === ' ') {
-    triggerTitleChoice(titleCursor); event.preventDefault(); event.stopPropagation()
-  }
-}
-
 async function copyPasscode() {
   if (typeof navigator === 'undefined' || !navigator.clipboard) return
   try {
@@ -154,13 +134,12 @@ async function applyAudioPreference(nextEnabled: boolean) {
 
 onMount(() => {
   audioEnabled = readStoredSiteAudioPreference()
-  window.addEventListener('keydown', handleTitleKeydown, true)
   const unsubFault = portalChrFaultSettings.subscribe(val => {
     if (val.addressRows === 0 && val.bitplaneRows === 0) chrFaultPreset = 'clean'
     else if (val.addressRows >= 8 || val.bitplaneRows >= 8) chrFaultPreset = 'corrupted'
     else chrFaultPreset = 'standard'
   })
-  return () => { window.removeEventListener('keydown', handleTitleKeydown, true); unsubFault() }
+  return unsubFault
 })
 
 onDestroy(() => {
@@ -171,6 +150,7 @@ onDestroy(() => {
 </script>
 
 <div class="nes-corner-hud pointer-events-auto" data-timeline-interactive data-timeline-console-corner>
+  <button type="button" class="nes-plate-btn" on:click={() => dispatch('campaign')}>SNACK BOX</button>
   {#if sessionState === 'playing'}
     <button
       type="button" class="nes-plate-btn" class:is-active={isMapMode}
@@ -178,7 +158,6 @@ onDestroy(() => {
       on:click={() => dispatch('togglemap')}
     >{isMapMode ? '◄ SHIP' : 'MAP·M'}</button>
   {/if}
-  {#if introPhase !== 'big-bang' || menuOpen}
     <button
       type="button" class="nes-plate-btn nes-plate-btn--start" class:is-active={menuOpen}
       aria-expanded={menuOpen} aria-controls="timeline-retro-pause-menu"
@@ -186,55 +165,7 @@ onDestroy(() => {
       data-timeline-hamburger
       on:click={() => (menuOpen ? closeMenu() : openMenu('main'))}
     ><span>{menuOpen ? '✕' : '☰'}</span><span>START</span></button>
-  {/if}
 </div>
-
-{#if sessionState === 'title' && !menuOpen}
-  {#if introPhase === 'warp-tunnel' || introPhase === 'autopilot-approach'}
-    <div class="nes-intro-prompt pointer-events-auto" data-timeline-interactive>
-      <button type="button" class="nes-intro-prompt__btn" on:click={() => dispatch('startgame')}>
-        <span class="nes-blink-dot">►</span>
-        <span>{introPhase === 'warp-tunnel' ? 'WARP APPROACH · PUSH START' : 'AUTOPILOT TO ORIGIN · PUSH START'}</span>
-      </button>
-    </div>
-  {:else if introPhase === 'await-takeover' || introPhase === 'done'}
-    <section class="nes-title-stage pointer-events-none" aria-label="Chronology Expedition Title Screen" data-timeline-title-screen>
-      <div class="nes-smb3-plaque pointer-events-auto" data-timeline-interactive>
-        <div class="nes-checker-strip" aria-hidden="true"></div>
-        <span class="nes-bolt nes-bolt--tl" aria-hidden="true"></span>
-        <span class="nes-bolt nes-bolt--tr" aria-hidden="true"></span>
-        <span class="nes-bolt nes-bolt--bl" aria-hidden="true"></span>
-        <span class="nes-bolt nes-bolt--br" aria-hidden="true"></span>
-        <div class="nes-plaque-kicker">FIRST STOP REACHED // TAKE HELM</div>
-        <h2 class="nes-plaque-logo">THE BEGINNING OF TIME</h2>
-        <div class="nes-plaque-sub">WASD:FLY · SPACE:SCAN · E:READ</div>
-      </div>
-
-      <div class="nes-select-box pointer-events-auto" data-timeline-interactive>
-        <button
-          type="button" class="nes-cursor-row" class:is-selected={titleCursor === 0}
-          data-timeline-start-btn
-          on:mouseenter={() => (titleCursor = 0)} on:focus={() => (titleCursor = 0)}
-          on:click={() => triggerTitleChoice(0)}
-        ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>1P TAKE HELM</span></button>
-
-        <button
-          type="button" class="nes-cursor-row" class:is-selected={titleCursor === 1}
-          on:mouseenter={() => (titleCursor = 1)} on:focus={() => (titleCursor = 1)}
-          on:click={() => triggerTitleChoice(1)}
-        ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>PASS WORD</span></button>
-
-        <button
-          type="button" class="nes-cursor-row" class:is-selected={titleCursor === 2}
-          on:mouseenter={() => (titleCursor = 2)} on:focus={() => (titleCursor = 2)}
-          on:click={() => triggerTitleChoice(2)}
-        ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>DEMO PLAY ({String(attractCountdown).padStart(2, '0')})</span></button>
-
-        <div class="nes-copyright">© MEGAMEAL · {visitedSlugs.length}/{totalRecords} CLEAR</div>
-      </div>
-    </section>
-  {/if}
-{/if}
 
 {#if sessionState === 'demo' && !menuOpen}
   {@const slide = DEMO_SLIDES[demoSlideIndex]}
@@ -292,13 +223,14 @@ onDestroy(() => {
           {#if activeTab === 'main'}
             <div class="nes-submenu-list">
               <button type="button" class="nes-action-btn nes-action-btn--gold" on:click={() => { closeMenu(); if (sessionState !== 'playing') dispatch('startgame') }}>
-                ► {sessionState === 'playing' ? 'RESUME GAME' : '1P START'}
+                ► {sessionState === 'playing' ? 'RESUME ARCHIVE' : '1P START'}
               </button>
               <button type="button" class="nes-action-btn" on:click={() => (activeTab = 'save')}>► GET PASSWORD</button>
               <button type="button" class="nes-action-btn" on:click={() => (activeTab = 'load')}>► ENTER PASSWORD</button>
               <button type="button" class="nes-action-btn" on:click={() => { closeMenu(); if (sessionState !== 'playing') dispatch('startgame'); dispatch('togglemap') }}>
                 ► {isMapMode ? 'FLIGHT VIEW' : 'STAR MAP [M]'}
               </button>
+              <button type="button" class="nes-action-btn" on:click={() => { closeMenu(); dispatch('startdemo') }}>► ARCHIVE TOUR</button>
               <button type="button" class="nes-action-btn" on:click={() => (activeTab = 'settings')}>► OPTIONS</button>
             </div>
           {:else if activeTab === 'save'}
@@ -366,7 +298,7 @@ onDestroy(() => {
                 </div>
               </div>
               <div class="nes-opt-row">
-                <span>STAGE 1 RESET</span>
+                <span>ARCHIVE RESET</span>
                 <button type="button" class="nes-action-btn" on:click={() => { closeMenu(); dispatch('restart') }}>RESET</button>
               </div>
             </div>

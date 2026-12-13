@@ -22,8 +22,7 @@ export let eraTransitionVisible = false
 $: hasVisibleLock = Boolean(lockEvent && lockScreen && lockPosition?.visible)
 $: playableSpec = getStoryPlayableCheckpoint(lockEvent?.slug)
 $: kindBadge = (() => {
-  if (playableSpec && !lockIsVisited) return `⚔ ${playableSpec.badge} · [E]`
-  if (playableSpec && lockIsVisited) return '✓ Level Cleared · [E] Read / [F] Replay'
+  if (playableSpec) return '[E] Read / [F] Practice'
   const kind = (lockEvent?.contentType || lockEvent?.sourceCollection || 'post').toLowerCase()
   const label = kind.includes('video') ? 'VIDEO BROADCAST' : kind.includes('cook') ? 'GALACTIC RECIPE' : kind.includes('prod') || kind.includes('store') ? 'ARTIFACT CATALOG' : 'STORY ARCHIVE'
   return lockIsVisited ? `✓ ${label} · Click / [E]` : `► ${label} · Click / [E]`

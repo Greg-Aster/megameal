@@ -65,25 +65,6 @@ html:has(#megameal-timeline-route-marker)[data-timeline-menu-open='true'] #navba
   background: url('/assets/sprites/timeline/map-frame-snes.webp') center / 100% 100% no-repeat;
 }
 
-/* Pure White Big Bang Crescendo Flash Overlay */
-[data-timeline-shell] .nes-bigbang-flash {
-  position: absolute;
-  inset: 0;
-  z-index: 13;
-  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #fef9c3 62%, #ffffff 100%);
-  pointer-events: none;
-  transition: opacity 820ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-[data-timeline-shell] .nes-intro-prompt { position: absolute; bottom: max(13.5vh, 3.2rem); left: 50%; z-index: 10; transform: translateX(-50%); font-family: 'NES Arcade', monospace; }
-[data-timeline-shell] .nes-intro-prompt__btn {
-  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.85rem;
-  border: 3px solid #fcfcfc; background: rgb(0 0 0 / 0.88); color: #f8d878;
-  font-family: inherit; font-size: 0.54rem; letter-spacing: 0.06em;
-  box-shadow: 0 0 0 3px #0038b8, 5px 5px 0 #000; cursor: pointer;
-}
-[data-timeline-shell] .nes-intro-prompt__btn:hover { background: #0038b8; color: #fcfcfc; }
-
 @media (max-width: 760px) and (orientation: portrait), (max-height: 500px) and (max-width: 960px) {
   [data-timeline-shell] .nes-cockpit-bezel { display: none; }
 }
@@ -151,7 +132,6 @@ html[data-timeline-menu-open='true'] [data-timeline-shell] .nes-corner-hud {
 }
 
 [data-timeline-shell] .nes-plate-btn:focus-visible,
-[data-timeline-shell] .nes-cursor-row:focus-visible,
 [data-timeline-shell] .nes-action-btn:focus-visible {
   outline: 3px solid #f8b800;
   outline-offset: 2px;
@@ -162,121 +142,6 @@ html[data-timeline-menu-open='true'] [data-timeline-shell] .nes-corner-hud {
 [data-timeline-shell] .nes-bolt--tr { top: 8px; right: 8px; }
 [data-timeline-shell] .nes-bolt--bl { bottom: 8px; left: 8px; }
 [data-timeline-shell] .nes-bolt--br { bottom: 8px; right: 8px; }
-
-/* NES Title Screen: Framed cleanly inside the enlarged off-center SNES Cockpit Windshield Cutout */
-[data-timeline-shell] .nes-title-stage {
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  padding: clamp(2.1rem, 8.2vh, 4.6rem) clamp(1rem, 6.5vw, 5.5rem) clamp(3.9rem, 22vh, 10.2rem);
-  font-family: 'NES Arcade', monospace;
-}
-
-@media (max-width: 760px) {
-  [data-timeline-shell] .nes-corner-hud { top: 0.45rem; right: 0.45rem; gap: 0.3rem; }
-  [data-timeline-shell] .nes-plate-btn { min-height: 1.85rem; padding: 0.25rem 0.45rem; border-width: 2px; font-size: 0.46rem; gap: 0.25rem; }
-}
-@media (max-height: 500px) and (orientation: landscape) {
-  [data-timeline-shell] .nes-title-stage { flex-direction: row; justify-content: center; gap: 1rem; padding: 2.5rem 1rem 1rem; }
-  [data-timeline-shell] .nes-smb3-plaque { width: min(20rem, 52%); padding: 0.55rem 0.7rem; }
-  [data-timeline-shell] .nes-select-box { width: min(16rem, 45%); padding: 0.5rem 0.65rem; }
-  [data-timeline-shell] .nes-pause-backdrop { padding: 2.8rem 0.5rem 0.5rem; }
-  [data-timeline-shell] .nes-mm-window { max-height: calc(100dvh - 3.3rem); overflow-y: auto; }
-  [data-timeline-shell] [data-timeline-dock] { padding: 0.3rem 0.55rem; width: min(28rem, calc(100% - 16.5rem)) !important; left: auto; right: 0.5rem; transform: none; }
-}
-
-[data-timeline-shell] .nes-smb3-plaque {
-  position: relative;
-  width: min(31rem, 100%);
-  padding: 0.9rem 1.1rem 0.78rem;
-  border: 4px solid #000;
-  background: #fce4a0;
-  color: #000;
-  text-align: center;
-  box-shadow: inset 4px 4px 0 #fcfcfc, inset -4px -4px 0 #c84c0c, 0 0 0 3px #f8b800, 8px 8px 0 #000;
-}
-
-[data-timeline-shell] .nes-checker-strip {
-  height: 8px;
-  margin: -0.35rem -0.4rem 0.6rem;
-  background: repeating-linear-gradient(90deg, #000 0 8px, #f8b800 8px 16px);
-}
-
-[data-timeline-shell] .nes-plaque-kicker {
-  display: inline-block;
-  padding: 0.22rem 0.55rem;
-  background: #0038b8;
-  color: #fcfcfc;
-  font-size: 0.54rem;
-  letter-spacing: 0.08em;
-  text-shadow: 2px 2px 0 #000;
-  box-shadow: 3px 3px 0 #000;
-}
-
-[data-timeline-shell] .nes-plaque-logo {
-  margin: 0.55rem 0 0.45rem;
-  color: #e40058;
-  font-size: clamp(0.88rem, 2.1vw, 1.28rem);
-  line-height: 1.32;
-  text-shadow: 3px 3px 0 #000, -2px -2px 0 #fcfcfc;
-}
-
-[data-timeline-shell] .nes-plaque-sub {
-  padding-top: 0.45rem;
-  border-top: 3px solid #000;
-  color: #001878;
-  font-size: 0.5rem;
-  line-height: 1.5;
-}
-
-/* Classic Pitch-Black NES 1P Start Cursor Box */
-[data-timeline-shell] .nes-select-box {
-  width: min(20.5rem, 100%);
-  padding: 0.72rem 0.95rem 0.62rem;
-  border: 4px solid #fcfcfc;
-  background: #000;
-  color: #fcfcfc;
-  box-shadow: 0 0 0 4px #0038b8, 8px 8px 0 #000;
-}
-
-[data-timeline-shell] .nes-cursor-row {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.38rem 0.3rem;
-  border: 0;
-  background: transparent;
-  color: #fcfcfc;
-  font-family: inherit;
-  font-size: 0.64rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-[data-timeline-shell] .nes-cursor-arrow { visibility: hidden; color: #3cbcfc; }
-[data-timeline-shell] .nes-cursor-row.is-selected { color: #f8d878; }
-[data-timeline-shell] .nes-cursor-row.is-selected .nes-cursor-arrow {
-  visibility: visible;
-  animation: nes-step-blink 0.55s steps(2, start) infinite;
-}
-
-[data-timeline-shell] .nes-copyright {
-  margin-top: 0.6rem;
-  padding-top: 0.5rem;
-  border-top: 2px solid #0038b8;
-  color: #3cbcfc;
-  font-size: 0.48rem;
-  text-align: center;
-}
-
-@keyframes nes-step-blink {
-  to { opacity: 0; }
-}
 
 /* NES Attract / Demo Mode */
 [data-timeline-shell] .nes-demo-top {
@@ -498,3 +363,109 @@ html[data-timeline-menu-open='true'] [data-timeline-shell] .nes-corner-hud {
 [data-timeline-shell] .nes-pill-group { display: flex; gap: 3px; }
 [data-timeline-shell] .nes-pill-group button { padding: 0.32rem 0.42rem; border: 2px solid #3cbcfc; background: #000; color: #3cbcfc; font-family: inherit; font-size: 0.46rem; cursor: pointer; }
 [data-timeline-shell] .nes-pill-group button.is-active { border-color: #fcfcfc; background: #f8b800; color: #000; }
+
+/* Snack Box. The title, plotter and flight use the same type, focus and instrument colors. */
+@keyframes nes-step-blink { 50% { opacity: .35; } }
+.sb-game {
+  position: absolute; inset: 0; z-index: 6; background: #040516; color: #f6f6ff; pointer-events: auto;
+  overflow: auto; overscroll-behavior: contain; touch-action: pan-y; cursor: auto; outline: none;
+  font: 500 clamp(.94rem, 1.25vw, 1.1rem)/1.5 system-ui, sans-serif; text-align: left;
+}
+.sb-game canvas, .sb-game img { display: block; image-rendering: pixelated; user-select: none; }
+.sb-sky { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.sb-game canvas { width: 100%; height: 100%; }
+.sb-layout { min-height: 100%; position: relative; display: grid; align-items: center; justify-items: center; padding: 4vh 5vw; isolation: isolate; }
+.sb-title { width: min(42vw, 63vh, 38rem); text-align: center; margin-right: 42%; }
+.sb-title img { width: min(100%, 56vh); height: auto; margin: 1.5vh auto; }
+.sb-sub, .sb-kicker { font: 400 clamp(.6rem, 1.18vw, .92rem)/1.65 'NES Arcade', monospace; text-transform: uppercase; letter-spacing: .11em; color: #ffdf80; }
+.sb-sub { font-size: clamp(.78rem, 1.5vw, 1.36rem); color: white; text-shadow: 3px 3px #371368; }
+.sb-home, .sb-error { position: absolute; top: .85rem; right: 1.25rem; color: #ecfaff; font: bold .9rem monospace; background: #090b25cd; padding: .55rem; }
+.sb-error { top: auto; bottom: 0; color: #ffbb73; }
+.sb-menu { margin: 3.5vh auto 0; display: grid; gap: .55rem; max-width: 23rem; }
+.sb-title .sb-menu { width: min(85%, 21rem); }
+.sb-game button {
+  background: #101837ed; border: 2px solid #5e75ab; box-shadow: inset 0 -3px #050820;
+  color: #f4f9ff; font: bold clamp(.85rem, 1.2vw, 1.04rem)/1.25 monospace; min-height: 44px;
+  cursor: pointer; padding: .6rem .85rem; letter-spacing: .025em; border-radius: 3px;
+}
+.sb-title button { text-transform: uppercase; letter-spacing: .09em; }
+.sb-game button:hover, .sb-game button[aria-pressed=true] { background: #204378; border-color: #6df9ff; color: white; }
+.sb-game button:disabled { opacity: .5; cursor: default; }
+.sb-game button:focus-visible, .sb-game a:focus-visible { outline: 3px solid #fff6c9; outline-offset: 3px; }
+.sb-game .sb-hot { background: #ffc94e; border-color: #ffe99d; box-shadow: inset 0 -4px #da6429; color: #220f29; }
+.sb-game .sb-hot:hover { background: #ffe78c; color: #170821; border-color: white; }
+.sb-game .sb-card { overflow-wrap: anywhere; min-width: 0; width: min(100%, 39rem); background: #070b25f2; border: 2px solid #6274ad; padding: clamp(1rem, 2.6vw, 2.5rem); box-shadow: 0 6px #030414; }
+.sb-game h2 { margin: .4rem 0 1rem; font: 850 clamp(1.45rem, 3vw, 2.4rem)/1.1 system-ui, sans-serif; color: #fff5de; letter-spacing: -.035em; }
+.sb-game p { color: #e0e9ff; margin: .65em 0; }
+.sb-game b, .sb-game a:hover, .sb-card a { color: #80edff; }
+.sb-game .sb-gold { color: #ffdc75; overflow-wrap: anywhere; }
+.sb-game .sb-meta { font: bold .91rem/1.6 monospace; color: #92dfea; }
+.sb-message { display: flex; gap: 1rem; align-items: center; margin: 1.25rem 0; }
+.sb-message p { margin: .25rem 0; }
+.sb-face { flex: 0 0 min(22vw, 8rem); aspect-ratio: 1; overflow: hidden; position: relative; }
+.sb-face img { position: absolute; width: 300%; max-width: none; height: 300%; }
+.sb-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.1rem 0 .35rem; }
+.sb-game .sb-source { background: transparent; border: none; box-shadow: none; padding: .75rem 0 0; text-align: left; font-size: .84rem; color: #9fc7ff; }
+.sb-final .sb-card { margin-right: 44%; max-width: min(44vw, 35rem); }
+.sb-chart { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 2vw; }
+.sb-map { width: 100%; aspect-ratio: 500/280; position: relative; }
+.sb-map button { position: absolute; transform: translate(-50%,-50%); width: clamp(36px,4.8vw,70px); background: #06132d30; box-shadow: none; aspect-ratio: 1; min-height: auto; padding: 0; border-radius: 50%; border-color: #94c3ff; }
+.sb-map button span { position: absolute; top: 83%; left: 50%; transform: translateX(-50%); padding: 0 .38rem; border: 1px solid; background: #080d26; font-size: clamp(.72rem,1vw,1rem); }
+.sb-map button[aria-pressed=true] span { background: #ffd55c; }
+.sb-map .sb-boss { border-color: #ff8469; color: #ffac80; }
+.sb-map .sb-secret { border-style: dashed; color: #d2aaff; }
+.sb-map .sb-lit { color: #65ffce; border-color: #47e7bc; }
+.sb-map button[aria-pressed=true] { outline: 2px solid #ffd55c; outline-offset: 4px; background: transparent; color: #091234; border-color: white; }
+.sb-acts { margin: 0 0 1.3rem; gap: .45rem; }
+.sb-acts button { flex: 1; padding: .4rem; }
+.sb-pilot { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; touch-action: none; user-select: none; font: bold clamp(.82rem, 1.45vw, 1.24rem)/1.4 monospace; }
+.sb-instruments, .sb-controls { display: flex; align-items: center; justify-content: space-between; padding: .5rem 2vw; color: #cbd5fa; gap: .45rem; }
+.sb-controls { text-align: center; color: #ffdf82; }
+.sb-controls button { width: clamp(5.5rem, 14vw, 10rem); min-height: 3.5rem; touch-action: none; padding: .35rem; }
+.sb-controls small { display: block; color: #a7b9e5; font: .8rem monospace; margin-top: .25rem; }
+.sb-game .sb-alarm, .sb-game .sb-alarm b { color: #ff947a; }
+.sb-field { min-height: 0; position: relative; display: grid; place-items: center; outline: none; touch-action: none; cursor: crosshair; }
+.sb-field canvas { width: auto; height: auto; max-height: 100%; max-width: 100%; aspect-ratio: 16/9; min-height: 0; min-width: 0; object-fit: contain; cursor: crosshair; }
+.sb-stick { display: none; }
+.sb-pointer { position: absolute; width: 36px; height: 36px; transform: translate(-50%,-50%); border-radius: 50%; border: 2px solid #81ffff; background: #70e8ff55; pointer-events: none; }
+.sb-field { grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.sb-field canvas { width: min(100vw, (100dvh - 9rem)*16/9); }
+.sb-track { height: 3px; background: #213855; position: absolute; inset: 0 0 auto; }
+.sb-track div { background: #65ffcf; height: 100%; }
+.sb-curtain { position: absolute; inset: 0; background: #03051aab; display: grid; place-items: center; overflow: auto; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+@media (max-aspect-ratio: 1/1) {
+  .sb-title { width: min(94%, 41vh); margin-right: 0; }
+  .sb-title .sb-menu { margin-top: 16vh; width: 94%; }
+  .sb-chart { grid-template-columns: 100%; align-content: center; gap: .75rem; }
+  .sb-map { max-width: 35rem; }
+  .sb-chart .sb-card { max-width: 34rem; }
+  .sb-final { padding-top: 35vh; }
+  .sb-final .sb-card { max-width: 34rem; margin: 0; }
+  .sb-instruments span { text-align: center; }
+  .sb-instruments b { display: block; }
+  .sb-pilot { grid-template-rows: auto minmax(0,1fr) auto; }
+  .sb-field { grid-template-rows: minmax(0, 1fr) minmax(0, .9fr); }
+  .sb-field canvas { width: min(100%, (100dvh - 9rem)*.92); }
+  .sb-stick { width: min(93%, (100dvh - 9rem)*.78); display: flex; justify-content: center; padding-top: 7%; aspect-ratio: 16/9; background: url('/assets/sprites/timeline/steering.webp') center / contain no-repeat; image-rendering: pixelated; pointer-events: none; }
+  .sb-stick span { color: #cde7ff; font-size: .84rem; }
+  .sb-title .sb-kicker, .sb-sub { text-shadow: 2px 2px #13072f, -1px -1px #13072f; }
+  .sb-field { background: #090d25; }
+  .sb-controls small { display: none; }
+  .sb-controls { padding-bottom: max(1.5rem,env(safe-area-inset-bottom)); }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .sb-layout { padding: 3vh 3vw; }
+  .sb-title { width: 90%; margin: 0; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: .4rem 2rem; }
+  .sb-title .sb-menu { grid-column: 2; grid-row: 1/4; margin: 0 auto; }
+  .sb-title img { width: min(100%, 57vh); }
+  .sb-title button { min-height: 35px; padding: .4rem; }
+  .sb-home { top: 0; left: 0; right: auto; padding: .25rem; font-size: .7rem; }
+  .sb-card { font-size: .87rem; }
+  .sb-chart .sb-card { padding: .68rem; }
+  .sb-actions { margin: .5rem 0; }
+  .sb-game h2 { margin: .35rem 0; }
+  .sb-controls, .sb-instruments { padding: .2rem 1vw; font-size: .76rem; }
+  .sb-pilot button { min-height: 34px; padding: .35rem; }
+  .sb-field canvas { width: min(100vw, (100dvh - 5.1rem)*16/9); }
+  .sb-controls small { display: none; }
+}

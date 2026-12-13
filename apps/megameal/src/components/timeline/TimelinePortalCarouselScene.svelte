@@ -21,8 +21,6 @@ import { type ShipControlInput, type TimelineShipState, stepDeepSpaceEnvironment
 import { TIMELINE_BRANCH_COLORS, TIMELINE_REALMS, type TimelineSpacetimeGraph } from './timelineSpacetimeGraph'
 import { type TimelineChrBank, createTimelineChrBank } from './timelineStarChr'
 import { type Vec3, createTimelineTemporalState, paintTimelineTemporalEffects, stepTimelineTemporalState, syncTimelineTemporalTriggers } from './timelineTemporalEffects'
-import { type TimelineIntroPhase, paintFirstPersonWarpTunnel } from './timelineWarpIntro'
-import { type TimelineMultiverseState, createMultiverseState, paint4xConquestOverlay, paintMultiverseMissionStage, stepMultiverseModes, triggerMissionPulseWave } from './timelineMultiverseModes'
 
 export let input: TimelineCarouselInput
 export let screens: TimelineCarouselScreen[] = []
@@ -41,22 +39,16 @@ export let autopilotPhase: TimelineAutopilotPhase = 'manual'
 export let showCockpitChrome = true
 export let simulationPaused = false
 export let genesisSettled = false
-export let introPhase: TimelineIntroPhase = 'done'
-export let introWarpProgress = 0
 export let stageRuntime: TimelineStageRuntime = createTimelineStageRuntime()
-export let multiverse: TimelineMultiverseState = createMultiverseState()
-export let visitedSlugs: string[] = []
 
 const dispatch = createEventDispatcher<{
   starpositions: { positions: TimelineStarScreenPosition[] }
-  beacondecode: { nodeIndex: number }
   shipstate: {
     nearestNodeIndex: number
     activeBranchId: string
     lockedRetrocausalNodeIndex: number | null
     speed: number
     yaw: number
-    perspective: string
   }
 }>()
 
@@ -74,8 +66,6 @@ let chrBank: TimelineChrBank | null = null
 let cockpitChr: TimelineCockpitChr | null = null
 let faultSettings: PortalChrFaultSettings = defaultPortalChrFaultSettings
 let stageWidth = 1
-let prevActionHeld = false
-$: visitedSlugLookup = new Set(visitedSlugs)
 let stageHeight = 1
 let portraitMobile = false
 let layoutMode: CockpitLayoutMode = 'desktop'
@@ -110,7 +100,6 @@ $: sceneFrameSignature = [
   input.wheel, input.panX, input.panY, input.mapZoom, input.mapOrbitX, input.mapOrbitY,
   input.active, viewMode, ambientOrbitEnabled, autopilotEnabled, autopilotTargetIndex,
   travelEffectStrength, selectedScreenIndex, hoveredScreenIndex, simulationPaused, genesisSettled,
-  introPhase, introWarpProgress.toFixed(3),
   visitedScreenIndexes.join(','), portraitMobile, viewportAspect, graph.nodes.length,
 ].join('|')
 $: if (sceneFrameSignature) scheduleSceneFrame()
@@ -149,36 +138,16 @@ function paintFrame(now: number) {
   if (ambientOrbitEnabled) animationTime += delta
 
   if (viewMode === 'travel' && !simulationPaused) {
-    const actionDown = Boolean(shipControl.braking)
-    if (actionDown && !prevActionHeld && multiverse.perspective !== 'space-corridor') {
-      triggerMissionPulseWave(multiverse)
-    }
-    prevActionHeld = actionDown
-
-    stepMultiverseModes({
-      state: multiverse,
-      control: shipControl,
-      ship,
-      graph,
-      visitedSlugs: visitedSlugLookup,
-      autopilotActive: autopilotEnabled,
-      animationTime,
-      delta,
-      onBeaconDecoded: idx => dispatch('beacondecode', { nodeIndex: idx }),
+    stepTimelineShipFlight({
+      ship, graph, control: shipControl, delta, animationTime, stageRuntime,
+      autopilotActive: autopilotEnabled, autopilotTargetIndex, autopilotPhase,
     })
-
-    if (multiverse.perspective === 'space-corridor' && !multiverse.cutscene?.active) {
-      stepTimelineShipFlight({
-        ship, graph, control: shipControl, delta, animationTime, stageRuntime,
-        autopilotActive: autopilotEnabled, autopilotTargetIndex, autopilotPhase,
-      })
-      stepDeepSpaceEnvironment(ship, graph, animationTime, delta, autopilotEnabled, stageRuntime)
-      stepTimelineStageMechanics({
-        runtime: stageRuntime, ship, graph, actionHeld: Boolean(shipControl.braking),
-        isThrusting: Math.abs(shipControl.steerX) > 0.05 || Math.abs(shipControl.steerY) > 0.05 || shipControl.boosting,
-        animationTime, delta, autopilotActive: autopilotEnabled,
-      })
-    }
+    stepDeepSpaceEnvironment(ship, graph, animationTime, delta, autopilotEnabled, stageRuntime)
+    stepTimelineStageMechanics({
+      runtime: stageRuntime, ship, graph, actionHeld: Boolean(shipControl.braking),
+      isThrusting: Math.abs(shipControl.steerX) > 0.05 || Math.abs(shipControl.steerY) > 0.05 || shipControl.boosting,
+      animationTime, delta, autopilotActive: autopilotEnabled,
+    })
   }
 
   const speedStrength = Math.min(1, ship.speed / 950)
@@ -215,29 +184,6 @@ function paintFrame(now: number) {
 
   context.clearRect(0, 0, stageWidth, stageHeight)
   context.imageSmoothingEnabled = false
-
-  if (introPhase === 'warp-tunnel' || introPhase === 'big-bang') {
-    if (introPhase === 'warp-tunnel') {
-      paintFirstPersonWarpTunnel(context, chrBank, { stageWidth, stageHeight, animationTime, progress: introWarpProgress })
-    }
-    if (lastProjectedStarPositionSignature !== '') {
-      lastProjectedStarPositionSignature = ''
-      dispatch('starpositions', { positions: [] })
-    }
-    sceneFramePending = introPhase === 'warp-tunnel' || ambientOrbitEnabled
-    return
-  }
-
-  if (viewMode === 'travel' && paintMultiverseMissionStage(context, chrBank, multiverse, { stageWidth, stageHeight, animationTime, ship, screens })) {
-    if (lastProjectedStarPositionSignature !== '') { lastProjectedStarPositionSignature = ''; dispatch('starpositions', { positions: [] }) }
-    const pSig = `${ship.nearestNodeIndex}|${ship.currentRealmId}|${multiverse.perspective}|${multiverse.quantumSauce}`
-    if (pSig !== lastShipSyncSignature) {
-      lastShipSyncSignature = pSig
-      dispatch('shipstate', { nearestNodeIndex: ship.nearestNodeIndex, activeBranchId: ship.activeBranchId, lockedRetrocausalNodeIndex: ship.lockedRetrocausalNodeIndex, speed: ship.speed, yaw: ship.yaw, perspective: multiverse.perspective })
-    }
-    sceneFramePending = true
-    return
-  }
 
   // 1. Multi-layer parallaxing realm backdrop + post-frame-107 sparkling stars & galaxy swirl
   if (viewMode === 'travel') {
@@ -377,7 +323,7 @@ function paintFrame(now: number) {
     dispatch('starpositions', { positions: screenPositions })
   }
 
-  const shipSyncSig = `${ship.nearestNodeIndex}|${ship.currentRealmId}|${ship.lockedRetrocausalNodeIndex ?? -1}|${multiverse.perspective}|${multiverse.quantumSauce}`
+  const shipSyncSig = `${ship.nearestNodeIndex}|${ship.currentRealmId}|${ship.lockedRetrocausalNodeIndex ?? -1}`
   if (shipSyncSig !== lastShipSyncSignature) {
     lastShipSyncSignature = shipSyncSig
     dispatch('shipstate', {
@@ -386,7 +332,6 @@ function paintFrame(now: number) {
       lockedRetrocausalNodeIndex: ship.lockedRetrocausalNodeIndex,
       speed: ship.speed,
       yaw: ship.yaw,
-      perspective: multiverse.perspective,
     })
   }
 

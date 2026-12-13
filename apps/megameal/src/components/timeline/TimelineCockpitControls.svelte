@@ -3,7 +3,6 @@ import { createEventDispatcher } from 'svelte'
 import { STAGE_METADATA, STAGE_ORDER } from './timelineLevelMechanics'
 import type { TimelineRealmId, TimelineSpacetimeNode } from './timelineSpacetimeGraph'
 import {
-  type TimelineGameplayPerspective,
   type StoryPlayableCheckpointSpec,
 } from './timelineMultiverseModes'
 
@@ -13,10 +12,6 @@ export let currentRealmId: TimelineRealmId = 'primordial-seam'
 export let unlockedRealms: TimelineRealmId[] = ['primordial-seam']
 export let hasLockedWorld = false
 export let lockedPlayableSpec: StoryPlayableCheckpointSpec | null = null
-export let lockedWorldCleared = false
-export let perspective: TimelineGameplayPerspective = 'space-corridor'
-export let quantumSauce = 0
-export let statusToast = ''
 export let retrocausalNode: TimelineSpacetimeNode | null = null
 export let selectedRedactedNode: TimelineSpacetimeNode | null = null
 export let isBoosting = false
@@ -28,7 +23,6 @@ const dispatch = createEventDispatcher<{
   actionpulse: undefined
   selectstage: { realmId: TimelineRealmId }
   enterlevel: undefined
-  ascend: undefined
   jump: undefined
   boost: { active: boolean }
   openstory: undefined
@@ -111,7 +105,7 @@ function handleActionClick(event: MouseEvent) {
 </script>
 
 {#if !isBannerPresentation}
-  <!-- 7-Stage Selector Strip (lets players jump between genuinely distinct game levels!) -->
+  <!-- Archive navigation -->
   {#if !isMapMode}
     <nav
       aria-label="Timeline game stages"
@@ -119,7 +113,6 @@ function handleActionClick(event: MouseEvent) {
       data-timeline-interactive
       data-timeline-stage-select
     >
-      {#if perspective === 'space-corridor'}
         <div class="flex flex-wrap items-center gap-0.5 rounded border border-cyan-200/20 bg-slate-950/84 p-0.5 font-mono backdrop-blur md:gap-1 md:p-1">
         {#each STAGE_ORDER as realmId, stageIdx}
           {@const meta = STAGE_METADATA[realmId]}
@@ -144,33 +137,17 @@ function handleActionClick(event: MouseEvent) {
           </button>
         {/each}
         </div>
-      {/if}
       <div class="hidden max-w-xs rounded border border-cyan-100/15 bg-slate-950/78 px-2.5 py-1.5 font-mono text-[0.62rem] leading-snug text-slate-300 backdrop-blur md:block">
         <span class="font-bold text-amber-200">{currentMeta.code}: {currentMeta.title}</span>
         <span class="mt-0.5 block text-slate-300/90">{currentMeta.rule}</span>
       </div>
 
-      <!-- In-Series Playable Story Level Prompt (nested inside top-left stack so it never overlaps A1..A5 pills!) -->
-      {#if perspective !== 'space-corridor' || lockedPlayableSpec}
+      {#if lockedPlayableSpec}
         <div
-          class={`flex max-w-full flex-wrap items-center gap-1 font-mono text-[0.52rem] font-black uppercase tracking-[0.08em] md:gap-1.5 md:text-[0.56rem] md:tracking-[0.1em] ${perspective !== 'space-corridor' ? 'md:ml-10 md:mt-11' : ''}`}
+          class={`flex max-w-full flex-wrap items-center gap-1 font-mono text-[0.52rem] font-black uppercase tracking-[0.08em] md:gap-1.5 md:text-[0.56rem] md:tracking-[0.1em]`}
           data-timeline-interactive
           data-timeline-level-checkpoint
         >
-          {#if perspective !== 'space-corridor'}
-            <button
-              type="button"
-              class="rounded border border-cyan-200/80 bg-cyan-950/92 px-2 py-1 text-cyan-100 shadow-[0_0_0.9rem_rgba(34,211,238,0.35)] hover:bg-cyan-800/90 md:px-2.5"
-              title="Exit playable stage and return to space expedition (R)"
-              data-timeline-ascend-btn
-              on:click={() => dispatch('ascend')}
-            >
-              ▲ SPACE [R]
-            </button>
-            <span class="rounded border border-amber-300/35 bg-slate-950/84 px-1.5 py-1 text-amber-200 md:px-2">
-              SAUCE {quantumSauce}
-            </span>
-          {:else if lockedPlayableSpec}
             <button
               type="button"
               class="max-w-full truncate rounded border border-amber-300/80 bg-amber-950/92 px-2 py-1 text-amber-100 shadow-[0_0_1rem_rgba(251,191,36,0.38)] hover:bg-amber-800/90 md:px-2.5"
@@ -178,23 +155,14 @@ function handleActionClick(event: MouseEvent) {
               data-timeline-enter-level-btn
               on:click={() => dispatch('enterlevel')}
             >
-              <span class="md:hidden">⚔ {lockedWorldCleared ? 'REPLAY LEVEL' : 'ENTER LEVEL'}</span>
-              <span class="hidden md:inline">⚔ {lockedWorldCleared ? `REPLAY LEVEL · ${lockedPlayableSpec.badge.replace('PLAYABLE LEVEL · ', '')} [F]` : `ENTER ${lockedPlayableSpec.badge} [E]`}</span>
+              <span>Practice · {lockedPlayableSpec.operationTitle} [F]</span>
+
             </button>
-          {/if}
         </div>
       {/if}
     </nav>
   {/if}
 
-  {#if statusToast}
-    <div
-      class="pointer-events-none absolute left-1/2 top-24 z-[9] -translate-x-1/2 rounded border border-amber-300/70 bg-slate-950/92 px-3 py-1 font-mono text-[0.62rem] font-black uppercase tracking-[0.13em] text-amber-200 shadow-[0_0_1.2rem_rgba(251,191,36,0.35)]"
-      role="status"
-    >
-      {statusToast}
-    </div>
-  {/if}
 
   <!-- Retrocausal Jump Rift CTA when approaching a time-loop node -->
   {#if !isMapMode && retrocausalNode && retrocausalNode.retrocausalTargetIndex !== null}
@@ -244,8 +212,8 @@ function handleActionClick(event: MouseEvent) {
   <!-- Mobile Portrait & Mobile Landscape Touch Controls (seated cleanly above the compact single-row dock) -->
   {#if !isMapMode}
     <div
-      class={`cockpit-touch-rig pointer-events-none absolute inset-x-0 z-[7] flex items-end justify-between px-2.5 md:hidden ${perspective === 'space-corridor' ? 'bottom-[3.65rem]' : 'bottom-3'}`}
-      style={`bottom: ${perspective === 'space-corridor' ? '3.65rem' : '0.85rem'}; top: auto;`}
+      class="cockpit-touch-rig pointer-events-none absolute inset-x-0 z-[7] flex items-end justify-between px-2.5 md:hidden bottom-[3.65rem]"
+      style="bottom: 3.65rem; top: auto;"
       data-timeline-interactive
       data-timeline-cockpit-stick
     >
@@ -273,17 +241,15 @@ function handleActionClick(event: MouseEvent) {
 
       <!-- Right: Read/Enter Locked World + Stage Action + Warp Boost -->
       <div class="cockpit-touch-actions pointer-events-auto flex flex-col items-end gap-1 font-mono text-[0.52rem] font-black uppercase tracking-[0.09em]">
-        {#if perspective === 'space-corridor' && hasLockedWorld}
+        {#if hasLockedWorld}
           <button
             type="button"
-            class={`h-8 w-20 touch-none select-none rounded border px-1.5 shadow transition ${
-              lockedPlayableSpec && !lockedWorldCleared
-                ? 'border-amber-300/80 bg-amber-950/90 text-amber-100 active:bg-amber-500/40'
-                : 'border-emerald-300/70 bg-emerald-950/88 text-emerald-100 active:bg-emerald-500/40'
-            }`}
+            class="h-8 w-20 touch-none select-none rounded border px-1.5 shadow border-emerald-300/70 bg-emerald-950/88 text-emerald-100"
+
+
             on:click|stopPropagation={() => dispatch('openstory')}
           >
-            {lockedPlayableSpec && !lockedWorldCleared ? '⚔ PLAY' : '📖 READ'}
+            READ
           </button>
         {/if}
         <div class="flex items-center gap-1">
@@ -301,7 +267,7 @@ function handleActionClick(event: MouseEvent) {
             on:pointerleave|stopPropagation={() => setAction(false)}
             on:click={handleActionClick}
           >
-            {perspective === 'unsquadron-sky' ? '🔥 FIRE' : perspective !== 'space-corridor' ? '⚡ PULSE' : currentMeta.actionLabel}
+            {currentMeta.actionLabel}
           </button>
           <button
             type="button"

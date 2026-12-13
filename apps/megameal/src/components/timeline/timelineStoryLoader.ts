@@ -1,7 +1,4 @@
-import {
-  type TimelinePortalEvent,
-  getTimelineRecordHref,
-} from './timelinePortalCarouselModel'
+import { type TimelinePortalEvent, getTimelineRecordHref } from './timelinePortalCarouselModel'
 
 export type TimelineDecodedStory = {
   slug: string
@@ -64,15 +61,12 @@ function cleanExtractedContainer(root: Element, baseUrl: string): string {
   const clone = root.cloneNode(true) as Element
 
   for (const junk of clone.querySelectorAll(
-    'script, style, nav, footer, button, form, input, svg, noscript, iframe, video, [data-no-story-reader], .merkin-share-actions, .post-navigation, #toc',
+    'script, style, nav, footer, button, form, input, svg, noscript, iframe, video, [data-no-story-reader], .merkin-share-actions, a.btn-card, .post-navigation, #toc',
   )) {
     junk.remove()
   }
 
-  const walker = clone.ownerDocument.createTreeWalker(
-    clone,
-    NodeFilter.SHOW_ELEMENT,
-  )
+  const walker = clone.ownerDocument.createTreeWalker(clone, NodeFilter.SHOW_ELEMENT)
   const toUnwrap: Element[] = []
 
   let current = walker.nextNode() as Element | null
@@ -86,20 +80,27 @@ function cleanExtractedContainer(root: Element, baseUrl: string): string {
         const name = attr.name.toLowerCase()
         if (name === 'src' && current.tagName === 'IMG') {
           try {
-            current.setAttribute('src', new URL(attr.value, baseUrl).pathname)
+            const image = new URL(attr.value, baseUrl)
+            if (image.protocol === 'https:' || image.origin === window.location.origin) {
+              current.setAttribute('src', image.href)
+            } else current.removeAttribute('src')
           } catch {
-            // Keep original relative path
+            current.removeAttribute('src')
           }
           current.setAttribute('loading', 'lazy')
           current.setAttribute('decoding', 'async')
         } else if (name === 'alt' && current.tagName === 'IMG') {
           // keep alt
         } else if (name === 'href' && current.tagName === 'A') {
-          if (attr.value.startsWith('javascript:')) {
+          try {
+            const link = new URL(attr.value, baseUrl)
+            if (['https:', 'http:', 'mailto:'].includes(link.protocol)) {
+              current.setAttribute('href', link.href)
+              current.setAttribute('target', '_blank')
+              current.setAttribute('rel', 'noopener noreferrer')
+            } else current.removeAttribute('href')
+          } catch {
             current.removeAttribute('href')
-          } else {
-            current.setAttribute('target', '_blank')
-            current.setAttribute('rel', 'noopener noreferrer')
           }
         } else {
           current.removeAttribute(attr.name)
@@ -137,7 +138,7 @@ function extractMediaFromDoc(
     try {
       return {
         videoEmbedSrc: null,
-        nativeVideoSrc: new URL(rawSrc, baseUrl).pathname,
+        nativeVideoSrc: new URL(rawSrc, baseUrl).href,
       }
     } catch {
       return { videoEmbedSrc: null, nativeVideoSrc: rawSrc }
@@ -190,10 +191,7 @@ export async function loadTimelineStoryPacket(
 
     onProgress?.(0.82, 'RECONSTRUCTING ARCHIVAL RECORD...')
     const doc = new DOMParser().parseFromString(rawHtml, 'text/html')
-    const { videoEmbedSrc, nativeVideoSrc } = extractMediaFromDoc(
-      doc,
-      resolvedUrl,
-    )
+    const { videoEmbedSrc, nativeVideoSrc } = extractMediaFromDoc(doc, resolvedUrl)
 
     const candidates = [
       ...doc.querySelectorAll('[data-pagefind-body]'),
