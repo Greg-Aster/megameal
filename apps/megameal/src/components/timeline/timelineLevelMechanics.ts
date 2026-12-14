@@ -83,6 +83,30 @@ export type StageEnemyBolt = {
   color: string
 }
 
+export type StageVoidStalker = {
+  active: boolean
+  phase: 'idle' | 'breaching' | 'stalking' | 'retreating'
+  phaseTimer: number
+  spriteId: TimelineAnimatedSpriteId
+  label: string
+  x: number
+  y: number
+  vx: number
+  vy: number
+  breachX: number
+  breachY: number
+  attackCharge: number
+  attackCooldown: number
+  lungeWindup: number
+  lungeTimer: number
+  lungeCooldown: number
+  lungeDirX: number
+  lungeDirY: number
+  stunTimer: number
+  safeReturnTimer: number
+  phaseSeed: number
+}
+
 export type StageAdventureEncounter = {
   id: string
   kind: StageEncounterKind
@@ -171,6 +195,12 @@ export type TimelineStageRuntime = {
 
   // Act V (terminal-void): Deep-void illumination floor (brightens on Pulse Scan)
   sonarVisibility: number
+
+  // Off-course Deep-Space Horror Stalker (breaches & attacks when straying far off the trail)
+  offCourseDistance: number
+  offCourseTimer: number
+  nearestTrailPos: [number, number]
+  voidStalker: StageVoidStalker
 }
 
 export const STAGE_ORDER: readonly TimelineRealmId[] = TIMELINE_REALM_ORDER
@@ -404,6 +434,129 @@ const ANOMALY_SPRITES: readonly TimelineAnimatedSpriteId[] = [
   'singularity-binary',
 ]
 
+const OFF_COURSE_STALKER_BY_REALM: Record<
+  TimelineRealmId,
+  { spriteId: TimelineAnimatedSpriteId; label: string }
+> = {
+  'primordial-seam': {
+    spriteId: 'horror-worm',
+    label: 'PRIMORDIAL LEVIATHAN',
+  },
+  'orbital-graveyard': {
+    spriteId: 'horror-dreadnought',
+    label: 'VOID DREADNOUGHT',
+  },
+  'alpha-omega-rift': {
+    spriteId: 'horror-eye-ring',
+    label: 'THE UNBLINKING MAW',
+  },
+  'neon-abyss': {
+    spriteId: 'horror-manta',
+    label: 'ABYSSAL VOID MANTA',
+  },
+  'terminal-void': {
+    spriteId: 'horror-dreadnought',
+    label: 'TERMINAL HORROR',
+  },
+}
+
+function createIdleVoidStalker(): StageVoidStalker {
+  return {
+    active: false,
+    phase: 'idle',
+    phaseTimer: 0,
+    spriteId: 'horror-worm',
+    label: 'PRIMORDIAL LEVIATHAN',
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    breachX: 0,
+    breachY: 0,
+    attackCharge: 0,
+    attackCooldown: 1.2,
+    lungeWindup: 0,
+    lungeTimer: 0,
+    lungeCooldown: 2.5,
+    lungeDirX: 1,
+    lungeDirY: 0,
+    stunTimer: 0,
+    safeReturnTimer: 0,
+    phaseSeed: 0,
+  }
+}
+
+function resetVoidStalker(runtime: TimelineStageRuntime) {
+  runtime.offCourseDistance = 0
+  runtime.offCourseTimer = 0
+  runtime.voidStalker = createIdleVoidStalker()
+}
+
+function computeDistanceToRealmTrail(
+  ship: TimelineShipState,
+  graph: TimelineSpacetimeGraph,
+): { dist: number; nearestX: number; nearestY: number } {
+  const realmId = ship.currentRealmId
+  const corridor = graph.corridorNodesByRealm[realmId] ?? []
+  const pts: Array<[number, number]> = []
+
+  const returnPortal = graph.portals.find(
+    p => p.fromRealmId === realmId && !p.isForward,
+  )
+  if (returnPortal) pts.push([returnPortal.pos[0], returnPortal.pos[1]])
+
+  for (const idx of corridor) {
+    const node = graph.nodes[idx]
+    if (node) pts.push([node.worldPos[0], node.worldPos[1]])
+  }
+
+  const forwardPortal = graph.portals.find(
+    p => p.fromRealmId === realmId && p.isForward,
+  )
+  if (forwardPortal) pts.push([forwardPortal.pos[0], forwardPortal.pos[1]])
+
+  if (pts.length === 0) {
+    return { dist: 0, nearestX: ship.pos[0], nearestY: ship.pos[1] }
+  }
+  if (pts.length === 1) {
+    return {
+      dist: Math.hypot(ship.pos[0] - pts[0][0], ship.pos[1] - pts[0][1]),
+      nearestX: pts[0][0],
+      nearestY: pts[0][1],
+    }
+  }
+
+  const px = ship.pos[0]
+  const py = ship.pos[1]
+  let bestDistSq = Infinity
+  let bestX = pts[0][0]
+  let bestY = pts[0][1]
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const ax = pts[i][0]
+    const ay = pts[i][1]
+    const bx = pts[i + 1][0]
+    const by = pts[i + 1][1]
+    const abx = bx - ax
+    const aby = by - ay
+    const lenSq = abx * abx + aby * aby
+    const t =
+      lenSq > 0.001
+        ? Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / lenSq))
+        : 0
+    const cx = ax + abx * t
+    const cy = ay + aby * t
+    const dSq = (px - cx) * (px - cx) + (py - cy) * (py - cy)
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq
+      bestX = cx
+      bestY = cy
+    }
+  }
+
+  return { dist: Math.sqrt(bestDistSq), nearestX: bestX, nearestY: bestY }
+}
+
 export function createTimelineStageRuntime(): TimelineStageRuntime {
   return {
     stageBannerTitle: '',
@@ -455,6 +608,10 @@ export function createTimelineStageRuntime(): TimelineStageRuntime {
     shelters: [],
     sauceHazards: [],
     sonarVisibility: 0.72,
+    offCourseDistance: 0,
+    offCourseTimer: 0,
+    nearestTrailPos: [0, 0],
+    voidStalker: createIdleVoidStalker(),
   }
 }
 
@@ -547,6 +704,7 @@ export function resetStageRuntimeForNewGame(runtime: TimelineStageRuntime) {
   runtime.tunedInRealm = 0
   runtime.relicsInRealm = 0
   runtime.activeRealmId = null
+  resetVoidStalker(runtime)
 }
 
 function lockSignalNode(
@@ -568,13 +726,9 @@ function lockSignalNode(
   ship.horrorProximity = Math.max(0, ship.horrorProximity - 0.25)
   updateRealmProgress(runtime, ship.currentRealmId, graph)
 
-  if (announce) {
-    const complete =
-      runtime.totalInRealm > 0 && runtime.tunedInRealm >= runtime.totalInRealm
-    ship.statusBanner = complete
-      ? `ACT SIGNALS COMPLETE · WARP GATE OVERCHARGED`
-      : `SIGNAL TUNED · ${node.title.slice(0, 28).toUpperCase()} (${runtime.tunedInRealm}/${runtime.totalInRealm})`
-    ship.statusBannerTimer = complete ? 3.0 : 2.1
+  if (announce && runtime.totalInRealm > 0 && runtime.tunedInRealm >= runtime.totalInRealm) {
+    ship.statusBanner = 'GATE CHARGED'
+    ship.statusBannerTimer = 1.6
   }
   return true
 }
@@ -894,6 +1048,7 @@ function applyShieldDamage(
     placeShipAtNode(ship, graph, recall.nodeIndex, true)
     ship.pos[0] -= 150
     runtime.enemyBolts = []
+    resetVoidStalker(runtime)
     runtime.shield = Math.round(
       runtime.maxShield * TIMELINE_SURVIVAL_CONFIG.overloadRestoreShieldPct,
     )
@@ -902,13 +1057,9 @@ function applyShieldDamage(
     runtime.pulseWaveRadius = 40
     runtime.pulseWaveActive = true
     ship.retrocausalJumpFlash = Math.max(ship.retrocausalJumpFlash, 0.78)
-    const anchorLabel = recall.isBeacon ? 'KITCHEN BEACON' : 'ACT ORIGIN'
-    ship.statusBanner = `SHIELDS DEPLETED · RECALLED TO ${anchorLabel} (-${TIMELINE_SURVIVAL_CONFIG.overloadSaucePenalty} SAUCE)`
-    ship.statusBannerTimer = 3.2
+    ship.statusBanner = 'RECALLED'
+    ship.statusBannerTimer = 1.6
     onShieldOverload?.(recall.nodeIndex, recall.isBeacon)
-  } else {
-    ship.statusBanner = `${reason} · SHIELD ${Math.round(runtime.shield)}%`
-    ship.statusBannerTimer = 1.8
   }
   return true
 }
@@ -938,7 +1089,7 @@ export function initializeStageForRealm(
   runtime.stageBannerTitle = `${meta.code} · ${meta.title}`
   runtime.stageBannerSubtitle = realm.subtitle
   runtime.stageBannerRule = meta.rule
-  runtime.stageBannerTimer = 4.6
+  runtime.stageBannerTimer = 2.0
   runtime.pulseWaveActive = false
   runtime.pulseWaveRadius = 0
   runtime.scanHighlightTimer = 4.2
@@ -948,6 +1099,7 @@ export function initializeStageForRealm(
   runtime.shardSurgeTimer = 0
   runtime.shardBursts = []
   runtime.enemyBolts = []
+  resetVoidStalker(runtime)
   runtime.shield = Math.min(runtime.maxShield, Math.max(runtime.shield, 75))
   runtime.shieldHitFlash = 0
   runtime.shieldInvulnTimer = 0.8
@@ -1112,22 +1264,6 @@ export function triggerStageAction(
   if (loggedEncounter) {
     updateRealmProgress(runtime, realmId, graph)
   }
-
-  const remaining = Math.max(0, runtime.totalInRealm - runtime.tunedInRealm)
-  const primordial = realmId === 'primordial-seam'
-  ship.statusBanner =
-    deflectedBolts > 0
-      ? `PULSE SHIELD · ${deflectedBolts} ${primordial ? 'HOT DROP' : 'VOID BOLT'}${deflectedBolts === 1 ? '' : 'S'} DEFLECTED!`
-      : stunnedMonster && !loggedEncounter
-        ? (primordial ? 'SOUP COOLED · BRIEFLY' : 'PULSE SHOCKWAVE · WATCHER STUNNED')
-        : loggedEncounter
-          ? loggedEncounter.loreLog
-          : newlyTuned > 0
-            ? `PULSE LOCK · ${runtime.tunedInRealm}/${runtime.totalInRealm} ACT SIGNALS TUNED`
-            : remaining > 0
-              ? `PULSE SCAN · ${remaining} UNTUNED SIGNAL${remaining === 1 ? '' : 'S'} AHEAD`
-              : `PULSE SCAN · WARP GATE OVERCHARGED — FLY EAST`
-  ship.statusBannerTimer = 2.4
 }
 
 export function stepTimelineStageMechanics(options: {
@@ -1285,6 +1421,263 @@ export function stepTimelineStageMechanics(options: {
     }
   }
 
+  // Off-course Deep-Space Horror Stalker: warns when straying off the trail, breaches & attacks if too far off course!
+  const trailProbe = computeDistanceToRealmTrail(ship, graph)
+  runtime.offCourseDistance = trailProbe.dist
+  runtime.nearestTrailPos = [trailProbe.nearestX, trailProbe.nearestY]
+  const stalker = runtime.voidStalker
+
+  if (autopilotActive) {
+    runtime.offCourseTimer = 0
+    if (stalker.active) resetVoidStalker(runtime)
+  } else {
+    const warnDist = 960
+    const ambushDist = 1520
+    const safeDist = 840
+
+    if (trailProbe.dist >= warnDist) {
+      const dreadSeverity = Math.min(1, (trailProbe.dist - warnDist) / 900)
+      ship.horrorProximity = Math.max(ship.horrorProximity, 0.34 + dreadSeverity * 0.62)
+      stalker.safeReturnTimer = 0
+
+      if (!stalker.active) {
+        if (ship.statusBannerTimer <= 0) {
+          ship.cameraShake = Math.max(ship.cameraShake, 0.16 + dreadSeverity * 0.14)
+          ship.statusBanner = '⚠ OFF COURSE'
+          ship.statusBannerTimer = 1.6
+        }
+        runtime.offCourseTimer += delta * (trailProbe.dist >= ambushDist ? 2.6 : 1.0)
+        if (runtime.offCourseTimer >= 1.55 || trailProbe.dist >= ambushDist + 240) {
+          const spec = OFF_COURSE_STALKER_BY_REALM[ship.currentRealmId]
+          const outDx = ship.pos[0] - trailProbe.nearestX
+          const outDy = ship.pos[1] - trailProbe.nearestY
+          const outLen = Math.max(1, Math.hypot(outDx, outDy))
+          const flankAngle = Math.atan2(outDy / outLen, outDx / outLen) + (Math.sin(animationTime) >= 0 ? 0.32 : -0.32)
+          const spawnDist = 720
+          const sx = ship.pos[0] + Math.cos(flankAngle) * spawnDist
+          const sy = ship.pos[1] + Math.sin(flankAngle) * spawnDist
+
+          stalker.active = true
+          stalker.phase = 'breaching'
+          stalker.phaseTimer = 0
+          stalker.spriteId = spec.spriteId
+          stalker.label = spec.label
+          stalker.x = sx
+          stalker.y = sy
+          stalker.vx = 0
+          stalker.vy = 0
+          stalker.breachX = sx
+          stalker.breachY = sy
+          stalker.attackCharge = 0
+          stalker.attackCooldown = 1.15
+          stalker.lungeWindup = 0
+          stalker.lungeTimer = 0
+          stalker.lungeCooldown = 2.2
+          stalker.stunTimer = 0
+          stalker.safeReturnTimer = 0
+          stalker.phaseSeed = animationTime * 1.7
+          ship.cameraShake = Math.max(ship.cameraShake, 0.48)
+        }
+      }
+    } else {
+      runtime.offCourseTimer = Math.max(0, runtime.offCourseTimer - delta * 1.8)
+      if (stalker.active && stalker.phase !== 'retreating' && trailProbe.dist <= safeDist) {
+        stalker.safeReturnTimer += delta
+        if (stalker.safeReturnTimer >= 0.55) {
+          stalker.phase = 'retreating'
+          stalker.phaseTimer = 0
+          stalker.attackCharge = 0
+          stalker.lungeWindup = 0
+          stalker.lungeTimer = 0
+          stalker.breachX = stalker.x
+          stalker.breachY = stalker.y
+        }
+      }
+    }
+
+    if (stalker.active) {
+      stalker.phaseTimer += delta
+      if (stalker.stunTimer > 0) {
+        stalker.stunTimer = Math.max(0, stalker.stunTimer - delta)
+      }
+
+      // Active Pulse Scan wave stuns & knocks back the Void Stalker!
+      if (
+        runtime.pulseWaveActive &&
+        stalker.phase !== 'retreating' &&
+        stalker.stunTimer <= 0
+      ) {
+        const pwDist = Math.hypot(
+          stalker.x - runtime.pulseWaveOrigin[0],
+          stalker.y - runtime.pulseWaveOrigin[1],
+        )
+        if (pwDist <= runtime.pulseWaveRadius + 70) {
+          stalker.stunTimer = 2.6
+          stalker.attackCharge = 0
+          stalker.lungeWindup = 0
+          stalker.lungeTimer = 0
+          const kdx = stalker.x - ship.pos[0]
+          const kdy = stalker.y - ship.pos[1]
+          const klen = Math.max(1, Math.hypot(kdx, kdy))
+          stalker.vx = (kdx / klen) * 340
+          stalker.vy = (kdy / klen) * 340
+          runtime.shardBursts.push({
+            x: stalker.x,
+            y: stalker.y,
+            age: 0,
+            color: '#67e8f9',
+          })
+        }
+      }
+
+      if (stalker.phase === 'breaching') {
+        ship.horrorProximity = Math.max(ship.horrorProximity, 0.85)
+        if (stalker.phaseTimer >= 0.9) {
+          stalker.phase = 'stalking'
+          stalker.phaseTimer = 0
+        }
+      } else if (stalker.phase === 'stalking') {
+        const dx = ship.pos[0] - stalker.x
+        const dy = ship.pos[1] - stalker.y
+        const dist = Math.hypot(dx, dy)
+        const nx = dist > 1 ? dx / dist : 1
+        const ny = dist > 1 ? dy / dist : 0
+
+        // Keep horror relentlessly close if the player flees even deeper into the outer void
+        if (dist > 2050 && trailProbe.dist >= ambushDist) {
+          const outDx = ship.pos[0] - trailProbe.nearestX
+          const outDy = ship.pos[1] - trailProbe.nearestY
+          const outLen = Math.max(1, Math.hypot(outDx, outDy))
+          const reAngle = Math.atan2(outDy / outLen, outDx / outLen) + 0.25
+          stalker.x = ship.pos[0] + Math.cos(reAngle) * 740
+          stalker.y = ship.pos[1] + Math.sin(reAngle) * 740
+          stalker.breachX = stalker.x
+          stalker.breachY = stalker.y
+          stalker.phase = 'breaching'
+          stalker.phaseTimer = 0
+          stalker.vx = 0
+          stalker.vy = 0
+          ship.cameraShake = Math.max(ship.cameraShake, 0.4)
+        } else if (stalker.stunTimer > 0) {
+          stalker.vx *= Math.exp(-delta * 2.2)
+          stalker.vy *= Math.exp(-delta * 2.2)
+          stalker.x += stalker.vx * delta
+          stalker.y += stalker.vy * delta
+        } else {
+          if (stalker.attackCooldown > 0) {
+            stalker.attackCooldown = Math.max(0, stalker.attackCooldown - delta)
+          }
+          if (stalker.lungeCooldown > 0) {
+            stalker.lungeCooldown = Math.max(0, stalker.lungeCooldown - delta)
+          }
+
+          if (stalker.lungeWindup > 0) {
+            stalker.lungeWindup = Math.max(0, stalker.lungeWindup - delta)
+            stalker.lungeDirX = nx
+            stalker.lungeDirY = ny
+            // Coil back menacingly right before striking
+            stalker.vx = -nx * 140
+            stalker.vy = -ny * 140
+            if (stalker.lungeWindup <= 0) {
+              stalker.lungeTimer = 0.56
+              stalker.lungeCooldown = 3.6
+              stalker.vx = stalker.lungeDirX * 1040
+              stalker.vy = stalker.lungeDirY * 1040
+              ship.cameraShake = Math.max(ship.cameraShake, 0.26)
+            }
+          } else if (stalker.lungeTimer > 0) {
+            stalker.lungeTimer = Math.max(0, stalker.lungeTimer - delta)
+            stalker.vx *= Math.exp(-delta * 0.9)
+            stalker.vy *= Math.exp(-delta * 0.9)
+          } else {
+            // Menacing serpent-like pursuit steering
+            const chaseSpeed = 570 + Math.min(180, Math.max(0, (trailProbe.dist - warnDist) * 0.14))
+            const perpX = -ny
+            const perpY = nx
+            const weave = Math.sin(animationTime * 3.1 + stalker.phaseSeed) * 145
+            const targetVx = nx * chaseSpeed + perpX * weave
+            const targetVy = ny * chaseSpeed + perpY * weave
+            const steer = 1 - Math.exp(-delta * 3.6)
+            stalker.vx += (targetVx - stalker.vx) * steer
+            stalker.vy += (targetVy - stalker.vy) * steer
+
+            // Trigger Predator Lunge when close enough
+            if (dist < 520 && dist > 155 && stalker.lungeCooldown <= 0 && stalker.attackCharge <= 0) {
+              stalker.lungeWindup = 0.48
+              stalker.lungeDirX = nx
+              stalker.lungeDirY = ny
+            } else if (dist < 1120 && stalker.attackCooldown <= 0) {
+              // Charge & fire 3-bolt void barrage
+              stalker.attackCharge = Math.min(1, stalker.attackCharge + delta * 1.55)
+              if (stalker.attackCharge >= 1) {
+                stalker.attackCharge = 0
+                stalker.attackCooldown = 2.3
+                const baseAngle = Math.atan2(dy, dx)
+                const boltSpeed = 590
+                for (const offset of [-0.21, 0, 0.21]) {
+                  const a = baseAngle + offset
+                  runtime.enemyBolts.push({
+                    id: runtime.nextBoltId++,
+                    x: stalker.x + Math.cos(a) * 72,
+                    y: stalker.y + Math.sin(a) * 72,
+                    vx: Math.cos(a) * boltSpeed,
+                    vy: Math.sin(a) * boltSpeed,
+                    age: 0,
+                    maxAge: 2.7,
+                    color: '#f43f5e',
+                  })
+                }
+              }
+            } else {
+              stalker.attackCharge = Math.max(0, stalker.attackCharge - delta * 2.2)
+            }
+          }
+
+          stalker.x += stalker.vx * delta
+          stalker.y += stalker.vy * delta
+
+          // Contact maul strike: knocks the ship back toward the safe trail and damages shields!
+          if (dist < 138) {
+            const toTrailX = trailProbe.nearestX - ship.pos[0]
+            const toTrailY = trailProbe.nearestY - ship.pos[1]
+            const toTrailLen = Math.max(1, Math.hypot(toTrailX, toTrailY))
+            ship.vel[0] = (toTrailX / toTrailLen) * 480
+            ship.vel[1] = (toTrailY / toTrailLen) * 480
+            stalker.vx = -nx * 240
+            stalker.vy = -ny * 240
+            stalker.lungeTimer = 0
+            stalker.lungeCooldown = 2.6
+            runtime.shardBursts.push({
+              x: ship.pos[0],
+              y: ship.pos[1],
+              age: 0,
+              color: '#f43f5e',
+            })
+            applyShieldDamage(
+              runtime,
+              ship,
+              graph,
+              30,
+              `${stalker.label} STRIKE`,
+              beaconNodeIndexes,
+              onShieldOverload,
+            )
+          }
+        }
+      } else if (stalker.phase === 'retreating') {
+        const outDx = stalker.x - trailProbe.nearestX
+        const outDy = stalker.y - trailProbe.nearestY
+        const outLen = Math.max(1, Math.hypot(outDx, outDy))
+        stalker.x += (outDx / outLen) * 260 * delta
+        stalker.y += (outDy / outLen) * 260 * delta
+        if (stalker.phaseTimer >= 1.05) {
+          stalker.active = false
+          stalker.phase = 'idle'
+        }
+      }
+    }
+  }
+
   // Proximity signal lock / tuning
   for (const node of graph.nodes) {
     if (node.realmId !== ship.currentRealmId) continue
@@ -1352,8 +1745,6 @@ export function stepTimelineStageMechanics(options: {
           -1450,
           Math.min(1450, ship.vel[1] + Math.sin(enc.angle) * 440),
         )
-        ship.statusBanner = '⚡ OVERDRIVE POWER-UP · +60% SPEED · +12 SHIELD'
-        ship.statusBannerTimer = 2.0
       }
     } else if (enc.kind === 'relic-cache') {
       if (!enc.discovered) {
@@ -1370,8 +1761,6 @@ export function stepTimelineStageMechanics(options: {
           })
           ship.horrorProximity = Math.max(0, ship.horrorProximity - 0.3)
           updateRealmProgress(runtime, ship.currentRealmId, graph)
-          ship.statusBanner = `${enc.loreLog} (+35 SHIELD)`
-          ship.statusBannerTimer = 2.8
         }
       }
     } else if (enc.kind === 'asteroid-cluster' && enc.rocks) {
@@ -1427,8 +1816,6 @@ export function stepTimelineStageMechanics(options: {
           )
           enc.cooldown = 2.4
           grantSpeedPowerUp(runtime, 3.2, 1.45, 8)
-          ship.statusBanner = enc.loreLog
-          ship.statusBannerTimer = 1.8
         }
       }
     } else if (enc.kind === 'watcher-encounter') {
@@ -1444,8 +1831,6 @@ export function stepTimelineStageMechanics(options: {
           enc.discovered = true
           runtime.discoveredEncounters.add(enc.id)
           updateRealmProgress(runtime, ship.currentRealmId, graph)
-          ship.statusBanner = enc.loreLog
-          ship.statusBannerTimer = 2.4
         }
 
         // Monster telegraphs and fires Void Bolts at the ship!

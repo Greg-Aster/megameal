@@ -151,10 +151,6 @@ function handleActionClick(event: MouseEvent) {
         </button>
       {/each}
       </div>
-      <div class="hidden max-w-xs rounded border border-cyan-100/15 bg-slate-950/78 px-2.5 py-1.5 font-mono text-[0.62rem] leading-snug text-slate-300 backdrop-blur md:block">
-        <span class="font-bold text-amber-200">{currentMeta.code}: {currentMeta.title}</span>
-        <span class="mt-0.5 block text-slate-300/90">{currentMeta.rule}</span>
-      </div>
     {/if}
 
     <div
@@ -170,7 +166,7 @@ function handleActionClick(event: MouseEvent) {
           data-timeline-ascend-btn
           on:click={() => dispatch('ascend')}
         >
-          ▲ SPACE [R]
+          ▲ EXIT
         </button>
       {:else}
         {#if lockedPlayableSpec && !isMapMode}
@@ -181,45 +177,36 @@ function handleActionClick(event: MouseEvent) {
             data-timeline-enter-level-btn
             on:click={() => dispatch('enterlevel')}
           >
-            <span class="md:hidden">⚔ {lockedWorldCleared ? 'REPLAY LEVEL' : 'ENTER LEVEL'}</span>
-            <span class="hidden md:inline">⚔ {lockedWorldCleared ? `REPLAY LEVEL · ${lockedPlayableSpec.badge.replace('PLAYABLE LEVEL · ', '')} [F]` : `ENTER ${lockedPlayableSpec.badge} [E]`}</span>
+            ⚔ {lockedWorldCleared ? 'REPLAY' : 'PLAY'}
           </button>
         {/if}
         {#if hasLockedWorld && (lockedCanDeployBeacon || lockedHasBeacon)}
           {#if lockedHasBeacon}
             <span
               class="rounded border border-yellow-300/70 bg-yellow-950/85 px-2 py-1 text-yellow-200"
+              title="Kitchen Beacon lit"
               data-timeline-beacon-status="lit"
             >
-              ★ BEACON LIT
+              ★
             </span>
           {:else}
             <button
               type="button"
               class="rounded border border-emerald-300/75 bg-emerald-950/90 px-2 py-1 text-emerald-100 shadow-[0_0_0.9rem_rgba(16,185,129,0.3)] hover:bg-emerald-800/90"
-              title="Spend 10 Quantum Sauce to light a Clean-Plate Kitchen Beacon and push back Void Hunger (B)"
+              title="Spend 10 Quantum Sauce to light a Clean-Plate Kitchen Beacon (B)"
               data-timeline-deploy-beacon
               on:click={() => dispatch('deploybeacon')}
             >
-              ★ LIGHT BEACON (-10 SAUCE) [B]
+              ★ BEACON
             </button>
           {/if}
         {/if}
       {/if}
       <span class="rounded border border-amber-300/35 bg-slate-950/84 px-1.5 py-1 text-amber-200 md:px-2" title="Quantum Sauce & Cosmic Menu Courses">
-        SAUCE {quantumSauce} · MENU {unlockedCoursesCount}/5{#if beaconCount > 0} · ★{beaconCount}{/if}
+        ✦ {quantumSauce} · ★ {unlockedCoursesCount}/5{#if beaconCount > 0} · ◈ {beaconCount}{/if}
       </span>
     </div>
   </nav>
-
-  {#if statusToast}
-    <div
-      class="pointer-events-none absolute left-1/2 top-24 z-[9] -translate-x-1/2 rounded border border-amber-300/70 bg-slate-950/92 px-3 py-1 font-mono text-[0.62rem] font-black uppercase tracking-[0.13em] text-amber-200 shadow-[0_0_1.2rem_rgba(251,191,36,0.35)]"
-      role="status"
-    >
-      {statusToast}
-    </div>
-  {/if}
 
   <!-- Retrocausal Jump Rift CTA when approaching a time-loop node -->
   {#if !isMapMode && retrocausalNode && retrocausalNode.retrocausalTargetIndex !== null}
@@ -231,10 +218,11 @@ function handleActionClick(event: MouseEvent) {
       <button
         type="button"
         class="flex items-center gap-2 rounded border border-fuchsia-300/65 bg-slate-950/90 px-3 py-1.5 font-mono text-[0.65rem] font-black uppercase tracking-[0.14em] text-fuchsia-200 shadow-[0_0_1.2rem_rgba(232,121,249,0.4)] transition hover:border-fuchsia-200 hover:bg-fuchsia-950/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-fuchsia-200"
+        title={retrocausalNode.retrocausalLabel ?? 'Jump Retrocausal Rift (J)'}
         on:click={() => dispatch('jump')}
       >
         <span class="h-2 w-2 animate-pulse rounded-full bg-fuchsia-400"></span>
-        <span>[J] Jump Rift · {retrocausalNode.retrocausalLabel ?? 'Retrocausal Arc'}</span>
+        <span>◈ RIFT [J]</span>
       </button>
     </div>
   {/if}

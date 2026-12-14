@@ -10,7 +10,7 @@ import { getEraMarkerColor } from './timelinePortalCarouselModel'
 import type { TimelineAutopilotPhase } from './timelinePortalFlight'
 import type { TimelineStarScreenPosition } from './timelinePortalPresentation'
 import {
-  TIMELINE_SCENE_CONSTANTS, type TimelineProjectedWorld, type TimelineViewMode,
+  PRIMORDIAL_GENESIS_SKY_STAGES, TIMELINE_SCENE_CONSTANTS, type TimelineProjectedWorld, type TimelineViewMode,
   clampSceneValue, computeStarHitSize, computeTimelineStarTarget, createRealmBackdropCache,
   createTimelineProjector, getTimelineMapCameraFrame, getTimelineMapCameraPosition,
   paintAmbientDeepSpaceEntities, paintChrBodySprite, paintParallaxRealmBackdrop,
@@ -259,7 +259,7 @@ function paintFrame(now: number) {
   // Share the Act 1 / active realm sky across post-Big-Bang title/demo approach, free flight, descent, and flight stages.
   if (viewMode === 'travel') {
     paintParallaxRealmBackdrop(context, backdrops, {
-      stageWidth, stageHeight, ship, animationTime, mission: multiverse.mission,
+      stageWidth, stageHeight, ship, graph, animationTime, mission: multiverse.mission,
     })
   }
 
@@ -277,7 +277,7 @@ function paintFrame(now: number) {
   // 1. Multi-layer parallaxing realm backdrop + post-frame-107 sparkling stars & galaxy swirl
   if (viewMode === 'travel') {
     if (genesisSettled || animationTime >= 8.9) {
-      paintPostBigBangGalaxyLife(context, { stageWidth, stageHeight, ship, animationTime })
+      paintPostBigBangGalaxyLife(context, { stageWidth, stageHeight, ship, graph, animationTime })
     }
   } else {
     context.fillStyle = '#03050d'
@@ -474,8 +474,9 @@ onMount(() => {
   }
 
   chrBank = createTimelineChrBank(() => scheduleSceneFrame())
-  chrBank.preloadSprites(['singularity-vortex', 'player-ship', 'player-ship-side', 'player-ship-bank-up', 'player-ship-aft'])
+  chrBank.preloadSprites(['singularity-vortex', 'player-ship', 'player-ship-side', 'player-ship-bank-up', 'player-ship-aft', 'horror-worm', 'horror-dreadnought', 'horror-eye-ring', 'horror-manta'])
   cockpitChr = createTimelineCockpitChr()
+  backdrops.get('/assets/sprites/timeline/warp-throat.avif'); for (const s of PRIMORDIAL_GENESIS_SKY_STAGES) backdrops.get(s)
   backdrops.get(TIMELINE_REALMS[ship.currentRealmId]?.backdropSrc ?? TIMELINE_REALMS['primordial-seam'].backdropSrc)
 
   const sizeCanvas = () => {

@@ -186,7 +186,7 @@ onDestroy(() => {
       aria-label={menuOpen ? 'Close game menu and hide site navbar' : 'Open game menu and reveal site navbar'}
       data-timeline-hamburger
       on:click={() => (menuOpen ? closeMenu() : openMenu('main'))}
-    ><span>{menuOpen ? '✕' : '☰'}</span><span>START</span></button>
+    ><span class="nes-plate-icon" aria-hidden="true">{menuOpen ? '✕' : '☰'}</span><span>START</span></button>
   {/if}
 </div>
 
@@ -194,37 +194,36 @@ onDestroy(() => {
   {#if introPhase === 'await-takeover' || introPhase === 'done'}
     <section class="nes-title-stage pointer-events-none" aria-label="Chronology Expedition Title Screen" data-timeline-title-screen>
       <div class="nes-arrival-sign pointer-events-auto" data-timeline-interactive>
-        <img src="/assets/sprites/timeline/arrival-marquee.webp" width="640" height="131" alt="" />
+        <img src="/assets/sprites/timeline/menu-title-plaque.webp" width="640" height="229" alt="" />
         <div class="nes-arrival-copy">
-          <div class="nes-plaque-kicker">FIRST STOP REACHED // TAKE HELM</div>
+          <div class="nes-plaque-kicker">ACT I</div>
           <h2 class="nes-plaque-logo">THE BEGINNING OF TIME</h2>
-          <div class="nes-plaque-sub">WASD:FLY · SPACE:SCAN · E:READ</div>
         </div>
       </div>
 
       <div class="nes-helm-sign pointer-events-auto" data-timeline-interactive>
-        <img src="/assets/sprites/timeline/helm-menu.webp" width="448" height="168" alt="" />
+        <img src="/assets/sprites/timeline/menu-command-slab.webp" width="480" height="268" alt="" />
         <div class="nes-helm-choices">
           <button
             type="button" class="nes-cursor-row" class:is-selected={titleCursor === 0}
             data-timeline-start-btn
             on:mouseenter={() => (titleCursor = 0)} on:focus={() => (titleCursor = 0)}
             on:click={() => triggerTitleChoice(0)}
-          ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>1P TAKE HELM</span></button>
+          ><span class="nes-cursor-eye" aria-hidden="true"></span><span>START</span></button>
 
           <button
             type="button" class="nes-cursor-row" class:is-selected={titleCursor === 1}
             on:mouseenter={() => (titleCursor = 1)} on:focus={() => (titleCursor = 1)}
             on:click={() => triggerTitleChoice(1)}
-          ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>PASS WORD</span></button>
+          ><span class="nes-cursor-eye" aria-hidden="true"></span><span>PASSWORD</span></button>
 
           <button
             type="button" class="nes-cursor-row" class:is-selected={titleCursor === 2}
             on:mouseenter={() => (titleCursor = 2)} on:focus={() => (titleCursor = 2)}
             on:click={() => triggerTitleChoice(2)}
-          ><span class="nes-cursor-arrow" aria-hidden="true">►</span><span>DEMO PLAY</span></button>
+          ><span class="nes-cursor-eye" aria-hidden="true"></span><span>DEMO</span></button>
 
-          <div class="nes-copyright">© MEGAMEAL · {visitedSlugs.length}/{totalRecords} CLEAR</div>
+          <div class="nes-copyright">{visitedSlugs.length}/{totalRecords}</div>
         </div>
       </div>
     </section>
@@ -235,7 +234,7 @@ onDestroy(() => {
   {@const slide = DEMO_SLIDES[demoSlideIndex]}
   <div class="nes-demo-top pointer-events-auto" data-timeline-interactive data-timeline-demo-overlay>
     <button type="button" class="nes-demo-pill" on:click={() => dispatch('startgame')}>
-      <span class="nes-blink-dot">★</span><span>DEMO PLAY — PUSH START</span>
+      <span class="nes-cursor-eye nes-cursor-eye--always" aria-hidden="true"></span><span>DEMO PLAY — PUSH START</span>
     </button>
   </div>
 
@@ -257,7 +256,7 @@ onDestroy(() => {
   >
     <div class="nes-mm-window">
       <div class="nes-mm-header">
-        <span>SUB SCREEN // SITE NAV ↑</span>
+        <span>MENU</span>
         <span>{STAGE_METADATA[currentRealmId].code}</span>
       </div>
 
@@ -288,20 +287,27 @@ onDestroy(() => {
           {#if activeTab === 'main'}
             <div class="nes-submenu-list">
               <button type="button" class="nes-action-btn nes-action-btn--gold" on:click={() => { closeMenu(); if (sessionState !== 'playing') dispatch('startgame') }}>
-                ► {sessionState === 'playing' ? 'RESUME GAME' : '1P START'}
+                <span class="nes-cursor-eye nes-cursor-eye--always" aria-hidden="true"></span><span>{sessionState === 'playing' ? 'RESUME GAME' : '1P START'}</span>
               </button>
-              <button type="button" class="nes-action-btn" on:click={() => (activeTab = 'save')}>► GET PASSWORD</button>
-              <button type="button" class="nes-action-btn" on:click={() => (activeTab = 'load')}>► ENTER PASSWORD</button>
+              <button type="button" class="nes-action-btn" on:click={() => (activeTab = 'save')}>
+                <span class="nes-cursor-eye" aria-hidden="true"></span><span>GET PASSWORD</span>
+              </button>
+              <button type="button" class="nes-action-btn" on:click={() => (activeTab = 'load')}>
+                <span class="nes-cursor-eye" aria-hidden="true"></span><span>ENTER PASSWORD</span>
+              </button>
               <button type="button" class="nes-action-btn" on:click={() => { closeMenu(); if (sessionState !== 'playing') dispatch('startgame'); dispatch('togglemap') }}>
-                ► {isMapMode ? 'FLIGHT VIEW' : 'STAR MAP [M]'}
+                <span class="nes-cursor-eye" aria-hidden="true"></span><span>{isMapMode ? 'FLIGHT VIEW' : 'STAR MAP [M]'}</span>
               </button>
-              <button type="button" class="nes-action-btn" on:click={() => (activeTab = 'settings')}>► OPTIONS</button>
-              <div class="mt-1.5 border-t border-cyan-300/25 pt-1.5 font-mono text-[0.48rem] leading-relaxed text-slate-300" data-timeline-cosmic-menu>
-                <div class="font-bold text-amber-200">COSMIC MENU QUEST ({unlockedCourseIds.size}/{COSMIC_MENU_COURSES.length})</div>
+              <button type="button" class="nes-action-btn" on:click={() => (activeTab = 'settings')}>
+                <span class="nes-cursor-eye" aria-hidden="true"></span><span>OPTIONS</span>
+              </button>
+              <div class="nes-cosmic-menu" data-timeline-cosmic-menu>
+                <div class="nes-cosmic-menu__head">COSMIC MENU QUEST ({unlockedCourseIds.size}/{COSMIC_MENU_COURSES.length})</div>
                 {#each COSMIC_MENU_COURSES as course}
                   {@const found = unlockedCourseIds.has(course.courseNumber)}
-                  <div class={found ? 'text-emerald-300' : 'text-slate-500'}>
-                    {found ? '★' : '·'} C{course.courseNumber}: {found ? course.title : `${course.actCode} UNDISCOVERED`}
+                  <div class="nes-cosmic-menu__row" class:is-found={found}>
+                    <i class="nes-cosmic-menu__pip" class:is-found={found} aria-hidden="true"></i>
+                    <span>C{course.courseNumber}: {found ? course.title : `${course.actCode} UNDISCOVERED`}</span>
                   </div>
                 {/each}
               </div>

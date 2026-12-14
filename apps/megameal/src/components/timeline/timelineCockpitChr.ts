@@ -259,71 +259,86 @@ export function createTimelineCockpitChr() {
       ctx.drawImage(canvas, tileSize * 3, 0, tileSize, tileSize, width - pad - bracketSize, height - pad - bracketSize, bracketSize, bracketSize)
     }
 
-    // 2. Quiet top realm & sector progress readout inside canopy windshield opening
+    // 2. Minimal visual top instrument cluster: Signal Pips + Gate Crystal + Segmented Shield Gauge (no walls of text)
     const topHudY = isPortrait
-      ? 54
+      ? 52
       : isLandscapeMobile
-        ? 18
-        : Math.max(22, Math.round(height * 0.082))
-    const stageMeta = STAGE_METADATA[ship.currentRealmId]
-    const modeLabel = realm.physics.label
-    ctx.globalAlpha = 0.84
-    ctx.font = 'bold 9px monospace'
-    ctx.textAlign = 'center'
-    ctx.fillStyle = TIMELINE_BRANCH_COLORS[ship.activeBranchId]
-    const headerStr = isPortrait
-      ? `${stageMeta.code} · ${realm.name.toUpperCase()}`
-      : `${stageMeta.code} · ${realm.name.toUpperCase()} · ${modeLabel}${autopilotEnabled ? ' · AUTO' : ''}`
-    ctx.fillText(headerStr, cx, topHudY)
+        ? 16
+        : Math.max(20, Math.round(height * 0.078))
+    const requiredSignals = Math.max(1, Math.min(3, totalInRealm || 3))
+    const pipSize = 6
+    const pipGap = 4
+    const pipsW = requiredSignals * pipSize + (requiredSignals - 1) * pipGap
+    const gateW = 10
+    const clusterW = pipsW + 8 + gateW
+    let cursorX = cx - Math.round(clusterW * 0.5)
 
-    // Unified Act telemetry: signals tuned + expedition discoveries + Warp Gate charge state
-    const gateStatus =
-      gateCharge >= 1
-        ? 'WARP GATE OVERCHARGED'
-        : `WARP GATE ${Math.round(gateCharge * 100)}%`
-    const relicText =
-      totalRelicsInRealm > 0
-        ? ` · DISCOVERIES ${relicsInRealm}/${totalRelicsInRealm}`
-        : ''
-    ctx.globalAlpha = 0.72
-    ctx.fillStyle = gateCharge >= 1 ? '#fef08a' : '#94a3b8'
-    ctx.font = '8px monospace'
-    ctx.fillText(
-      `SIGNALS ${tunedInRealm}/${totalInRealm}${relicText} · ${gateStatus}`,
-      cx,
-      topHudY + 12,
-    )
+    for (let i = 0; i < requiredSignals; i++) {
+      const lit = i < tunedInRealm
+      ctx.globalAlpha = lit ? 0.96 : 0.42
+      ctx.fillStyle = lit ? '#fde047' : 'rgba(5, 8, 20, 0.85)'
+      ctx.fillRect(cursorX, topHudY, pipSize, pipSize)
+      ctx.strokeStyle = lit ? '#fef08a' : '#67e8f9'
+      ctx.lineWidth = 1
+      ctx.strokeRect(cursorX + 0.5, topHudY + 0.5, pipSize - 1, pipSize - 1)
+      cursorX += pipSize + pipGap
+    }
 
-    // Crisp retro Ship Shield bar + active Overdrive Speed indicator
+    // Warp Gate Charge Diamond Crystal
+    const gateCx = cursorX + 4 + Math.round(gateW * 0.5)
+    const gateCy = topHudY + Math.round(pipSize * 0.5)
+    const gateR = 5
+    const gateReady = gateCharge >= 1
+    ctx.globalAlpha = gateReady ? 0.98 : 0.65
+    ctx.beginPath()
+    ctx.moveTo(gateCx, gateCy - gateR)
+    ctx.lineTo(gateCx + gateR, gateCy)
+    ctx.lineTo(gateCx, gateCy + gateR)
+    ctx.lineTo(gateCx - gateR, gateCy)
+    ctx.closePath()
+    ctx.fillStyle = gateReady
+      ? '#fde047'
+      : gateCharge > 0.05
+        ? 'rgba(103, 232, 249, 0.5)'
+        : 'rgba(5, 8, 20, 0.85)'
+    ctx.fill()
+    ctx.strokeStyle = gateReady ? '#fffbeb' : '#c084fc'
+    ctx.lineWidth = 1.2
+    ctx.stroke()
+
+    // Clean segmented 16-bit Shield Gauge (no "SHD 100%" text)
     const shieldRatio = Math.max(0, Math.min(1, shield / Math.max(1, maxShield)))
-    const barW = isPortrait ? 86 : 112
-    const barH = 6
+    const segments = 8
+    const segW = isPortrait ? 8 : 10
+    const segGap = 2
+    const barW = segments * segW + (segments - 1) * segGap
+    const barH = 5
     const barX = cx - Math.round(barW * 0.5)
-    const barY = topHudY + 19
+    const barY = topHudY + 12
     const shieldColor =
       shieldRatio > 0.55
         ? '#67e8f9'
         : shieldRatio > 0.3
           ? '#facc15'
           : '#fb7185'
-    ctx.globalAlpha = 0.82
-    ctx.fillStyle = 'rgba(5, 8, 20, 0.78)'
-    ctx.fillRect(barX, barY, barW, barH)
-    ctx.fillStyle = shieldColor
-    ctx.fillRect(barX + 1, barY + 1, Math.round((barW - 2) * shieldRatio), barH - 2)
-    ctx.strokeStyle = shieldColor
-    ctx.lineWidth = 0.9
-    ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, barH - 1)
+    const litSegments = Math.ceil(shieldRatio * segments)
+    for (let s = 0; s < segments; s++) {
+      const sx = barX + s * (segW + segGap)
+      const isLit = s < litSegments
+      ctx.globalAlpha = isLit ? 0.92 : 0.25
+      ctx.fillStyle = isLit ? shieldColor : 'rgba(5, 8, 20, 0.85)'
+      ctx.fillRect(sx, barY, segW, barH)
+      ctx.strokeStyle = shieldColor
+      ctx.lineWidth = 0.75
+      ctx.strokeRect(sx + 0.5, barY + 0.5, segW - 1, barH - 1)
+    }
 
-    ctx.font = 'bold 7.5px monospace'
-    ctx.textAlign = 'right'
-    ctx.fillStyle = shieldColor
-    ctx.fillText(`SHD ${Math.round(shield)}%`, barX - 6, barY + 6)
-
+    // Visual golden Overdrive bar directly beneath shield when boosted (zero text)
     if (speedBoostTimer > 0.05) {
-      ctx.textAlign = 'left'
-      ctx.fillStyle = '#fef08a'
-      ctx.fillText(`⚡ OVERDRIVE ${speedBoostTimer.toFixed(1)}s`, barX + barW + 6, barY + 6)
+      const boostRatio = Math.min(1, speedBoostTimer / 4.5)
+      ctx.globalAlpha = 0.9
+      ctx.fillStyle = '#fde047'
+      ctx.fillRect(barX, barY + barH + 3, Math.max(4, Math.round(barW * boostRatio)), 2)
     }
     ctx.textAlign = 'center'
 

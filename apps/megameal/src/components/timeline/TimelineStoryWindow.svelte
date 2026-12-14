@@ -222,7 +222,7 @@ onDestroy(() => {
           <span class="timeline-story-terminal__badge">
             {formatTimelineYear(activeEvent.year)}
           </span>
-          <span aria-hidden="true">✦</span>
+          <span class="timeline-story-terminal__sep" aria-hidden="true"></span>
           <span class="timeline-story-terminal__era">
             {(activeScreen?.eraKey || activeEvent.era || 'archive').replaceAll('-', ' ')}
           </span>
@@ -299,7 +299,8 @@ onDestroy(() => {
             class="timeline-story-terminal__return"
             on:click={() => dispatch('close')}
           >
-            ◄ Back to ship
+            <span class="timeline-story-terminal__eye" aria-hidden="true"></span>
+            <span>Back to ship</span>
           </button>
           {#if packet.standaloneHref}
             <a
@@ -308,7 +309,8 @@ onDestroy(() => {
               rel="noopener noreferrer"
               class="timeline-story-terminal__ext"
             >
-              Full page ↗
+              <span>Full page</span>
+              <span aria-hidden="true">↗</span>
             </a>
           {/if}
         </footer>

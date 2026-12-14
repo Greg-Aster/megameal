@@ -6,8 +6,8 @@ import type { TimelineChrBank } from './timelineStarChr'
 import type { Vec3 } from './timelineTemporalEffects'
 
 export type TimelineIntroPhase =
-  | 'warp-tunnel'
   | 'big-bang'
+  | 'warp-tunnel'
   | 'flash-reveal'
   | 'autopilot-approach'
   | 'await-takeover'
@@ -36,10 +36,23 @@ export function createInitialIntroState(
     }
   }
   return {
-    phase: 'warp-tunnel',
+    phase: 'big-bang',
     elapsed: 0,
     warpProgress: 0,
     whiteFlashOpacity: 0,
+    bezelMode: 'hidden',
+  }
+}
+
+export function enterIntroWarpTunnel(
+  intro: TimelineIntroState,
+): TimelineIntroState {
+  return {
+    ...intro,
+    phase: 'warp-tunnel',
+    elapsed: 0,
+    warpProgress: 0,
+    whiteFlashOpacity: 1,
     bezelMode: 'cockpit',
   }
 }
@@ -85,34 +98,31 @@ export function stepTimelineIntroSequence(options: {
   graph: TimelineSpacetimeGraph
   autopilotEnabled: boolean
   autopilotPhase: string
-  onStartBigBangVideo: () => void
   onCrescendoFallback: () => void
+  onFinishWarpTunnel: () => void
   onStartFirstStopAutopilot: () => void
   onArriveFirstStop: () => void
 }): TimelineIntroState {
   const { intro, dt, ship, graph } = options
   const elapsed = intro.elapsed + dt
 
-  if (intro.phase === 'warp-tunnel') {
-    const warpProgress = Math.min(1, elapsed / 2.8)
-    if (elapsed >= 2.8) {
-      options.onStartBigBangVideo()
-      return {
-        ...intro,
-        phase: 'big-bang',
-        elapsed: 0,
-        warpProgress: 1,
-        bezelMode: 'hidden',
-      }
-    }
-    return { ...intro, elapsed, warpProgress }
-  }
-
   if (intro.phase === 'big-bang') {
     if (elapsed >= 4.9) {
       options.onCrescendoFallback()
+      return enterIntroWarpTunnel(intro)
     }
     return { ...intro, elapsed }
+  }
+
+  if (intro.phase === 'warp-tunnel') {
+    const warpProgress = Math.min(1, elapsed / 2.8)
+    const whiteFlashOpacity =
+      elapsed >= 0.28 ? 0 : Math.max(0, 1 - elapsed / 0.28)
+    if (elapsed >= 2.8) {
+      options.onFinishWarpTunnel()
+      return enterIntroFlashReveal({ intro, ship, graph })
+    }
+    return { ...intro, elapsed, warpProgress, whiteFlashOpacity }
   }
 
   if (intro.phase === 'flash-reveal') {
@@ -427,7 +437,7 @@ export function paintIntroWormholeExit(
   ctx.imageSmoothingEnabled = false
 
   if (openScale > 0.04) {
-    // 1. Event-horizon radial corona echoing the Scene 1 warp-tunnel palette
+    // 1. Event-horizon radial corona echoing the warp-tunnel palette
     const breachBoost =
       elapsed >= 0.22 && elapsed <= 1.05
         ? Math.sin(((elapsed - 0.22) / 0.83) * Math.PI) * 0.24

@@ -118,8 +118,8 @@ export function createShipCockpitHandlers(options: {
     selectStage(realmId: TimelineRealmId) {
       const unlocked = options.getUnlockedRealms?.()
       if (unlocked && !unlocked.has(realmId)) {
-        options.ship.statusBanner = 'SECTOR LOCKED — CHARGE CURRENT WARP GATE TO UNLOCK'
-        options.ship.statusBannerTimer = 2.6
+        options.ship.statusBanner = 'LOCKED'
+        options.ship.statusBannerTimer = 1.4
         return
       }
       const graph = options.getGraph()
@@ -482,12 +482,11 @@ export function stepDeepSpaceEnvironment(
   }
   ship.horrorProximity +=
     (maxHorror - ship.horrorProximity) * (1 - Math.exp(-delta * 2.5))
-  if (ship.horrorProximity > 0.58 && ship.statusBannerTimer <= 0) {
+  const offCourseManaged =
+    Boolean(stageRuntime?.voidStalker.active) ||
+    (stageRuntime?.offCourseDistance ?? 0) >= 960
+  if (!offCourseManaged && ship.horrorProximity > 0.58 && ship.statusBannerTimer <= 0) {
     ship.cameraShake = Math.max(ship.cameraShake, 0.28)
-    ship.statusBanner = ship.currentRealmId === 'primordial-seam'
-      ? 'THE DOUGH IS STILL RISING'
-      : 'SOMETHING VAST STIRS IN THE VOID'
-    ship.statusBannerTimer = 2.6
   }
 
   // 2. Check physical Warp Zones between levels / eras / alternate timelines!
@@ -512,8 +511,8 @@ export function stepDeepSpaceEnvironment(
           ship.vel[0] = (dx / dist) * 220
           ship.vel[1] = (dy / dist) * 220
           ship.cameraShake = Math.max(ship.cameraShake, 0.2)
-          ship.statusBanner = `WARP GATE LOCKED (${Math.round(stageRuntime.gateCharge * 100)}%) — DECODE WORLDS TO UNLOCK`
-          ship.statusBannerTimer = 2.8
+          ship.statusBanner = 'WARP GATE LOCKED'
+          ship.statusBannerTimer = 1.6
           break
         }
         if (stageRuntime) {
@@ -522,9 +521,6 @@ export function stepDeepSpaceEnvironment(
         ship.lastPortalJumpAt = animationTime
         placeShipAtNode(ship, graph, portal.targetNodeIndex, true)
         ship.retrocausalJumpFlash = 1
-        const destRealm = TIMELINE_REALMS[portal.toRealmId]
-        ship.statusBanner = `ACT UNLOCKED → ${destRealm.name.toUpperCase()} (${destRealm.physics.label})`
-        ship.statusBannerTimer = 3.4
         break
       }
     }

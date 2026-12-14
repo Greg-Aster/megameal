@@ -44,7 +44,7 @@ import {
 import { type TimelineRealmId, buildTimelineSpacetimeGraph } from './timelineSpacetimeGraph'
 import {
   type TimelineIntroState, completeIntroState, createInitialIntroState,
-  enterIntroFlashReveal, stepTimelineIntroSequence,
+  enterIntroWarpTunnel, stepTimelineIntroSequence,
 } from './timelineWarpIntro'
 
 export let events: TimelinePortalEvent[] = []
@@ -172,14 +172,7 @@ $: hudState = hudTick >= 0 ? { sauce: multiverse.quantumSauce, beacons: multiver
 $: unlockedCoursesCount = getUnlockedCosmicMenuCourses(unlockedRealms, visitedSlugSet).length
 $: corridorLen = (spacetimeGraph.corridorNodesByRealm[currentRealmId] ?? []).length
 $: remainingSignals = Math.max(0, requiredSignalsForRealm(corridorLen) - stageRuntime.tunedInRealm)
-$: idleHint = !isBannerPresentation && sessionState === 'playing' && !menuOpen && storyWindowIndex < 0 && idleSeconds >= 10
-  ? getTimelineContextualIdleHint({
-      step: idleHintStep, isMapMode,
-      originVisited: visitedSlugSet.has(sortedEvents[0]?.slug ?? ''),
-      lockedTitle: lockOnPosition?.visible ? lockOnEvent?.title ?? null : null,
-      gateCharge: stageRuntime.gateCharge, remainingSignals,
-    })
-  : ''
+$: idleHint = ''
 
 $: if (!hasInitializedBeginningPosition && screens.length > 0) initializeBeginningPosition()
 $: if (isMapMode) pauseAutopilot()
@@ -200,11 +193,9 @@ function syncUnlockedRealmsFromRuntime() {
   }
 }
 
-function triggerBigBangWhiteFlashReveal() {
-  if (isBannerPresentation || sessionState !== 'title' || (intro.phase !== 'big-bang' && intro.phase !== 'warp-tunnel')) return
-  intro = enterIntroFlashReveal({ intro, ship, graph: spacetimeGraph })
-  genesisSettled = true
-  timelineBackgroundMedia?.switchToEndLoopNow()
+function handleBigBangCrescendo() {
+  if (isBannerPresentation || sessionState !== 'title' || intro.phase !== 'big-bang') return
+  intro = enterIntroWarpTunnel(intro)
 }
 
 function startNewExpeditionFromOrigin(wipeSavedProgress = false) {
@@ -544,6 +535,9 @@ onMount(() => {
   })
   updateScrollDrivenWheel()
   if (shell) shell.dataset.timelineInitialized = 'true'
+  if (!isBannerPresentation && sessionState === 'title' && intro.phase === 'big-bang' && !prefersReducedMotion && document.visibilityState === 'visible') {
+    timelineBackgroundMedia?.replayFromStart()
+  }
 
   const unbindWindowEvents = bindTimelineWindowEvents({
     onPointerMove: gestureController.handlePointerMove, onTouchStart: handleTouchStart,
@@ -558,12 +552,11 @@ onMount(() => {
     if (isBannerPresentation || !runtimeActive || document.visibilityState !== 'visible' || menuOpen || sessionState !== 'title') return
     intro = stepTimelineIntroSequence({
       intro, dt, ship, graph: spacetimeGraph, autopilotEnabled, autopilotPhase,
-      onStartBigBangVideo: () => timelineBackgroundMedia?.replayFromStart(),
       onCrescendoFallback: () => {},
+      onFinishWarpTunnel: () => { genesisSettled = true; timelineBackgroundMedia?.switchToEndLoopNow() },
       onStartFirstStopAutopilot: () => {},
       onArriveFirstStop: () => { pauseAutopilot(); selectedScreenIndex = 0; attractCountdown = 24 },
     })
-    if (intro.phase === 'big-bang' && intro.elapsed >= 4.9) triggerBigBangWhiteFlashReveal()
   }, 50)
 
   const gameClockTimer = window.setInterval(() => {
@@ -641,7 +634,7 @@ onDestroy(() => {
     pauseVideo={!isBannerPresentation && (intro.phase === 'warp-tunnel' || (intro.phase !== 'big-bang' && Boolean(activeEraMedia.playOnceHoldEnd)))}
     playbackRate={activeEraMedia.playbackRate} eraKey={activeEraMedia.eraKey}
     tintColor={activeEraMedia.tintColor} loopStartSeconds={activeEraMedia.loopStartSeconds ?? 0}
-    on:settled={(e) => { genesisSettled = e.detail.settled }} on:crescendo={triggerBigBangWhiteFlashReveal}
+    on:settled={(e) => { genesisSettled = e.detail.settled }} on:crescendo={handleBigBangCrescendo}
   />
 
   {#if !isBannerPresentation && effectiveBezelMode !== 'hidden'}
@@ -651,8 +644,8 @@ onDestroy(() => {
     ></div>
   {/if}
 
-  {#if !isBannerPresentation && (intro.phase === 'flash-reveal' || intro.whiteFlashOpacity > 0)}
-    <div class="nes-bigbang-flash" style={`opacity: ${intro.whiteFlashOpacity}`} aria-hidden="true"></div>
+  {#if !isBannerPresentation && (intro.phase === 'warp-tunnel' || intro.phase === 'flash-reveal' || intro.whiteFlashOpacity > 0)}
+    {#key intro.phase}<div class="nes-bigbang-flash" style={`opacity: ${intro.whiteFlashOpacity}`} aria-hidden="true"></div>{/key}
   {/if}
 
   <div

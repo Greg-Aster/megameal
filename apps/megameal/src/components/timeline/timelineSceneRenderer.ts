@@ -49,6 +49,44 @@ export const TIMELINE_SCENE_CONSTANTS = {
   mapOrbitMaxPitch: 0.32,
 } as const
 
+// 5-stage 16-bit SNES cosmic evolution panorama for Act I (Birth of the Universe -> Birth of the First Stars)
+export const PRIMORDIAL_GENESIS_SKY_STAGES = [
+  '/assets/sprites/timeline/sky-genesis-0.webp',
+  '/assets/sprites/timeline/sky-genesis-1.webp',
+  '/assets/sprites/timeline/sky-genesis-2.webp',
+  '/assets/sprites/timeline/sky-genesis-3.webp',
+  '/assets/sprites/timeline/sky-genesis-4.webp',
+] as const
+
+export function getPrimordialGenesisProgress(
+  ship: TimelineShipState,
+  graph?: TimelineSpacetimeGraph | null,
+): number {
+  const realm = TIMELINE_REALMS['primordial-seam']
+  if (graph) {
+    const corridor = graph.corridorNodesByRealm['primordial-seam']
+    const firstNode = corridor?.length ? graph.nodes[corridor[0]] : undefined
+    const lastNode = corridor?.length
+      ? graph.nodes[corridor[corridor.length - 1]]
+      : undefined
+    const forwardPortal = graph.portals.find(
+      p => p.fromRealmId === 'primordial-seam' && p.isForward,
+    )
+    if (firstNode && (forwardPortal || lastNode)) {
+      const startX = firstNode.worldPos[0] - 320
+      const endX = forwardPortal
+        ? forwardPortal.pos[0]
+        : (lastNode?.worldPos[0] ?? startX + 12000) + 2400
+      return clampSceneValue((ship.pos[0] - startX) / Math.max(1, endX - startX), 0, 1)
+    }
+  }
+  return clampSceneValue(
+    (ship.pos[0] + realm.boundsX * 0.42) / Math.max(1, realm.boundsX * 0.84),
+    0,
+    1,
+  )
+}
+
 export function clampSceneValue(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max)
 }
@@ -245,90 +283,166 @@ export function paintParallaxRealmBackdrop(
     stageWidth: number
     stageHeight: number
     ship: TimelineShipState
+    graph?: TimelineSpacetimeGraph | null
     animationTime: number
     mission: PlanetDescentMission | null
   },
 ) {
-  const { stageWidth, stageHeight, ship, animationTime } = options
+  const { stageWidth, stageHeight, ship, graph, animationTime, mission } = options
   const realm = TIMELINE_REALMS[ship.currentRealmId]
 
-  const { mission } = options
   const shaft = mission?.mode === 'metroid-shaft'
   const climb = mission?.mode === 'unsquadron-sky'
-  let backdropSrc = realm.backdropSrc
-  if (shaft) {
-    backdropSrc = mission.nodeId.endsWith('/digital-awakening')
-      ? '/assets/sprites/timeline/sky-server.webp'
-      : '/assets/sprites/timeline/sky-hive.webp'
-  } else if (climb) {
-    backdropSrc = mission.nodeId.endsWith('/corporate-empire')
-      ? '/assets/sprites/timeline/sky-factory.webp'
-      : '/assets/sprites/timeline/sky-broken-ring.webp'
-  }
-  const backdropImg = backdrops.get(backdropSrc)
-  if (backdropImg) {
-    ctx.fillStyle = 'rgba(3, 5, 13, 0.94)'
+
+  // Act I ("primordial-seam") uses a 5-stage cosmic-evolution parallax panorama:
+  // Birth of the Universe -> Cooling Plasma -> Cosmic Dark Ages -> Protostellar Nurseries -> First Stars
+  if (ship.currentRealmId === 'primordial-seam' && !shaft && !climb) {
+    ctx.fillStyle = 'rgba(3, 5, 13, 0.96)'
     ctx.fillRect(0, 0, stageWidth, stageHeight)
-  }
-  if (backdropImg?.naturalWidth && backdropImg.naturalHeight) {
-    const imgW = backdropImg.naturalWidth
-    const imgH = backdropImg.naturalHeight
-    // Keep the planetary limb in view. A small overscan gives the distant sky
-    // a few pixels of travel while the flight plane moves by entire screens.
-    const coverScale = Math.max(stageWidth / imgW, stageHeight / imgH)
-    // Keep both shaft walls in a narrow cockpit, and track the descent vertically.
-    const drawW = shaft ? Math.min(coverScale * imgW, stageWidth * 1.2) : imgW * coverScale * 1.07
-    const drawH = imgH * coverScale * (shaft ? 1.25 : 1.07)
-    const maxPanX = Math.min((drawW - stageWidth) * 0.5, stageWidth * 0.065)
-    const maxPanY = Math.min((drawH - stageHeight) * 0.5, stageHeight * (shaft ? 0.16 : 0.055))
-    const normX = climb || mission?.mode === 'planet-horizon'
-      ? mission.progress * 2 - 1
-      : clampSceneValue(ship.pos[0] / Math.max(1, realm.boundsX * 0.75), -1, 1)
-    const normY = shaft ? 1 - mission.progress * 2
-      : climb ? mission.progress * 2 - 1
-      : clampSceneValue(ship.pos[1] / Math.max(1, realm.boundsY * 0.75), -1, 1)
-    // Gentle atmospheric breathing offset kept strictly within overscan margin
-    const driftX = Math.sin(animationTime * 0.08) * Math.min(8, maxPanX * 0.12)
-    const driftY = Math.cos(animationTime * 0.06) * Math.min(6, maxPanY * 0.12)
-    const panX = clampSceneValue(-normX * maxPanX * 0.86 + driftX, -maxPanX, maxPanX)
-    const panY = clampSceneValue(normY * maxPanY * 0.86 + driftY, -maxPanY, maxPanY)
 
-    // On portrait screens the center crop of most skies is empty space.
-    const focusX = shaft ? 0.5 : ship.currentRealmId === 'alpha-omega-rift' ? 0.1
-      : ship.currentRealmId === 'orbital-graveyard' ? 0.22 : 0.78
-    const anchorX = 0.5 + (focusX - 0.5) * Math.max(0, 1 - stageWidth / stageHeight)
-    const drawX = clampSceneValue((stageWidth - drawW) * anchorX + panX, stageWidth - drawW, 0)
-    const drawY = (stageHeight - drawH) * 0.5 + panY
+    const progress =
+      mission?.mode === 'planet-horizon'
+        ? clampSceneValue(mission.progress, 0, 1)
+        : getPrimordialGenesisProgress(ship, graph)
+    const maxStage = PRIMORDIAL_GENESIS_SKY_STAGES.length - 1
+    const stageFloat = progress * maxStage
+    const idxA = Math.min(maxStage, Math.floor(stageFloat))
+    const idxB = Math.min(maxStage, idxA + 1)
+    // 24-step SNES hardware Color-Math alpha cadence for authentic 16-bit cosmic time passage
+    const blend = idxB > idxA ? Math.round((stageFloat - idxA) * 24) / 24 : 0
 
-    ctx.save()
-    ctx.imageSmoothingEnabled = false
-    ctx.globalAlpha = realm.backdropOpacity
-    ctx.drawImage(
-      backdropImg,
-      Math.round(drawX),
-      Math.round(drawY),
-      Math.round(drawW),
-      Math.round(drawH),
-    )
+    const imgA = backdrops.get(PRIMORDIAL_GENESIS_SKY_STAGES[idxA])
+    const imgB = idxB !== idxA ? backdrops.get(PRIMORDIAL_GENESIS_SKY_STAGES[idxB]) : null
+    if (idxB + 1 <= maxStage) backdrops.get(PRIMORDIAL_GENESIS_SKY_STAGES[idxB + 1])
 
-    ctx.globalAlpha = 0.3
-    ctx.fillStyle = realm.atmosphereTint
-    ctx.fillRect(0, 0, stageWidth, stageHeight)
-    ctx.globalAlpha = 1
+    const primaryImg = imgA?.naturalWidth ? imgA : backdrops.get(realm.backdropSrc)
+    if (primaryImg?.naturalWidth && primaryImg.naturalHeight) {
+      const imgW = primaryImg.naturalWidth
+      const imgH = primaryImg.naturalHeight
+      const coverScale = Math.max(stageWidth / imgW, stageHeight / imgH)
+      // Generous panoramic overscan gives hundreds of pixels of slow parallax travel across Act I
+      const drawW = Math.max(stageWidth * 1.44, imgW * coverScale * 1.38)
+      const drawH = Math.max(stageHeight * 1.24, imgH * coverScale * 1.24)
+      const travelSpanX = Math.max(0, drawW - stageWidth)
+      const travelSpanY = Math.max(0, drawH - stageHeight)
 
-    // Subtle deep-void darkening near outer vertical extremes without cutting off the image
-    const voidFade = clampSceneValue(
-      (Math.abs(ship.pos[1]) - realm.boundsY * 0.42) / (realm.boundsY * 0.45),
-      0,
-      0.38,
-    )
-    if (voidFade > 0.01) {
-      ctx.fillStyle = `rgba(2, 4, 12, ${voidFade.toFixed(3)})`
+      const normY = clampSceneValue(ship.pos[1] / Math.max(1, realm.boundsY * 0.46), -1, 1)
+      const driftX = Math.sin(animationTime * 0.08) * Math.min(4, travelSpanX * 0.015)
+      const driftY = Math.cos(animationTime * 0.06) * Math.min(3, travelSpanY * 0.025)
+      const drawX = clampSceneValue(-progress * travelSpanX + driftX, -travelSpanX, 0)
+      const drawY = clampSceneValue(
+        -travelSpanY * 0.5 + normY * travelSpanY * 0.46 + driftY,
+        -travelSpanY,
+        0,
+      )
+
+      ctx.save()
+      ctx.imageSmoothingEnabled = false
+      ctx.globalAlpha = realm.backdropOpacity
+      ctx.drawImage(
+        primaryImg,
+        Math.round(drawX),
+        Math.round(drawY),
+        Math.round(drawW),
+        Math.round(drawH),
+      )
+
+      if (imgB?.naturalWidth && blend > 0.01) {
+        // Subtle parallax depth lead so the next cosmic epoch slides into alignment as time advances
+        const depthLead = (1 - blend) * Math.min(38, travelSpanX * 0.11)
+        const drawXB = clampSceneValue(drawX + depthLead, -travelSpanX, 0)
+        ctx.globalAlpha = realm.backdropOpacity * blend
+        ctx.drawImage(
+          imgB,
+          Math.round(drawXB),
+          Math.round(drawY),
+          Math.round(drawW),
+          Math.round(drawH),
+        )
+      }
+
+      const voidFade = clampSceneValue(
+        (Math.abs(ship.pos[1]) - realm.boundsY * 0.42) / (realm.boundsY * 0.45),
+        0,
+        0.38,
+      )
+      if (voidFade > 0.01) {
+        ctx.globalAlpha = 1
+        ctx.fillStyle = `rgba(2, 4, 12, ${voidFade.toFixed(3)})`
+        ctx.fillRect(0, 0, stageWidth, stageHeight)
+      }
+      ctx.restore()
+    }
+  } else {
+    let backdropSrc = realm.backdropSrc
+    if (shaft) {
+      backdropSrc = mission.nodeId.endsWith('/digital-awakening')
+        ? '/assets/sprites/timeline/sky-server.webp'
+        : '/assets/sprites/timeline/sky-hive.webp'
+    } else if (climb) {
+      backdropSrc = mission.nodeId.endsWith('/corporate-empire')
+        ? '/assets/sprites/timeline/sky-factory.webp'
+        : '/assets/sprites/timeline/sky-broken-ring.webp'
+    }
+    const backdropImg = backdrops.get(backdropSrc)
+    if (backdropImg) {
+      ctx.fillStyle = 'rgba(3, 5, 13, 0.94)'
       ctx.fillRect(0, 0, stageWidth, stageHeight)
     }
+    if (backdropImg?.naturalWidth && backdropImg.naturalHeight) {
+      const imgW = backdropImg.naturalWidth
+      const imgH = backdropImg.naturalHeight
+      const coverScale = Math.max(stageWidth / imgW, stageHeight / imgH)
+      const drawW = shaft ? Math.min(coverScale * imgW, stageWidth * 1.2) : imgW * coverScale * 1.07
+      const drawH = imgH * coverScale * (shaft ? 1.25 : 1.07)
+      const maxPanX = Math.min((drawW - stageWidth) * 0.5, stageWidth * 0.065)
+      const maxPanY = Math.min((drawH - stageHeight) * 0.5, stageHeight * (shaft ? 0.16 : 0.055))
+      const normX = climb || mission?.mode === 'planet-horizon'
+        ? mission.progress * 2 - 1
+        : clampSceneValue(ship.pos[0] / Math.max(1, realm.boundsX * 0.75), -1, 1)
+      const normY = shaft ? 1 - mission.progress * 2
+        : climb ? mission.progress * 2 - 1
+        : clampSceneValue(ship.pos[1] / Math.max(1, realm.boundsY * 0.75), -1, 1)
+      const driftX = Math.sin(animationTime * 0.08) * Math.min(8, maxPanX * 0.12)
+      const driftY = Math.cos(animationTime * 0.06) * Math.min(6, maxPanY * 0.12)
+      const panX = clampSceneValue(-normX * maxPanX * 0.86 + driftX, -maxPanX, maxPanX)
+      const panY = clampSceneValue(normY * maxPanY * 0.86 + driftY, -maxPanY, maxPanY)
 
-    ctx.imageSmoothingEnabled = false
-    ctx.restore()
+      const focusX = shaft ? 0.5 : ship.currentRealmId === 'alpha-omega-rift' ? 0.1
+        : ship.currentRealmId === 'orbital-graveyard' ? 0.22 : 0.78
+      const anchorX = 0.5 + (focusX - 0.5) * Math.max(0, 1 - stageWidth / stageHeight)
+      const drawX = clampSceneValue((stageWidth - drawW) * anchorX + panX, stageWidth - drawW, 0)
+      const drawY = (stageHeight - drawH) * 0.5 + panY
+
+      ctx.save()
+      ctx.imageSmoothingEnabled = false
+      ctx.globalAlpha = realm.backdropOpacity
+      ctx.drawImage(
+        backdropImg,
+        Math.round(drawX),
+        Math.round(drawY),
+        Math.round(drawW),
+        Math.round(drawH),
+      )
+
+      ctx.globalAlpha = 0.3
+      ctx.fillStyle = realm.atmosphereTint
+      ctx.fillRect(0, 0, stageWidth, stageHeight)
+      ctx.globalAlpha = 1
+
+      const voidFade = clampSceneValue(
+        (Math.abs(ship.pos[1]) - realm.boundsY * 0.42) / (realm.boundsY * 0.45),
+        0,
+        0.38,
+      )
+      if (voidFade > 0.01) {
+        ctx.fillStyle = `rgba(2, 4, 12, ${voidFade.toFixed(3)})`
+        ctx.fillRect(0, 0, stageWidth, stageHeight)
+      }
+
+      ctx.imageSmoothingEnabled = false
+      ctx.restore()
+    }
   }
 
   // Crisp Warp Zone arrival flash when entering a new era or alternate timeline
@@ -359,44 +473,76 @@ export function paintPostBigBangGalaxyLife(
     stageWidth: number
     stageHeight: number
     ship: TimelineShipState
+    graph?: TimelineSpacetimeGraph | null
     animationTime: number
   },
 ) {
-  const { stageWidth, stageHeight, ship, animationTime } = options
+  const { stageWidth, stageHeight, ship, graph, animationTime } = options
   if (ship.currentRealmId !== 'primordial-seam') return
 
   // Authentic 12fps frame-stepped SNES animation clock
   const snesTime = Math.floor(animationTime * 12) / 12
-  const panX = clampSceneValue(-ship.pos[0] * 0.015, -48, 48)
-  const panY = clampSceneValue(ship.pos[1] * 0.015, -28, 28)
-  const gx = stageWidth * 0.5 + panX
-  const gy = stageHeight * 0.51 + panY
+  const progress = getPrimordialGenesisProgress(ship, graph)
+  // Unclamped continuous parallax scroll so foreground embers & newborn stars travel continuously across Level 1
+  const travelPanX = -ship.pos[0] * 0.042
+  const travelPanY = ship.pos[1] * 0.042
+  const swirlPanX = clampSceneValue((0.5 - progress) * stageWidth * 0.28, -stageWidth * 0.25, stageWidth * 0.25)
+  const swirlPanY = clampSceneValue(ship.pos[1] * 0.018, -36, 36)
+  const gx = stageWidth * 0.5 + swirlPanX
+  const gy = stageHeight * 0.51 + swirlPanY
   const radiusScale = Math.min(stageWidth, stageHeight)
 
-  const starColors = ['#f8f8f8', '#f8e070', '#48d8f8', '#f878c8']
+  const emberColors = ['#fff2c4', '#ffb848', '#f86834', '#d85088']
+  const starColors = ['#f8f8f8', '#f8e070', '#67e8f9', '#c0d8ff']
   const swirlColors = ['#f8f0c8', '#f8b830', '#48d8f8', '#f85038', '#e888f8']
 
   ctx.save()
   ctx.imageSmoothingEnabled = false
 
-  // 1. 40 twinkling 16-bit SNES 4-point cross-pixel stars across the sky
-  for (let i = 0; i < 40; i++) {
+  // 1. Evolving 16-bit sky layer: hot plasma embers early -> flickering protostars mid -> Cosmic Dawn stars late
+  const emberStrength = clampSceneValue(1 - progress / 0.52, 0, 1)
+  const emberCount = Math.round(emberStrength * 26)
+  for (let i = 0; i < emberCount; i++) {
+    const depth = 0.55 + (i % 3) * 0.35
+    const sx =
+      (((i * 197 + 41) % 997) / 997) * stageWidth +
+      travelPanX * depth +
+      snesTime * (6 + (i % 4) * 3)
+    const sy =
+      (((i * 293 + 67) % 991) / 991) * stageHeight +
+      travelPanY * depth +
+      Math.sin(snesTime * 1.4 + i) * 5
+    const x = Math.round(((sx % stageWidth) + stageWidth) % stageWidth)
+    const y = Math.round(((sy % stageHeight) + stageHeight) % stageHeight)
+    const blink = Math.floor(snesTime * (3 + (i % 3)) + i) % 5
+    if (blink === 0) continue
+    ctx.globalAlpha = emberStrength * (blink === 2 ? 0.92 : 0.62)
+    ctx.fillStyle = emberColors[i % emberColors.length]
+    const size = blink === 2 && i % 3 === 0 ? 3 : 2
+    ctx.fillRect(x, y, size, size)
+  }
+
+  // Newborn stars emerge progressively from t = 0.22 onward, reaching full Cosmic Dawn at t = 1.0
+  const starEmergence = clampSceneValue((progress - 0.22) / 0.72, 0, 1)
+  const starCount = Math.round(starEmergence * 46)
+  ctx.globalAlpha = 1
+  for (let i = 0; i < starCount; i++) {
+    const depth = 0.4 + (i % 3) * 0.28
     const sx =
       (((i * 173 + 29) % 997) / 997) * stageWidth +
-      panX * (0.35 + (i % 3) * 0.2)
+      travelPanX * depth
     const sy =
       (((i * 311 + 83) % 991) / 991) * stageHeight +
-      panY * (0.35 + (i % 3) * 0.2)
+      travelPanY * depth
     const x = Math.round(((sx % stageWidth) + stageWidth) % stageWidth)
     const y = Math.round(((sy % stageHeight) + stageHeight) % stageHeight)
 
-    const phase = (Math.floor(snesTime * (2.6 + (i % 4) * 0.55) + i * 1.7) % 6)
-    if (phase === 0) continue // brief off-beat blink
+    const phase = Math.floor(snesTime * (2.4 + (i % 4) * 0.55) + i * 1.7) % 6
+    if (phase === 0) continue
 
     ctx.fillStyle = starColors[i % starColors.length]
-    if (phase === 3 || phase === 4) {
-      // Full 4-point SNES sparkle cross
-      const arm = i % 5 === 0 ? 4 : 2
+    if ((phase === 3 || phase === 4) && starEmergence > 0.35) {
+      const arm = i % 5 === 0 && starEmergence > 0.65 ? 4 : 2
       ctx.fillRect(x - arm, y, arm * 2 + 1, 1)
       ctx.fillRect(x, y - arm, 1, arm * 2 + 1)
       ctx.fillStyle = '#f8f8f8'
@@ -409,29 +555,32 @@ export function paintPostBigBangGalaxyLife(
     }
   }
 
-  // 2. Twin-arm spiral galaxy stardust swirl orbiting the held Frame-107 sauce core
-  for (let m = 0; m < 34; m++) {
-    const arm = m % 2
-    const radialT = ((m * 0.029 + snesTime * 0.032) % 1)
-    const r = (0.055 + radialT * 0.34) * radiusScale
-    const theta =
-      arm * Math.PI +
-      radialT * 4.4 -
-      snesTime * (0.38 - radialT * 0.16) +
-      (m % 7) * 0.14
-    const mx = Math.round(gx + Math.cos(theta) * r * 1.42)
-    const my = Math.round(gy + Math.sin(theta) * r * 0.82)
-    if (mx < -8 || mx > stageWidth + 8 || my < -8 || my > stageHeight + 8) {
-      continue
-    }
-    const size = radialT < 0.35 ? 3 : 2
-    ctx.globalAlpha = Math.sin(radialT * Math.PI) * 0.85
-    ctx.fillStyle = swirlColors[m % swirlColors.length]
-    ctx.fillRect(mx, my, size, size)
-    if (m % 4 === 0 && ((Math.floor(snesTime * 4) + m) & 1) === 0) {
-      ctx.fillStyle = '#f8f8f8'
-      ctx.fillRect(mx - 1, my + 1, size + 2, 1)
-      ctx.fillRect(mx + 1, my - 1, 1, size + 2)
+  // 2. Twin-arm proto-galaxy stardust swirl condensing as the cosmos matures (t > 0.32)
+  const swirlStrength = clampSceneValue((progress - 0.32) / 0.58, 0, 1)
+  if (swirlStrength > 0.02) {
+    for (let m = 0; m < 34; m++) {
+      const arm = m % 2
+      const radialT = (m * 0.029 + snesTime * 0.032) % 1
+      const r = (0.055 + radialT * 0.34) * radiusScale
+      const theta =
+        arm * Math.PI +
+        radialT * 4.4 -
+        snesTime * (0.38 - radialT * 0.16) +
+        (m % 7) * 0.14
+      const mx = Math.round(gx + Math.cos(theta) * r * 1.42)
+      const my = Math.round(gy + Math.sin(theta) * r * 0.82)
+      if (mx < -8 || mx > stageWidth + 8 || my < -8 || my > stageHeight + 8) {
+        continue
+      }
+      const size = radialT < 0.35 ? 3 : 2
+      ctx.globalAlpha = Math.sin(radialT * Math.PI) * 0.78 * swirlStrength
+      ctx.fillStyle = swirlColors[m % swirlColors.length]
+      ctx.fillRect(mx, my, size, size)
+      if (m % 4 === 0 && ((Math.floor(snesTime * 4) + m) & 1) === 0) {
+        ctx.fillStyle = '#f8f8f8'
+        ctx.fillRect(mx - 1, my + 1, size + 2, 1)
+        ctx.fillRect(mx + 1, my - 1, 1, size + 2)
+      }
     }
   }
 
@@ -761,29 +910,35 @@ export function paintRealmPortalsAndShip(
     }
     ctx.restore()
 
-    // Crisp two-line Warp Zone badge
+    // Visual radial charge arc around Warp Gate + crisp short Act tag (no verbose captions)
+    if (portal.isForward && gateCharge > 0) {
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.strokeStyle = isOvercharged ? '#fde047' : '#67e8f9'
+      ctx.lineWidth = isOvercharged ? 2.6 : 2
+      ctx.globalAlpha = isOvercharged ? 0.95 : 0.72
+      ctx.beginPath()
+      ctx.arc(
+        px,
+        py,
+        gateRadius + 5,
+        -Math.PI * 0.5,
+        -Math.PI * 0.5 + Math.PI * 2 * Math.min(1, gateCharge),
+      )
+      ctx.stroke()
+      ctx.restore()
+    }
+
     ctx.save()
     ctx.textAlign = 'center'
-    ctx.font = 'bold 7.5px monospace'
-    ctx.fillStyle =
-      isOvercharged || proximity > 0.35 ? '#fef08a' : '#cbd5e1'
-    ctx.globalAlpha = 0.78 + proximity * 0.22
-    const topCaption =
-      proximity > 0.35
-        ? 'WARP LOCK · FLY IN'
-        : isOvercharged
-          ? 'OVERCHARGED · FLY IN'
-          : portal.isForward && totalInRealm > 0
-            ? `WARP GATE · ${tunedInRealm}/${totalInRealm} TUNED`
-            : 'RETURN WARP'
-    ctx.fillText(topCaption, px, Math.round(py + gateRadius + 13))
-    ctx.font = 'bold 9px monospace'
+    ctx.font = 'bold 8.5px monospace'
     ctx.fillStyle = isOvercharged ? '#fef08a' : portal.color
-    ctx.globalAlpha = 0.94
+    ctx.globalAlpha = 0.82 + proximity * 0.18
+    const shortAct = portal.label.split('·')[0]?.trim() || portal.label
     ctx.fillText(
-      `◊ ${portal.label}`,
+      portal.isForward && !isOvercharged ? `🔒 ${shortAct}` : `◊ ${shortAct}`,
       px,
-      Math.round(py + gateRadius + 24),
+      Math.round(py + gateRadius + 15),
     )
     ctx.restore()
   }

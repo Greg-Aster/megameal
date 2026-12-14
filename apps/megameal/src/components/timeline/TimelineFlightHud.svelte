@@ -23,11 +23,9 @@ export let eraTransitionVisible = false
 $: hasVisibleLock = Boolean(lockEvent && lockScreen && lockPosition?.visible)
 $: playableSpec = getStoryPlayableCheckpoint(lockEvent?.slug)
 $: kindBadge = (() => {
-  if (playableSpec && !lockIsLevelCleared) return `⚔ ${playableSpec.badge} · [E]`
-  if (playableSpec && lockIsLevelCleared) return '✓ Level Cleared · [E] Read / [F] Replay'
-  const kind = (lockEvent?.contentType || lockEvent?.sourceCollection || 'post').toLowerCase()
-  const label = kind.includes('video') ? 'VIDEO BROADCAST' : kind.includes('cook') ? 'GALACTIC RECIPE' : kind.includes('prod') || kind.includes('store') ? 'ARTIFACT CATALOG' : 'STORY ARCHIVE'
-  return lockIsVisited ? `✓ ${label} · Click / [E]` : `► ${label} · Click / [E]`
+  if (playableSpec && !lockIsLevelCleared) return '⚔ PLAY [E]'
+  if (playableSpec && lockIsLevelCleared) return '✓ [E]'
+  return lockIsVisited ? '✓ [E]' : '► [E]'
 })()
 $: lockStyle = lockPosition
   ? `--timeline-lock-x: ${lockPosition.x}%; --timeline-lock-y: ${lockPosition.y}%; --timeline-lock-size: ${Math.max(68, lockPosition.size + 30)}px`
@@ -52,7 +50,6 @@ $: lockStyle = lockPosition
     aria-label={`${visitedCount} of ${totalCount} timeline records visited`}
     data-timeline-discovery
   >
-    <span>Accessed</span>
     <strong>{visitedCount}<small>/{totalCount}</small></strong>
   </section>
 
@@ -71,7 +68,7 @@ $: lockStyle = lockPosition
       <div class="timeline-flight-hud__lock-label">
         <span>{kindBadge}</span>
         <strong>{lockEvent.title}</strong>
-        <small>{formatTimelineYear(lockEvent.year)} · {lockScreen.eraKey.replaceAll('-', ' ')}</small>
+        <small>{formatTimelineYear(lockEvent.year)}</small>
       </div>
     {/if}
   </div>
@@ -86,7 +83,6 @@ $: lockStyle = lockPosition
     {#if eraTransitionVisible}
       {#key eraTransitionSequence}
         <div>
-          <span>Entering chronology sector</span>
           <strong>{eraTransitionName}</strong>
         </div>
       {/key}
