@@ -35,6 +35,7 @@ export function shouldRenderStageNode(
 
 function paintCorridorFilamentAndShards(
   ctx: CanvasRenderingContext2D,
+  chrBank: TimelineChrBank,
   runtime: TimelineStageRuntime,
   graph: TimelineSpacetimeGraph,
   ship: TimelineShipState,
@@ -172,6 +173,17 @@ function paintCorridorFilamentAndShards(
     ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2)
     ctx.stroke()
 
+    // Before the first stars, the slipstream carries beads of emulsion.
+    if (realmId === 'primordial-seam') {
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = 1
+      if (chrBank.drawAnimatedSprite(ctx, 'primordial-goo', r * 3.2, animationTime, shard.phase, { allowGlitch: false })) {
+        ctx.restore()
+        continue
+      }
+      ctx.globalCompositeOperation = 'lighter'
+    }
+
     // Crisp rotating diamond shard
     ctx.rotate(animationTime * 1.8 + shard.phase)
     ctx.fillStyle = shard.color
@@ -274,6 +286,7 @@ function paintAdventureEncounters(
   animationTime: number,
   projectWorld: (pt: Vec3, parallax?: number) => TimelineProjectedWorld,
 ) {
+  const primordial = runtime.activeRealmId === 'primordial-seam'
   for (const enc of runtime.encounters) {
     if (enc.kind === 'boost-ring') {
       const pt = projectWorld([enc.x, enc.y, 0], 1)
@@ -373,7 +386,7 @@ function paintAdventureEncounters(
       ctx.fillStyle = enc.discovered ? '#94a3b8' : '#fbbf24'
       ctx.globalAlpha = enc.discovered ? 0.6 : 0.9
       ctx.fillText(
-        enc.discovered ? `✓ ${enc.label}` : `◆ SALVAGE · ${enc.label}`,
+        enc.discovered ? `✓ ${enc.label}` : `◆ ${primordial ? 'GATHER' : 'SALVAGE'} · ${enc.label}`,
         px,
         Math.round(py + sizePx * 0.62 + 10),
       )
@@ -529,9 +542,9 @@ function paintAdventureEncounters(
       ctx.globalAlpha = enc.discovered && charge <= 0.2 ? 0.6 : 0.9
       ctx.fillText(
         charge > 0.2
-          ? `⚠ ${enc.label} CHARGING`
+          ? `⚠ ${enc.label} ${primordial ? 'BOILING OVER' : 'CHARGING'}`
           : (enc.stunTimer ?? 0) > 0
-            ? `◈ ${enc.label} STUNNED`
+            ? `◈ ${enc.label} ${primordial ? 'COOLING' : 'STUNNED'}`
             : enc.discovered
               ? `✓ ${enc.label}`
               : `◎ ${enc.label}`,
@@ -553,6 +566,13 @@ function paintAdventureEncounters(
       pt.y > stageHeight + 40
     ) {
       continue
+    }
+    if (primordial) {
+      ctx.save()
+      ctx.translate(Math.round(pt.x), Math.round(pt.y))
+      const drawn = chrBank.drawAnimatedSprite(ctx, 'primordial-soup', 22, animationTime, bolt.id, { allowGlitch: false })
+      ctx.restore()
+      if (drawn) continue
     }
     const tailPt = projectWorld(
       [bolt.x - bolt.vx * 0.065, bolt.y - bolt.vy * 0.065, 0],
@@ -612,6 +632,7 @@ export function paintStageWorldMechanics(
   // --- Shared Chronological Corridor Filament, Shards & Signal-Lock Effects ---
   paintCorridorFilamentAndShards(
     ctx,
+    chrBank,
     runtime,
     graph,
     ship,
@@ -657,27 +678,9 @@ export function paintStageWorldMechanics(
     ctx.restore()
   }
 
-  // --- ACT I: Earth Signals — Rippling Carrier Horizon + Passing Echo ---
+  // --- ACT I: The First Rise — Passing Horizon Echo ---
   if (realmId === 'primordial-seam') {
     const seamCenter = projectWorld([ship.pos[0], 0, 0], 1)
-    if (seamCenter.y > -80 && seamCenter.y < stageHeight + 80) {
-      ctx.save()
-      ctx.globalCompositeOperation = 'lighter'
-      ctx.strokeStyle = '#67e8f9'
-      ctx.lineWidth = 1.6
-      ctx.globalAlpha = 0.42
-      ctx.beginPath()
-      for (let sx = 0; sx <= stageWidth; sx += 12) {
-        const wy =
-          Math.sin(sx * 0.03 + animationTime * 3.0 + ship.pos[0] * 0.01) * 7
-        const sy = Math.round(seamCenter.y + wy)
-        if (sx === 0) ctx.moveTo(sx, sy)
-        else ctx.lineTo(sx, sy)
-      }
-      ctx.stroke()
-      ctx.restore()
-    }
-
     const echoPt = projectWorld([runtime.echoWaveX, 0, 0], 1)
     if (echoPt.x > -60 && echoPt.x < stageWidth + 60) {
       ctx.save()
@@ -1155,13 +1158,16 @@ export function paintStageHudOverlay(
         const pt = projectWorld([nextDiscovery.enc.x, nextDiscovery.enc.y, 0], 1)
         if (pt.visible) {
           const au = Math.max(1, Math.round(nextDiscovery.dist / 10))
+          const discovery = realmId === 'primordial-seam'
+            ? nextDiscovery.enc.label.split(' ').pop()
+            : nextDiscovery.enc.kind === 'relic-cache' ? 'RELIC' : 'WATCHER'
           drawEdgeWaypoint(ctx, {
             targetX: pt.x,
             targetY: pt.y,
             stageWidth,
             stageHeight,
             color: nextDiscovery.enc.color,
-            label: `${nextDiscovery.enc.kind === 'relic-cache' ? 'RELIC' : 'WATCHER'} · ${au} AU`,
+            label: `${discovery} · ${au} AU`,
             alpha: 0.78,
             isWarp: false,
           })

@@ -1,4 +1,4 @@
-import type { TimelineShipState } from './timelineShipFlight'
+import { type TimelineShipState, placeShipAtNode } from './timelineShipFlight'
 import {
   TIMELINE_BRANCH_COLORS,
   TIMELINE_REALMS,
@@ -181,8 +181,8 @@ export const STAGE_METADATA: Record<
 > = {
   'primordial-seam': {
     code: 'ACT I',
-    title: 'EARTH SIGNALS',
-    rule: 'Chart the orbital broadcast arc — hit slipstream rings, salvage stray relics, and tune signals to charge Act II.',
+    title: TIMELINE_REALMS['primordial-seam'].name.toUpperCase(),
+    rule: 'Ride the rings, gather ingredients and tune signals to open the warp gate.',
     actionLabel: 'PULSE SCAN',
   },
   'orbital-graveyard': {
@@ -213,30 +213,39 @@ export const STAGE_METADATA: Record<
 
 const MIRANDA_CYCLE_SECONDS = 42
 
+/**
+ * Canonical survival & Void-Hunger balance table (single tuning surface for encounter/balance passes).
+ */
+export const TIMELINE_SURVIVAL_CONFIG = {
+  baseRechargePerSec: 14,
+  beaconShelterRadius: 680,
+  beaconBonusRechargePerSec: 20,
+  rechargeDelaySec: 3.2,
+  hitInvulnSec: 0.95,
+  overloadInvulnSec: 2.4,
+  overloadRestoreShieldPct: 0.65,
+  overloadSaucePenalty: 3,
+  voidHungerThresholdPct: 58,
+  voidHungerDrainStartPct: 74,
+  voidHungerMaxRechargePenalty: 0.72,
+  voidHungerAmbientDrainPerSec: 2.4,
+  voidHungerCriticalFloor: 12,
+} as const
+
 const RELIC_CATALOG: Record<
   TimelineRealmId,
   Array<{ sprite: TimelineAnimatedSpriteId; label: string; log: string }>
 > = {
   'primordial-seam': [
     {
-      sprite: 'derelict-satellite',
-      label: 'UHF RELAY DISH',
-      log: 'SALVAGED: CRATECLIP PROTOTYPE MASTER TAPE',
+      sprite: 'primordial-sauce',
+      label: 'QUANTUM SAUCE',
+      log: 'QUANTUM SAUCE · BOTH HERE AND TO GO',
     },
     {
-      sprite: 'derelict-freighter',
-      label: 'ANALOG ARCHIVE POD',
-      log: 'SALVAGED: PORTLAND BROADCAST CARRIER LOG',
-    },
-    {
-      sprite: 'landmark-quarry',
-      label: 'ORBITAL TEST RIG',
-      log: 'SALVAGED: UNRELEASED STEAMBOAT SIGNAL REEL',
-    },
-    {
-      sprite: 'derelict-crescent',
-      label: 'PIONEER BEACON',
-      log: 'SALVAGED: EARLY EARTH TIMECODE CALIBRATOR',
+      sprite: 'primordial-dough',
+      label: 'DARK BATTER',
+      log: 'DARK BATTER · PROOF OF EXPANSION',
     },
   ],
   'orbital-graveyard': [
@@ -320,14 +329,9 @@ const WATCHER_CATALOG: Record<
 > = {
   'primordial-seam': [
     {
-      sprite: 'landmark-void-manta',
-      label: 'CARRIER MANTA',
-      log: 'SIGHTING: SIGNAL-WINGED VOID MANTA GLIDING EAST',
-    },
-    {
-      sprite: 'horror-jellyfish',
-      label: 'ION MEDUSA',
-      log: 'SIGHTING: BIO-STATIC MEDUSA IN UPPER ORBIT',
+      sprite: 'primordial-soup',
+      label: 'PRIMORDIAL SOUP',
+      log: 'PRIMORDIAL SOUP · STILL TOO HOT',
     },
   ],
   'orbital-graveyard': [
@@ -843,30 +847,65 @@ export function getWatcherPosition(
   ]
 }
 
+function resolveSafeRecallNodeIndex(
+  graph: TimelineSpacetimeGraph,
+  ship: TimelineShipState,
+  beaconNodeIndexes?: ReadonlySet<number>,
+): { nodeIndex: number; isBeacon: boolean } {
+  const corridor = graph.corridorNodesByRealm[ship.currentRealmId] ?? []
+  if (beaconNodeIndexes && beaconNodeIndexes.size > 0) {
+    let bestBeacon = -1
+    let bestDist = Number.POSITIVE_INFINITY
+    for (const idx of corridor) {
+      if (!beaconNodeIndexes.has(idx)) continue
+      const n = graph.nodes[idx]
+      if (!n || n.isRedacted) continue
+      const d = Math.hypot(n.worldPos[0] - ship.pos[0], n.worldPos[1] - ship.pos[1])
+      if (d < bestDist) {
+        bestDist = d
+        bestBeacon = idx
+      }
+    }
+    if (bestBeacon >= 0) return { nodeIndex: bestBeacon, isBeacon: true }
+  }
+  const fallback = corridor[0] ?? 0
+  return { nodeIndex: fallback, isBeacon: false }
+}
+
 function applyShieldDamage(
   runtime: TimelineStageRuntime,
   ship: TimelineShipState,
+  graph: TimelineSpacetimeGraph,
   amount: number,
   reason: string,
+  beaconNodeIndexes?: ReadonlySet<number>,
+  onShieldOverload?: (anchorNodeIndex: number, isBeacon: boolean) => void,
 ) {
   if (runtime.shieldInvulnTimer > 0) return false
   runtime.shield = Math.max(0, runtime.shield - amount)
   runtime.shieldHitFlash = 1
-  runtime.shieldInvulnTimer = 0.95
-  runtime.shieldRechargeDelay = 3.2
+  runtime.shieldInvulnTimer = TIMELINE_SURVIVAL_CONFIG.hitInvulnSec
+  runtime.shieldRechargeDelay = TIMELINE_SURVIVAL_CONFIG.rechargeDelaySec
   ship.cameraShake = Math.max(ship.cameraShake, 0.55)
   ship.horrorProximity = Math.min(1, ship.horrorProximity + 0.25)
 
   if (runtime.shield <= 0) {
-    // Emergency shield reboot — thrilling feedback without kicking the reader out of the timeline
-    runtime.shield = Math.round(runtime.maxShield * 0.45)
-    runtime.shieldInvulnTimer = 2.0
+    const recall = resolveSafeRecallNodeIndex(graph, ship, beaconNodeIndexes)
+    placeShipAtNode(ship, graph, recall.nodeIndex, true)
+    ship.pos[0] -= 150
+    runtime.enemyBolts = []
+    runtime.shield = Math.round(
+      runtime.maxShield * TIMELINE_SURVIVAL_CONFIG.overloadRestoreShieldPct,
+    )
+    runtime.shieldInvulnTimer = TIMELINE_SURVIVAL_CONFIG.overloadInvulnSec
     runtime.pulseWaveOrigin = [ship.pos[0], ship.pos[1]]
     runtime.pulseWaveRadius = 40
     runtime.pulseWaveActive = true
-    ship.retrocausalJumpFlash = Math.max(ship.retrocausalJumpFlash, 0.65)
-    ship.statusBanner = 'SHIELDS OVERLOADED · EMERGENCY PULSE REBOOT'
-    ship.statusBannerTimer = 2.6
+    ship.retrocausalJumpFlash = Math.max(ship.retrocausalJumpFlash, 0.78)
+    const anchorLabel = recall.isBeacon ? 'KITCHEN BEACON' : 'ACT ORIGIN'
+    ship.statusBanner = `SHIELDS DEPLETED · RECALLED TO ${anchorLabel} (-${TIMELINE_SURVIVAL_CONFIG.overloadSaucePenalty} SAUCE)`
+    ship.statusBannerTimer = 3.2
+    onShieldOverload?.(recall.nodeIndex, recall.isBeacon)
   } else {
     ship.statusBanner = `${reason} · SHIELD ${Math.round(runtime.shield)}%`
     ship.statusBannerTimer = 1.8
@@ -1075,11 +1114,12 @@ export function triggerStageAction(
   }
 
   const remaining = Math.max(0, runtime.totalInRealm - runtime.tunedInRealm)
+  const primordial = realmId === 'primordial-seam'
   ship.statusBanner =
     deflectedBolts > 0
-      ? `PULSE SHIELD · ${deflectedBolts} VOID BOLT${deflectedBolts === 1 ? '' : 'S'} DEFLECTED!`
+      ? `PULSE SHIELD · ${deflectedBolts} ${primordial ? 'HOT DROP' : 'VOID BOLT'}${deflectedBolts === 1 ? '' : 'S'} DEFLECTED!`
       : stunnedMonster && !loggedEncounter
-        ? `PULSE SHOCKWAVE · WATCHER STUNNED`
+        ? (primordial ? 'SOUP COOLED · BRIEFLY' : 'PULSE SHOCKWAVE · WATCHER STUNNED')
         : loggedEncounter
           ? loggedEncounter.loreLog
           : newlyTuned > 0
@@ -1099,6 +1139,9 @@ export function stepTimelineStageMechanics(options: {
   animationTime: number
   delta: number
   autopilotActive: boolean
+  voidCorruptionPct?: number
+  beaconNodeIndexes?: ReadonlySet<number>
+  onShieldOverload?: (anchorNodeIndex: number, isBeacon: boolean) => void
 }) {
   const {
     runtime,
@@ -1109,6 +1152,9 @@ export function stepTimelineStageMechanics(options: {
     animationTime,
     delta,
     autopilotActive,
+    voidCorruptionPct = 50,
+    beaconNodeIndexes,
+    onShieldOverload,
   } = options
 
   if (runtime.activeRealmId !== ship.currentRealmId) {
@@ -1122,8 +1168,59 @@ export function stepTimelineStageMechanics(options: {
   runtime.shieldInvulnTimer = Math.max(0, runtime.shieldInvulnTimer - delta)
   runtime.shieldRechargeDelay = Math.max(0, runtime.shieldRechargeDelay - delta)
 
+  let nearKitchenBeacon = false
+  if (beaconNodeIndexes && beaconNodeIndexes.size > 0) {
+    for (const bIdx of beaconNodeIndexes) {
+      const bn = graph.nodes[bIdx]
+      if (
+        bn &&
+        bn.realmId === ship.currentRealmId &&
+        Math.hypot(bn.worldPos[0] - ship.pos[0], bn.worldPos[1] - ship.pos[1]) <
+          TIMELINE_SURVIVAL_CONFIG.beaconShelterRadius
+      ) {
+        nearKitchenBeacon = true
+        break
+      }
+    }
+  }
+
+  if (nearKitchenBeacon) {
+    ship.horrorProximity = Math.max(0, ship.horrorProximity - delta * 1.8)
+    if (runtime.shield < runtime.maxShield) {
+      runtime.shield = Math.min(
+        runtime.maxShield,
+        runtime.shield + delta * TIMELINE_SURVIVAL_CONFIG.beaconBonusRechargePerSec,
+      )
+    }
+  } else if (!autopilotActive && voidCorruptionPct >= TIMELINE_SURVIVAL_CONFIG.voidHungerDrainStartPct && !runtime.inTachyonShelter) {
+    const drainRatio = Math.min(
+      1,
+      (voidCorruptionPct - TIMELINE_SURVIVAL_CONFIG.voidHungerDrainStartPct) /
+        (96 - TIMELINE_SURVIVAL_CONFIG.voidHungerDrainStartPct),
+    )
+    if (runtime.shield > TIMELINE_SURVIVAL_CONFIG.voidHungerCriticalFloor) {
+      runtime.shield = Math.max(
+        TIMELINE_SURVIVAL_CONFIG.voidHungerCriticalFloor,
+        runtime.shield - delta * TIMELINE_SURVIVAL_CONFIG.voidHungerAmbientDrainPerSec * (0.35 + drainRatio * 0.65),
+      )
+    }
+  }
+
   if (runtime.shieldRechargeDelay <= 0 && runtime.shield < runtime.maxShield) {
-    runtime.shield = Math.min(runtime.maxShield, runtime.shield + delta * 14)
+    const hungerRatio = nearKitchenBeacon
+      ? 0
+      : Math.max(
+          0,
+          Math.min(
+            1,
+            (voidCorruptionPct - TIMELINE_SURVIVAL_CONFIG.voidHungerThresholdPct) /
+              (96 - TIMELINE_SURVIVAL_CONFIG.voidHungerThresholdPct),
+          ),
+        )
+    const rechargeRate =
+      TIMELINE_SURVIVAL_CONFIG.baseRechargePerSec *
+      (1 - hungerRatio * TIMELINE_SURVIVAL_CONFIG.voidHungerMaxRechargePenalty)
+    runtime.shield = Math.min(runtime.maxShield, runtime.shield + delta * rechargeRate)
   }
 
   if (runtime.speedBoostTimer > 0) {
@@ -1297,7 +1394,15 @@ export function stepTimelineStageMechanics(options: {
             age: 0,
             color: '#fb923c',
           })
-          applyShieldDamage(runtime, ship, 22, 'ASTEROID IMPACT')
+          applyShieldDamage(
+            runtime,
+            ship,
+            graph,
+            22,
+            'ASTEROID IMPACT',
+            beaconNodeIndexes,
+            onShieldOverload,
+          )
         }
       }
     } else if (enc.kind === 'anomaly-well') {
@@ -1380,7 +1485,15 @@ export function stepTimelineStageMechanics(options: {
           const ny = d > 1 ? dy / d : 0
           ship.vel[0] = nx * 420
           ship.vel[1] = ny * 420
-          applyShieldDamage(runtime, ship, 26, `${enc.label} STRIKE`)
+          applyShieldDamage(
+            runtime,
+            ship,
+            graph,
+            26,
+            ship.currentRealmId === 'primordial-seam' ? 'SOUP SCALD' : `${enc.label} STRIKE`,
+            beaconNodeIndexes,
+            onShieldOverload,
+          )
         }
       } else {
         enc.attackCharge = Math.max(0, (enc.attackCharge ?? 0) - delta * 2.5)
@@ -1407,7 +1520,15 @@ export function stepTimelineStageMechanics(options: {
         color: '#fb7185',
       })
       runtime.enemyBolts.splice(i, 1)
-      applyShieldDamage(runtime, ship, 20, 'VOID BOLT HIT')
+      applyShieldDamage(
+        runtime,
+        ship,
+        graph,
+        20,
+        ship.currentRealmId === 'primordial-seam' ? 'HOT SOUP SPLASH' : 'VOID BOLT HIT',
+        beaconNodeIndexes,
+        onShieldOverload,
+      )
     }
   }
 

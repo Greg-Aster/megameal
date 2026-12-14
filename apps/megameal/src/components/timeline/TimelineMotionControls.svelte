@@ -3,6 +3,7 @@ import Icon from '@iconify/svelte/dist/Icon.svelte'
 import { createEventDispatcher } from 'svelte'
 import type { TimelineAutopilotPhase } from './timelinePortalFlight'
 
+export let compact = false
 export let autopilotEnabled = false
 export let autopilotPhase: TimelineAutopilotPhase = 'manual'
 export let isBoosting = false
@@ -53,8 +54,12 @@ $: boostDisabledLabel = autopilotEnabled
     data-timeline-autopilot
     on:click={() => dispatch('autopilottoggle')}
   >
-    <Icon icon={autopilotIcon} class="block h-4 w-4 shrink-0" aria-hidden="true" />
-    <span>Autopilot {autopilotEnabled ? 'On' : 'Off'}</span>
+    {#if compact}
+      <svg width="20" height="20" aria-hidden="true"><use href="/assets/sprites/timeline/helm-icons.svg#{autopilotEnabled ? 'pause' : 'route'}" /></svg>
+    {:else}
+      <Icon icon={autopilotIcon} class="block h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>Autopilot {autopilotEnabled ? 'On' : 'Off'}</span>
+    {/if}
   </button>
 
   <button
@@ -69,11 +74,15 @@ $: boostDisabledLabel = autopilotEnabled
     data-timeline-boost
     on:click={() => dispatch('boosttoggle')}
   >
-    <Icon
-      icon="material-symbols:keyboard-double-arrow-right-rounded"
-      class="block h-4 w-4 shrink-0"
-      aria-hidden="true"
-    />
-    <span>{isBoosting ? 'Boosting' : 'Boost'}</span>
+    {#if compact}
+      <svg width="20" height="20" aria-hidden="true"><use href="/assets/sprites/timeline/helm-icons.svg#boost" /></svg>
+    {:else}
+      <Icon
+        icon="material-symbols:keyboard-double-arrow-right-rounded"
+        class="block h-4 w-4 shrink-0"
+        aria-hidden="true"
+      />
+      <span>{isBoosting ? 'Boosting' : 'Boost'}</span>
+    {/if}
   </button>
 </div>

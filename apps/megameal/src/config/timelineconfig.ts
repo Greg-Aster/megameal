@@ -13,8 +13,9 @@ export type { EraConfig, EraConfigMap, TimelineEvent, TimelineViewConfig }
 export const defaultEraDisplayNames: { [key: string]: string } = {
   'ancient-epoch': 'The Ancient Epoch',
   'awakening-era': 'The Awakening Era',
-  'golden-age': 'The Corporate Golden Age',
   'conflict-epoch': 'The Conflict Epoch',
+  'golden-age': 'The Corporate Golden Age',
+  'preservation-era': 'The Preservation Era',
   'singularity-conflict': 'Transtemporal Singularity Conflict',
   'transcendent-age': 'The Transcendent Age',
   'final-epoch': 'The Final Epoch',
@@ -56,33 +57,41 @@ export const defaultEraConfig: EraConfigMap = {
   'awakening-era': {
     displayName: 'The Awakening Era',
     startYear: 5.001e3,
-    endYear: 1.5e4,
+    endYear: 2.5e4,
     zoomLevel: 2.75,
     panToYear: 1e4,
     backgroundImage: '/posts/timeline/awakening-era.png',
   },
+  'conflict-epoch': {
+    displayName: 'The Conflict Epoch',
+    startYear: 2.5001e4,
+    endYear: 3.05e4,
+    zoomLevel: 2.75,
+    panToYear: 2.8e4,
+    backgroundImage: '/posts/timeline/conflict-era.png',
+  },
   'golden-age': {
     displayName: 'The Corporate Golden Age',
-    startYear: 1.5001e4,
-    endYear: 2.5e4,
+    startYear: 3.0501e4,
+    endYear: 3.45e4,
     zoomLevel: 2.75,
-    panToYear: 2e4,
+    panToYear: 3.3e4,
     backgroundImage: '/assets/banner/posters/golden-era-poster.webp',
   },
-  'conflict-epoch': {
-    displayName: 'Extinction Epoch',
-    startYear: 2.5001e4,
-    endYear: 3.5e4,
+  'preservation-era': {
+    displayName: 'The Preservation Era',
+    startYear: 3.4501e4,
+    endYear: 3.55e4,
     zoomLevel: 2.75,
-    panToYear: 3e4,
-    backgroundImage: '/posts/timeline/conflict-era.png',
+    panToYear: 3.5e4,
+    backgroundImage: '/assets/banner/posters/golden-era-poster.webp',
   },
   'transcendent-age': {
     displayName: 'The Transcendent Age',
-    startYear: 3.5001e4,
+    startYear: 3.5501e4,
     endYear: 4.5e4,
     zoomLevel: 2.75,
-    panToYear: 4e4,
+    panToYear: 3.7e4,
     backgroundImage: '/posts/timeline/singularity-conflict.png',
   },
   // Overlapping era - spans multiple epochs
@@ -133,20 +142,34 @@ export function getEraFromYear(
   // Use provided config or default
   const config = eraConfig || defaultRanges
 
-  // Find which era contains this year
+  const mainEpochs = [
+    'ancient-epoch',
+    'awakening-era',
+    'conflict-epoch',
+    'golden-age',
+    'preservation-era',
+    'transcendent-age',
+    'final-epoch',
+  ]
+
+  for (const era of mainEpochs) {
+    const range = config[era]
+    if (range && year >= range[0] && year <= range[1]) {
+      return era
+    }
+  }
+
+  // Find which overlapping or custom era contains this year
   for (const [era, [startYear, endYear]] of Object.entries(config)) {
+    if (
+      era === 'all-time' ||
+      era === 'all-eras' ||
+      era === 'unknown' ||
+      mainEpochs.includes(era)
+    ) {
+      continue
+    }
     if (year >= startYear && year <= endYear) {
-      // Singularity conflict is a special case, priority given to main epoch eras
-      if (era === 'singularity-conflict') {
-        // Check if year also belongs to one of the main epochs
-        if (
-          year >= defaultRanges['conflict-epoch'][0] &&
-          year <= defaultRanges['conflict-epoch'][1]
-        ) {
-          // Let the event decide its era - do not automatically assign to singularity-conflict
-          continue
-        }
-      }
       return era
     }
   }
@@ -169,8 +192,9 @@ export function getEraConfigForYear(
   const mainEpochs = [
     'ancient-epoch',
     'awakening-era',
-    'golden-age',
     'conflict-epoch',
+    'golden-age',
+    'preservation-era',
     'transcendent-age',
     'final-epoch',
   ]
@@ -248,6 +272,8 @@ export function getEraClasses(
       return 'bg-[oklch(0.7_0.2_var(--hue))/0.1] dark:bg-[oklch(0.7_0.2_var(--hue))/0.2] text-[oklch(0.3_0.2_var(--hue))] dark:text-[oklch(0.7_0.2_var(--hue))]'
     case 'golden-age':
       return 'bg-[oklch(0.6_0.3_var(--hue))/0.1] dark:bg-[oklch(0.6_0.3_var(--hue))/0.2] text-[oklch(0.3_0.3_var(--hue))] dark:text-[oklch(0.6_0.3_var(--hue))]'
+    case 'preservation-era':
+      return 'bg-[oklch(0.65_0.2_var(--hue))/0.1] dark:bg-[oklch(0.65_0.2_var(--hue))/0.2] text-[oklch(0.35_0.2_var(--hue))] dark:text-[oklch(0.75_0.2_var(--hue))]'
     case 'conflict-epoch':
       return 'bg-[oklch(0.5_0.1_var(--hue))/0.1] dark:bg-[oklch(0.5_0.1_var(--hue))/0.2] text-[oklch(0.2_0.1_var(--hue))] dark:text-[oklch(0.5_0.1_var(--hue))]'
     case 'singularity-conflict':
@@ -335,6 +361,7 @@ export const eraColorMap: Record<string, string> = {
   'ancient-epoch': '#3b82f6',
   'awakening-era': '#8b5cf6',
   'golden-age': '#6366f1',
+  'preservation-era': '#f59e0b',
   'conflict-epoch': '#ec4899',
   'singularity-conflict': '#ef4444',
   'transcendent-age': '#14b8a6',

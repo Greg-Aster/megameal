@@ -14,7 +14,6 @@ type CameraControl = {
   x?: number
   y?: number
   multiplier?: number
-  icon: string
   kind: 'pan' | 'thrust' | 'zoom' | 'orbit' | 'reset'
 }
 
@@ -44,7 +43,6 @@ $: flightControls = (
           id: 'recenter',
           label: 'Recenter ship on nearest signal',
           title: 'Recenter ship on nearest signal',
-          icon: 'mdi:crosshairs-gps',
           kind: 'reset',
         },
       ]
@@ -55,7 +53,6 @@ $: flightControls = (
           title: 'Thrust left (Hold · A / ←)',
           x: -1,
           y: 0,
-          icon: 'material-symbols:keyboard-arrow-left-rounded',
           kind: 'thrust',
         },
         {
@@ -64,14 +61,12 @@ $: flightControls = (
           title: 'Thrust up (Hold · W / ↑)',
           x: 0,
           y: 1,
-          icon: 'material-symbols:keyboard-arrow-up-rounded',
           kind: 'thrust',
         },
         {
           id: 'recenter',
           label: 'Recenter ship on nearest signal',
           title: 'Recenter ship on nearest signal',
-          icon: 'mdi:crosshairs-gps',
           kind: 'reset',
         },
         {
@@ -80,7 +75,6 @@ $: flightControls = (
           title: 'Thrust down (Hold · S / ↓)',
           x: 0,
           y: -1,
-          icon: 'material-symbols:keyboard-arrow-down-rounded',
           kind: 'thrust',
         },
         {
@@ -89,7 +83,6 @@ $: flightControls = (
           title: 'Thrust right (Hold · D / →)',
           x: 1,
           y: 0,
-          icon: 'material-symbols:keyboard-arrow-right-rounded',
           kind: 'thrust',
         },
       ]
@@ -141,7 +134,7 @@ $: mapPanControls = [
     icon: 'material-symbols:keyboard-arrow-right-rounded',
     kind: 'pan',
   },
-] satisfies CameraControl[]
+] satisfies (CameraControl & { icon: string })[]
 
 $: mapControls = [
   {
@@ -196,7 +189,7 @@ $: mapControls = [
     icon: 'mdi:magnify-plus-outline',
     kind: 'zoom',
   },
-] satisfies CameraControl[]
+] satisfies (CameraControl & { icon: string })[]
 
 $: controls = showMapControls
   ? compactMapMobile
@@ -288,7 +281,11 @@ function handleControlClick(event: MouseEvent, control: CameraControl) {
       on:lostpointercapture={(event) => releaseThrust(event)}
       on:click={(event) => handleControlClick(event, control)}
     >
-      <Icon icon={control.icon} class="block h-4 w-4 shrink-0" aria-hidden="true" />
+      {#if 'icon' in control}
+        <Icon icon={control.icon} class="block h-4 w-4 shrink-0" aria-hidden="true" />
+      {:else}
+        <svg width="18" height="18" aria-hidden="true"><use href="/assets/sprites/timeline/helm-icons.svg#{control.id}" /></svg>
+      {/if}
     </button>
   {/each}
 </div>

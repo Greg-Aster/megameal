@@ -11,6 +11,7 @@ export let lockEvent: TimelinePortalEvent | null = null
 export let lockScreen: TimelineCarouselScreen | null = null
 export let lockPosition: TimelineStarScreenPosition | null = null
 export let lockIsVisited = false
+export let lockIsLevelCleared = false
 export let isBoosting = false
 export let visitedCount = 0
 export let totalCount = 0
@@ -22,8 +23,8 @@ export let eraTransitionVisible = false
 $: hasVisibleLock = Boolean(lockEvent && lockScreen && lockPosition?.visible)
 $: playableSpec = getStoryPlayableCheckpoint(lockEvent?.slug)
 $: kindBadge = (() => {
-  if (playableSpec && !lockIsVisited) return `⚔ ${playableSpec.badge} · [E]`
-  if (playableSpec && lockIsVisited) return '✓ Level Cleared · [E] Read / [F] Replay'
+  if (playableSpec && !lockIsLevelCleared) return `⚔ ${playableSpec.badge} · [E]`
+  if (playableSpec && lockIsLevelCleared) return '✓ Level Cleared · [E] Read / [F] Replay'
   const kind = (lockEvent?.contentType || lockEvent?.sourceCollection || 'post').toLowerCase()
   const label = kind.includes('video') ? 'VIDEO BROADCAST' : kind.includes('cook') ? 'GALACTIC RECIPE' : kind.includes('prod') || kind.includes('store') ? 'ARTIFACT CATALOG' : 'STORY ARCHIVE'
   return lockIsVisited ? `✓ ${label} · Click / [E]` : `► ${label} · Click / [E]`

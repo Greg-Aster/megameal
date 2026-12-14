@@ -2,7 +2,7 @@
 import { createEventDispatcher, onMount } from 'svelte'
 import { type PortalChrFaultSettings, defaultPortalChrFaultSettings, portalChrFaultSettings } from '../home/homeIntroChrSettings'
 import { type CockpitLayoutMode, type TimelineCockpitChr, createTimelineCockpitChr } from './timelineCockpitChr'
-import { type TimelineStageRuntime, createTimelineStageRuntime, stepTimelineStageMechanics } from './timelineLevelMechanics'
+import { TIMELINE_SURVIVAL_CONFIG, type TimelineStageRuntime, createTimelineStageRuntime, stepTimelineStageMechanics } from './timelineLevelMechanics'
 import { paintStageHudOverlay, paintStageWorldMechanics, shouldRenderStageNode } from './timelineLevelRenderer'
 import { createTimelineParticles } from './timelineParticles'
 import type { TimelineCarouselInput, TimelineCarouselScreen } from './timelinePortalCarouselModel'
@@ -17,12 +17,18 @@ import {
   paintPostBigBangGalaxyLife, paintRealmPortalsAndShip, paintSpacetimeTreeEdges,
   paintTimelineParticles, projectTimelineSceneNodes,
 } from './timelineSceneRenderer'
-import { type ShipControlInput, type TimelineShipState, stepDeepSpaceEnvironment, stepTimelineShipFlight } from './timelineShipFlight'
+import { type ShipControlInput, type TimelineShipState, isShipNearTimelineNode, stepDeepSpaceEnvironment, stepTimelineShipFlight } from './timelineShipFlight'
 import { TIMELINE_BRANCH_COLORS, TIMELINE_REALMS, type TimelineSpacetimeGraph } from './timelineSpacetimeGraph'
 import { type TimelineChrBank, createTimelineChrBank } from './timelineStarChr'
 import { type Vec3, createTimelineTemporalState, paintTimelineTemporalEffects, stepTimelineTemporalState, syncTimelineTemporalTriggers } from './timelineTemporalEffects'
-import { type TimelineIntroPhase, paintFirstPersonWarpTunnel } from './timelineWarpIntro'
-import { type TimelineMultiverseState, createMultiverseState, paint4xConquestOverlay, paintMultiverseMissionStage, stepMultiverseModes, triggerMissionPulseWave } from './timelineMultiverseModes'
+import {
+  type TimelineIntroPhase,
+  createWormholeExitState,
+  paintFirstPersonWarpTunnel,
+  paintIntroWormholeExit,
+  stepWormholeExitSequence,
+} from './timelineWarpIntro'
+import { type TimelineMultiverseState, createMultiverseState, grantQuantumSauce, paint4xConquestOverlay, paintMultiverseMissionStage, stepMultiverseModes, triggerMissionPulseWave } from './timelineMultiverseModes'
 
 export let input: TimelineCarouselInput
 export let screens: TimelineCarouselScreen[] = []
@@ -66,6 +72,7 @@ const frameInterval = 1000 / 30
 
 const particles = createTimelineParticles(420, 2.18)
 const temporalState = createTimelineTemporalState()
+const wormholeExitState = createWormholeExitState()
 const backdrops = createRealmBackdropCache(() => scheduleSceneFrame())
 
 let canvas: HTMLCanvasElement | null = null
@@ -110,7 +117,7 @@ $: sceneFrameSignature = [
   input.wheel, input.panX, input.panY, input.mapZoom, input.mapOrbitX, input.mapOrbitY,
   input.active, viewMode, ambientOrbitEnabled, autopilotEnabled, autopilotTargetIndex,
   travelEffectStrength, selectedScreenIndex, hoveredScreenIndex, simulationPaused, genesisSettled,
-  introPhase, introWarpProgress.toFixed(3),
+  introPhase, introWarpProgress.toFixed(3), multiverse.outpostNodeIndexes.size,
   visitedScreenIndexes.join(','), portraitMobile, viewportAspect, graph.nodes.length,
 ].join('|')
 $: if (sceneFrameSignature) scheduleSceneFrame()
@@ -148,6 +155,17 @@ function paintFrame(now: number) {
   if (shouldAdvanceAmbientOrbit) ambientMapOrbitTime += delta
   if (ambientOrbitEnabled) animationTime += delta
 
+  const wormholeShip =
+    viewMode === 'travel'
+      ? stepWormholeExitSequence({
+          state: wormholeExitState,
+          introPhase,
+          delta,
+          ship,
+          graph,
+        })
+      : { shipScale: 1, shipAlpha: 0.98, shipWarpWake: 0 }
+
   if (viewMode === 'travel' && !simulationPaused) {
     const actionDown = Boolean(shipControl.braking)
     if (actionDown && !prevActionHeld && multiverse.perspective !== 'space-corridor') {
@@ -177,6 +195,12 @@ function paintFrame(now: number) {
         runtime: stageRuntime, ship, graph, actionHeld: Boolean(shipControl.braking),
         isThrusting: Math.abs(shipControl.steerX) > 0.05 || Math.abs(shipControl.steerY) > 0.05 || shipControl.boosting,
         animationTime, delta, autopilotActive: autopilotEnabled,
+        voidCorruptionPct: multiverse.voidCorruptionPct, beaconNodeIndexes: multiverse.outpostNodeIndexes,
+        onShieldOverload: (_anchorIdx, isBeacon) => {
+          grantQuantumSauce(multiverse, -TIMELINE_SURVIVAL_CONFIG.overloadSaucePenalty)
+          multiverse.statusToast = `SHIELDS DEPLETED · RECALLED TO ${isBeacon ? 'KITCHEN BEACON' : 'ACT ORIGIN'} (-${TIMELINE_SURVIVAL_CONFIG.overloadSaucePenalty} SAUCE)`
+          multiverse.statusToastTimer = 3.2
+        },
       })
     }
   }
@@ -193,10 +217,11 @@ function paintFrame(now: number) {
   const temporalActive = stepTimelineTemporalState(temporalState, delta, currentTravelEffectStrength, viewMode, ambientOrbitEnabled)
   const nearestNode = graph.nodes[ship.nearestNodeIndex]
   const activeRealmSpec = TIMELINE_REALMS[ship.currentRealmId]
+  const beaconRelief = multiverse.outpostNodeIndexes.has(ship.nearestNodeIndex) ? 0.32 : 0
   const localCorruption = clampSceneValue(
     (activeRealmSpec?.baseCorruption ?? 0.12) * 0.55 +
       (nearestNode?.corruptionLevel ?? 0.2) * 0.25 +
-      ship.horrorProximity * 0.7 + currentTravelEffectStrength * 0.22 + ship.retrocausalJumpFlash * 0.55,
+      ship.horrorProximity * 0.7 + currentTravelEffectStrength * 0.22 + ship.retrocausalJumpFlash * 0.55 - beaconRelief,
     0, 1,
   )
   const faultTick = ambientOrbitEnabled ? Math.floor(animationTime * faultFps) : null
@@ -218,7 +243,10 @@ function paintFrame(now: number) {
 
   if (introPhase === 'warp-tunnel' || introPhase === 'big-bang') {
     if (introPhase === 'warp-tunnel') {
-      paintFirstPersonWarpTunnel(context, chrBank, { stageWidth, stageHeight, animationTime, progress: introWarpProgress })
+      paintFirstPersonWarpTunnel(context, chrBank, {
+        stageWidth, stageHeight, animationTime, progress: introWarpProgress,
+        throat: backdrops.get('/assets/sprites/timeline/warp-throat.avif'),
+      })
     }
     if (lastProjectedStarPositionSignature !== '') {
       lastProjectedStarPositionSignature = ''
@@ -226,6 +254,13 @@ function paintFrame(now: number) {
     }
     sceneFramePending = introPhase === 'warp-tunnel' || ambientOrbitEnabled
     return
+  }
+
+  // Share the Act 1 / active realm sky across post-Big-Bang title/demo approach, free flight, descent, and flight stages.
+  if (viewMode === 'travel') {
+    paintParallaxRealmBackdrop(context, backdrops, {
+      stageWidth, stageHeight, ship, animationTime, mission: multiverse.mission,
+    })
   }
 
   if (viewMode === 'travel' && paintMultiverseMissionStage(context, chrBank, multiverse, { stageWidth, stageHeight, animationTime, ship, screens })) {
@@ -241,8 +276,6 @@ function paintFrame(now: number) {
 
   // 1. Multi-layer parallaxing realm backdrop + post-frame-107 sparkling stars & galaxy swirl
   if (viewMode === 'travel') {
-    const realm = TIMELINE_REALMS[ship.currentRealmId]
-    paintParallaxRealmBackdrop(context, backdrops.get(realm.backdropSrc), { stageWidth, stageHeight, ship, animationTime })
     if (genesisSettled || animationTime >= 8.9) {
       paintPostBigBangGalaxyLife(context, { stageWidth, stageHeight, ship, animationTime })
     }
@@ -302,6 +335,11 @@ function paintFrame(now: number) {
   })
 
   if (viewMode === 'map') {
+    paint4xConquestOverlay(context, graph, projectedByIndex, {
+      visitedSlugs: visitedSlugLookup,
+      outpostNodeIndexes: multiverse.outpostNodeIndexes,
+      animationTime,
+    })
     context.save()
     context.font = 'bold 9px monospace'
     context.textAlign = 'center'
@@ -332,16 +370,26 @@ function paintFrame(now: number) {
     )
   }
 
-  // 6. Bespoke per-stage 2D world mechanics + Portals + Survey Vessel
+  // 6. Bespoke per-stage 2D world mechanics + Intro Wormhole Breach + Portals + Survey Vessel
   if (viewMode === 'travel') {
     paintStageWorldMechanics(context, stageRuntime, { chrBank, graph, ship, stageWidth, stageHeight, animationTime, projectWorld })
+    paintIntroWormholeExit(context, chrBank, wormholeExitState, {
+      stageWidth,
+      stageHeight,
+      animationTime,
+      projectWorld,
+    })
     paintRealmPortalsAndShip(context, chrBank, graph, {
       ship, stageWidth, stageHeight, animationTime, gateCharge: stageRuntime.gateCharge,
       tunedInRealm: stageRuntime.tunedInRealm, totalInRealm: stageRuntime.totalInRealm,
       shardSurgeActive: stageRuntime.shardSurgeTimer > 0,
       shieldRatio: stageRuntime.shield / Math.max(1, stageRuntime.maxShield),
       shieldHitFlash: stageRuntime.shieldHitFlash, shieldInvulnActive: stageRuntime.shieldInvulnTimer > 0,
-      speedBoostTimer: stageRuntime.speedBoostTimer, projectWorld,
+      speedBoostTimer: stageRuntime.speedBoostTimer,
+      shipScale: wormholeShip.shipScale,
+      shipAlpha: wormholeShip.shipAlpha,
+      shipWarpWake: wormholeShip.shipWarpWake,
+      projectWorld,
     })
   }
 
@@ -377,7 +425,10 @@ function paintFrame(now: number) {
     dispatch('starpositions', { positions: screenPositions })
   }
 
-  const shipSyncSig = `${ship.nearestNodeIndex}|${ship.currentRealmId}|${ship.lockedRetrocausalNodeIndex ?? -1}|${multiverse.perspective}|${multiverse.quantumSauce}`
+  const toastActive = multiverse.statusToastTimer > 0 ? 1 : 0
+  const nearNearest = isShipNearTimelineNode(ship, graph, ship.nearestNodeIndex) ? 1 : 0
+  const nearSelected = isShipNearTimelineNode(ship, graph, selectedScreenIndex) ? 1 : 0
+  const shipSyncSig = `${ship.nearestNodeIndex}|${nearNearest}|${nearSelected}|${ship.currentRealmId}|${ship.lockedRetrocausalNodeIndex ?? -1}|${multiverse.perspective}|${multiverse.quantumSauce}|${multiverse.outpostNodeIndexes.size}|${multiverse.clearedLevelSlugs.size}|${toastActive}`
   if (shipSyncSig !== lastShipSyncSignature) {
     lastShipSyncSignature = shipSyncSig
     dispatch('shipstate', {
@@ -394,6 +445,11 @@ function paintFrame(now: number) {
     ambientOrbitEnabled ||
     shouldAdvanceAmbientOrbit ||
     temporalActive ||
+    wormholeExitState.active ||
+    introPhase === 'flash-reveal' ||
+    Math.abs(shipControl.steerX) > 0.01 ||
+    Math.abs(shipControl.steerY) > 0.01 ||
+    Math.abs(shipControl.auxY ?? 0) > 0.01 ||
     ship.speed > 2 ||
     ship.retrocausalJumpFlash > 0.01 ||
     Math.abs(targetTravelEffectStrength - currentTravelEffectStrength) > 0.002
@@ -418,10 +474,9 @@ onMount(() => {
   }
 
   chrBank = createTimelineChrBank(() => scheduleSceneFrame())
+  chrBank.preloadSprites(['singularity-vortex', 'player-ship', 'player-ship-side', 'player-ship-bank-up', 'player-ship-aft'])
   cockpitChr = createTimelineCockpitChr()
-
-  const initialRealm = TIMELINE_REALMS[ship.currentRealmId]
-  if (initialRealm) backdrops.get(initialRealm.backdropSrc)
+  backdrops.get(TIMELINE_REALMS[ship.currentRealmId]?.backdropSrc ?? TIMELINE_REALMS['primordial-seam'].backdropSrc)
 
   const sizeCanvas = () => {
     if (!canvas || !context) return

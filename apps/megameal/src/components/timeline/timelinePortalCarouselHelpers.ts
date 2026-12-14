@@ -122,29 +122,17 @@ export function getTimelineContextualIdleHint(options: {
   }
   const hints: string[] = []
   if (!originVisited) {
-    hints.push(
-      'ORIGIN BEACON NEARBY: Click "The Beginning of Time" world (or press [E]) to decode the first story.',
-    )
+    hints.push('Open the book or press [E] to read The Beginning of Time.')
   } else if (lockedTitle) {
-    hints.push(
-      `SIGNAL LOCKED: Click "${lockedTitle}" or press [E] to open its story transmission inside your cockpit.`,
-    )
+    hints.push(`Select “${lockedTitle}” or press [E] to read.`)
   }
   if (gateCharge >= 1) {
-    hints.push(
-      'WARP GATE CHARGED (100%): Follow the waypoint arrow into the glowing portal to unlock the next Act!',
-    )
+    hints.push('Gate charged. Follow the arrow to the next act.')
   } else {
-    hints.push(
-      `EXPEDITION GOAL: Follow the golden starlight filament — decode ${Math.max(1, remainingSignals)} more signal(s) to charge this Act's Warp Gate.`,
-    )
+    hints.push(`Follow the gold trail. Decode ${Math.max(1, remainingSignals)} more ${remainingSignals > 1 ? 'signals' : 'signal'} to charge the gate.`)
   }
-  hints.push(
-    'HELM CONTROLS: Fly with [W A S D], [ARROW KEYS], or drag · Tap [SPACE] for Pulse Scan · Hold [SHIFT] to Boost.',
-  )
-  hints.push(
-    'RETRO MENU: Click [☰ MENU] top-right (or press [ESC]) for your Save Passcode, Settings, and Site Navigation.',
-  )
+  hints.push('Fly [WASD] · Scan [Space] · Boost [Shift]')
+  hints.push('Open START [Esc] for save codes and settings.')
   return hints[step % hints.length]
 }
 
@@ -162,6 +150,7 @@ export interface TimelineGestureControllerOptions {
     width: number,
     height: number,
   ) => void
+  onTravelSteer?: (steerX: number, steerY: number) => void
   clearSelectedStar: () => void
   onPanningChange: (panning: boolean) => void
 }
@@ -178,6 +167,8 @@ export function createTimelineGestureController(
   let lastTouchCenterY: number | null = null
   let lastTouchPanClientX: number | null = null
   let lastTouchPanClientY: number | null = null
+  let touchStartClientX: number | null = null
+  let touchStartClientY: number | null = null
 
   const {
     clickAwayDragThreshold,
@@ -231,14 +222,19 @@ export function createTimelineGestureController(
     const deltaY = event.clientY - lastPanClientY
     const totalDeltaX = event.clientX - panStartClientX
     const totalDeltaY = event.clientY - panStartClientY
-    if (Math.hypot(totalDeltaX, totalDeltaY) >= clickAwayDragThreshold) {
+    const totalDist = Math.hypot(totalDeltaX, totalDeltaY)
+    if (totalDist >= clickAwayDragThreshold) {
       hasDraggedScenePan = true
     }
     lastPanClientX = event.clientX
     lastPanClientY = event.clientY
     updateTimelinePointer(options.input, shell, event.clientX, event.clientY)
     options.pauseAutopilotPreserveBoost()
-    if (!isMapMode && options.onTravelDrag && shell) {
+    if (!isMapMode && options.onTravelSteer) {
+      if (totalDist >= clickAwayDragThreshold) {
+        options.onTravelSteer(totalDeltaX / totalDist, -totalDeltaY / totalDist)
+      }
+    } else if (!isMapMode && options.onTravelDrag && shell) {
       const bounds = shell.getBoundingClientRect()
       options.onTravelDrag(deltaX, deltaY, bounds.width, bounds.height)
     } else {
@@ -263,6 +259,7 @@ export function createTimelineGestureController(
       // Pointer capture may already be released by the browser.
     }
     event.stopPropagation()
+    options.onTravelSteer?.(0, 0)
     if (!hasDraggedScenePan) options.clearSelectedStar()
     setPanPointerId(null)
     hasDraggedScenePan = false
@@ -280,10 +277,13 @@ export function createTimelineGestureController(
   }
 
   function handleTouchEnd() {
+    options.onTravelSteer?.(0, 0)
     options.input.active = false
     lastTouchCenterY = null
     lastTouchPanClientX = null
     lastTouchPanClientY = null
+    touchStartClientX = null
+    touchStartClientY = null
   }
 
   function handleTouchStart(event: TouchEvent) {
@@ -296,6 +296,8 @@ export function createTimelineGestureController(
       lastTouchCenterY = null
       lastTouchPanClientX = touch.clientX
       lastTouchPanClientY = touch.clientY
+      touchStartClientX = touch.clientX
+      touchStartClientY = touch.clientY
       options.input.active = true
       options.resetWheelVelocity()
       updateTimelinePointer(options.input, shell, touch.clientX, touch.clientY)
@@ -318,6 +320,9 @@ export function createTimelineGestureController(
     lastTouchCenterY = (touchA.clientY + touchB.clientY) / 2
     lastTouchPanClientX = null
     lastTouchPanClientY = null
+    touchStartClientX = null
+    touchStartClientY = null
+    options.onTravelSteer?.(0, 0)
     options.input.active = true
     options.resetWheelVelocity()
     updateTimelinePointer(
@@ -344,7 +349,14 @@ export function createTimelineGestureController(
       lastTouchPanClientY = touch.clientY
       updateTimelinePointer(options.input, shell, touch.clientX, touch.clientY)
       options.pauseAutopilotPreserveBoost()
-      if (!isMapMode && options.onTravelDrag && shell) {
+      if (!isMapMode && options.onTravelSteer && touchStartClientX !== null && touchStartClientY !== null) {
+        const totalDx = touch.clientX - touchStartClientX
+        const totalDy = touch.clientY - touchStartClientY
+        const totalDist = Math.hypot(totalDx, totalDy)
+        if (totalDist >= clickAwayDragThreshold) {
+          options.onTravelSteer(totalDx / totalDist, -totalDy / totalDist)
+        }
+      } else if (!isMapMode && options.onTravelDrag && shell) {
         const bounds = shell.getBoundingClientRect()
         options.onTravelDrag(deltaX, deltaY, bounds.width, bounds.height)
       } else {
@@ -387,10 +399,13 @@ export function createTimelineGestureController(
   }
 
   function reset() {
+    options.onTravelSteer?.(0, 0)
     options.input.active = false
     lastTouchCenterY = null
     lastTouchPanClientX = null
     lastTouchPanClientY = null
+    touchStartClientX = null
+    touchStartClientY = null
     setPanPointerId(null)
     hasDraggedScenePan = false
   }

@@ -1,3 +1,4 @@
+import { url } from '../../utils/url-utils'
 import type { createTimelineParticles } from './timelineParticles'
 import type {
   TimelineCarouselInput,
@@ -15,7 +16,7 @@ import {
   resolveAmbientAnimatedSpriteId,
   resolveNodeAnimatedSpriteId,
 } from './timelineStarChr'
-import { getStoryPlayableCheckpoint } from './timelineMultiverseModes'
+import { type PlanetDescentMission, getStoryPlayableCheckpoint } from './timelineMultiverseModes'
 import {
   getTimelineStarHitScale,
   getTimelineStarVisual,
@@ -62,7 +63,7 @@ export function createRealmBackdropCache(onLoad: () => void) {
       const img = new Image()
       img.decoding = 'async'
       img.onload = onLoad
-      img.src = src
+      img.src = url(src)
       images.set(src, img)
       return img
     },
@@ -239,51 +240,68 @@ export function createTimelineProjector(options: {
 
 export function paintParallaxRealmBackdrop(
   ctx: CanvasRenderingContext2D,
-  backdropImg: HTMLImageElement | null,
+  backdrops: ReturnType<typeof createRealmBackdropCache>,
   options: {
     stageWidth: number
     stageHeight: number
     ship: TimelineShipState
     animationTime: number
+    mission: PlanetDescentMission | null
   },
 ) {
   const { stageWidth, stageHeight, ship, animationTime } = options
   const realm = TIMELINE_REALMS[ship.currentRealmId]
 
-  if (backdropImg && backdropImg.naturalWidth && backdropImg.naturalHeight) {
-    ctx.fillStyle = 'rgba(3, 5, 13, 0.56)'
+  const { mission } = options
+  const shaft = mission?.mode === 'metroid-shaft'
+  const climb = mission?.mode === 'unsquadron-sky'
+  let backdropSrc = realm.backdropSrc
+  if (shaft) {
+    backdropSrc = mission.nodeId.endsWith('/digital-awakening')
+      ? '/assets/sprites/timeline/sky-server.webp'
+      : '/assets/sprites/timeline/sky-hive.webp'
+  } else if (climb) {
+    backdropSrc = mission.nodeId.endsWith('/corporate-empire')
+      ? '/assets/sprites/timeline/sky-factory.webp'
+      : '/assets/sprites/timeline/sky-broken-ring.webp'
+  }
+  const backdropImg = backdrops.get(backdropSrc)
+  if (backdropImg) {
+    ctx.fillStyle = 'rgba(3, 5, 13, 0.94)'
     ctx.fillRect(0, 0, stageWidth, stageHeight)
+  }
+  if (backdropImg?.naturalWidth && backdropImg.naturalHeight) {
     const imgW = backdropImg.naturalWidth
     const imgH = backdropImg.naturalHeight
-    // Strict full-bleed cover scaling with 24% overscan so square/rectangular image edges
-    // and tile seams can never enter the viewport at any aspect ratio or ship coordinate.
-    const coverScale = Math.max(stageWidth / imgW, stageHeight / imgH) * 1.24
-    const drawW = imgW * coverScale
-    const drawH = imgH * coverScale
-    const maxPanX = Math.max(0, (drawW - stageWidth) * 0.5)
-    const maxPanY = Math.max(0, (drawH - stageHeight) * 0.5)
-
-    const normX = clampSceneValue(
-      ship.pos[0] / Math.max(1, realm.boundsX * 0.75),
-      -1,
-      1,
-    )
-    const normY = clampSceneValue(
-      ship.pos[1] / Math.max(1, realm.boundsY * 0.75),
-      -1,
-      1,
-    )
+    // Keep the planetary limb in view. A small overscan gives the distant sky
+    // a few pixels of travel while the flight plane moves by entire screens.
+    const coverScale = Math.max(stageWidth / imgW, stageHeight / imgH)
+    // Keep both shaft walls in a narrow cockpit, and track the descent vertically.
+    const drawW = shaft ? Math.min(coverScale * imgW, stageWidth * 1.2) : imgW * coverScale * 1.07
+    const drawH = imgH * coverScale * (shaft ? 1.25 : 1.07)
+    const maxPanX = Math.min((drawW - stageWidth) * 0.5, stageWidth * 0.065)
+    const maxPanY = Math.min((drawH - stageHeight) * 0.5, stageHeight * (shaft ? 0.16 : 0.055))
+    const normX = climb || mission?.mode === 'planet-horizon'
+      ? mission.progress * 2 - 1
+      : clampSceneValue(ship.pos[0] / Math.max(1, realm.boundsX * 0.75), -1, 1)
+    const normY = shaft ? 1 - mission.progress * 2
+      : climb ? mission.progress * 2 - 1
+      : clampSceneValue(ship.pos[1] / Math.max(1, realm.boundsY * 0.75), -1, 1)
     // Gentle atmospheric breathing offset kept strictly within overscan margin
     const driftX = Math.sin(animationTime * 0.08) * Math.min(8, maxPanX * 0.12)
     const driftY = Math.cos(animationTime * 0.06) * Math.min(6, maxPanY * 0.12)
     const panX = clampSceneValue(-normX * maxPanX * 0.86 + driftX, -maxPanX, maxPanX)
     const panY = clampSceneValue(normY * maxPanY * 0.86 + driftY, -maxPanY, maxPanY)
 
-    const drawX = (stageWidth - drawW) * 0.5 + panX
+    // On portrait screens the center crop of most skies is empty space.
+    const focusX = shaft ? 0.5 : ship.currentRealmId === 'alpha-omega-rift' ? 0.1
+      : ship.currentRealmId === 'orbital-graveyard' ? 0.22 : 0.78
+    const anchorX = 0.5 + (focusX - 0.5) * Math.max(0, 1 - stageWidth / stageHeight)
+    const drawX = clampSceneValue((stageWidth - drawW) * anchorX + panX, stageWidth - drawW, 0)
     const drawY = (stageHeight - drawH) * 0.5 + panY
 
     ctx.save()
-    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingEnabled = false
     ctx.globalAlpha = realm.backdropOpacity
     ctx.drawImage(
       backdropImg,
@@ -293,25 +311,10 @@ export function paintParallaxRealmBackdrop(
       Math.round(drawH),
     )
 
-    // Level-specific atmospheric tint wash to unify foreground CHR art with the era backdrop
-    ctx.globalAlpha = 1
+    ctx.globalAlpha = 0.3
     ctx.fillStyle = realm.atmosphereTint
     ctx.fillRect(0, 0, stageWidth, stageHeight)
-
-    // Soft radial vignette so every realm feels like an expansive deep-space diorama
-    const vignette = ctx.createRadialGradient(
-      stageWidth * 0.5,
-      stageHeight * 0.5,
-      Math.min(stageWidth, stageHeight) * 0.24,
-      stageWidth * 0.5,
-      stageHeight * 0.5,
-      Math.max(stageWidth, stageHeight) * 0.78,
-    )
-    vignette.addColorStop(0, 'rgba(3, 5, 13, 0)')
-    vignette.addColorStop(0.72, 'rgba(3, 5, 13, 0.32)')
-    vignette.addColorStop(1, 'rgba(3, 5, 13, 0.76)')
-    ctx.fillStyle = vignette
-    ctx.fillRect(0, 0, stageWidth, stageHeight)
+    ctx.globalAlpha = 1
 
     // Subtle deep-void darkening near outer vertical extremes without cutting off the image
     const voidFade = clampSceneValue(
@@ -549,7 +552,7 @@ export function paintAmbientDeepSpaceEntities(
         projected.pixelsPerUnit *
         (ship.sceneMode === 'spiral-vortex' ? 2.4 : 1),
       14,
-      920,
+      Math.min(ctx.canvas.width, ctx.canvas.height) * (isHorror ? 0.62 : 0.2),
     )
     const rot =
       ent.kind === 'void-tentacle'
@@ -559,10 +562,8 @@ export function paintAmbientDeepSpaceEntities(
           : 0
     const alpha =
       ent.parallax < 0.22
-        ? 0.42 + ent.parallax * 1.15
-        : isHorror
-          ? 0.86
-          : 0.88
+        ? 0.22 + ent.parallax
+        : isHorror ? 0.8 : 0.62
     drawItems.push({
       parallax: ent.parallax,
       depthZ: projected.depthZ,
@@ -625,6 +626,9 @@ export function paintRealmPortalsAndShip(
     shieldHitFlash?: number
     shieldInvulnActive?: boolean
     speedBoostTimer?: number
+    shipScale?: number
+    shipAlpha?: number
+    shipWarpWake?: number
     projectWorld: (point: Vec3, parallax?: number) => TimelineProjectedWorld
   },
 ) {
@@ -641,6 +645,9 @@ export function paintRealmPortalsAndShip(
     shieldHitFlash = 0,
     shieldInvulnActive = false,
     speedBoostTimer = 0,
+    shipScale = 1,
+    shipAlpha = 0.98,
+    shipWarpWake = 0,
     projectWorld,
   } = options
 
@@ -782,17 +789,20 @@ export function paintRealmPortalsAndShip(
   }
 
   // 2. Animated 16-bit Survey Interceptor Vessel (tiny nimble craft dwarfed by colossal worlds!)
-  {
+  if (shipAlpha > 0.01 && shipScale > 0.02) {
     const isVortex = ship.sceneMode === 'spiral-vortex'
     const cx = Math.round(stageWidth * 0.5)
     const cy = Math.round(stageHeight * (isVortex ? 0.64 : 0.5))
-    const shipSize = isVortex ? 30 : 24
+    const shipSize = isVortex ? 42 : 36
     const thrustTime =
-      ship.speed > 28
-        ? animationTime * (ship.speed > 650 || shardSurgeActive ? 1.95 : 1.15)
+      ship.speed > 28 || shipWarpWake > 0.05
+        ? animationTime * (ship.speed > 650 || shardSurgeActive || shipWarpWake > 0.1 ? 1.95 : 1.15)
         : 0
     ctx.save()
     ctx.translate(cx, cy)
+    if (Math.abs(shipScale - 1) > 0.005) {
+      ctx.scale(shipScale, shipScale)
+    }
 
     // Ship Energy Shield Bubble (shimmers softly, flashes rose/gold on impact)
     if (shieldRatio > 0 || shieldHitFlash > 0) {
@@ -804,34 +814,35 @@ export function paintRealmPortalsAndShip(
           : shieldRatio < 0.35
             ? '#f59e0b'
             : '#67e8f9'
-      const bubbleR = 15 + shieldHitFlash * 3
+      const bubbleR = shipSize * 0.56 + shieldHitFlash * 3
       ctx.strokeStyle = shieldColor
       ctx.lineWidth = shieldHitFlash > 0.15 ? 2.0 : 1.0
       ctx.globalAlpha =
-        shieldHitFlash > 0.15
+        (shieldHitFlash > 0.15
           ? 0.35 + shieldHitFlash * 0.55
           : shieldInvulnActive
             ? 0.45 + Math.sin(animationTime * 28) * 0.25
-            : 0.16 + shieldRatio * 0.14
+            : 0.16 + shieldRatio * 0.14) * Math.min(1, shipAlpha)
       ctx.beginPath()
       ctx.arc(0, 0, Math.round(bubbleR), 0, Math.PI * 2)
       ctx.stroke()
       if (shieldHitFlash > 0.1) {
         ctx.fillStyle = shieldColor
-        ctx.globalAlpha = shieldHitFlash * 0.22
+        ctx.globalAlpha = shieldHitFlash * 0.22 * Math.min(1, shipAlpha)
         ctx.fill()
       }
       ctx.restore()
     }
 
-    // Active Speed Power-Up Overdrive aura + slipstream trail
-    if (shardSurgeActive || speedBoostTimer > 0) {
+    // Active Speed Power-Up Overdrive aura + slipstream trail (also active during wormhole exit burst)
+    if (shardSurgeActive || speedBoostTimer > 0 || shipWarpWake > 0.08) {
+      const wakeWeight = shardSurgeActive || speedBoostTimer > 0 ? 1 : Math.min(1, shipWarpWake * 1.25)
       ctx.save()
       ctx.rotate(ship.facingAngle)
       ctx.globalCompositeOperation = 'lighter'
       ctx.strokeStyle = '#fef08a'
       ctx.lineWidth = 1.4
-      ctx.globalAlpha = 0.62
+      ctx.globalAlpha = 0.62 * wakeWeight * Math.min(1, shipAlpha)
       ctx.beginPath()
       ctx.moveTo(-9, -5)
       ctx.lineTo(-22 - Math.sin(animationTime * 22) * 5, 0)
@@ -839,7 +850,7 @@ export function paintRealmPortalsAndShip(
       ctx.stroke()
       ctx.strokeStyle = '#67e8f9'
       ctx.lineWidth = 1.0
-      ctx.globalAlpha = 0.46
+      ctx.globalAlpha = 0.46 * wakeWeight * Math.min(1, shipAlpha)
       ctx.beginPath()
       ctx.arc(0, 0, 13 + Math.sin(animationTime * 16) * 2, 0, Math.PI * 2)
       ctx.stroke()
@@ -885,7 +896,7 @@ export function paintRealmPortalsAndShip(
     }
 
     ctx.globalCompositeOperation = 'source-over'
-    ctx.globalAlpha = 0.98
+    ctx.globalAlpha = shipAlpha
     const drewShip =
       chrBank.drawAnimatedSprite(ctx, shipSpriteId, shipSize, thrustTime, 0, {
         allowGlitch: false,
@@ -1055,9 +1066,20 @@ export function paintChrBodySprite(
       ? '#fb923c'
       : TIMELINE_BRANCH_COLORS[node.branchId] ?? visual.glowColor
 
-  const maxPx = isMapMode ? 104 : node.isRedacted ? 220 : 940
+  // A story destination is a navigable landmark in front of the planetary sky.
+  // Keep it at its projected position without filling the entire windshield.
+  const chartSprite = resolveNodeAnimatedSpriteId(node)
+  // The chart shows the whole world. In orbit we approach its local station.
+  const planetary = chartSprite.startsWith('planet-')
+  const animatedSpriteId = isMapMode || !planetary ? chartSprite
+    : chartSprite === 'planet-terran' ? 'derelict-satellite'
+    : chartSprite === 'planet-ice' ? 'derelict-gantry'
+    : chartSprite === 'planet-ringed' ? 'derelict-crescent'
+    : 'derelict-freighter'
+  const shortEdge = Math.min(ctx.canvas.width, ctx.canvas.height)
+  const maxPx = isMapMode ? 104 : Math.max(48, shortEdge * (planetary ? 0.17 : 0.24))
   const minPx = isMapMode ? 14 : node.isRedacted ? 22 : 26
-  const scaleMult = node.isRedacted ? 1.45 : 2.65
+  const scaleMult = isMapMode ? (node.isRedacted ? 1.45 : 2.65) : 1.25
   const bodyPx = clampSceneValue(unitPx * scaleMult, minPx, maxPx)
   const orbitPx = clampSceneValue(bodyPx * 1.12, minPx + 4, maxPx * 1.08)
 
@@ -1068,7 +1090,7 @@ export function paintChrBodySprite(
     ctx.globalCompositeOperation = 'lighter'
     const ringAlpha =
       clampSceneValue(
-        node.isRedacted ? 0.62 : visual.orbitOpacity * (bodyPx > 280 ? 0.36 : 0.65),
+        node.isRedacted ? 0.62 : visual.orbitOpacity * 0.65,
         0.08,
         0.58,
       ) * alphaMultiplier
@@ -1079,7 +1101,7 @@ export function paintChrBodySprite(
     ctx.beginPath()
     ctx.arc(0, 0, Math.round(orbitPx * 0.45), 0, Math.PI * 2)
     ctx.stroke()
-    if (!isMapMode && bodyPx > 220) {
+    if (!isMapMode && bodyPx > 80) {
       const playable = getStoryPlayableCheckpoint(node)
       ctx.strokeStyle = playable && !isVisited ? '#facc15' : glowColor
       ctx.globalAlpha = playable && !isVisited ? Math.min(0.85, ringAlpha * 1.4) : ringAlpha * 0.52
@@ -1092,7 +1114,6 @@ export function paintChrBodySprite(
     ctx.restore()
   }
 
-  const animatedSpriteId = resolveNodeAnimatedSpriteId(node)
   ctx.save()
   ctx.translate(Math.round(x), Math.round(y))
   if (animatedSpriteId) {

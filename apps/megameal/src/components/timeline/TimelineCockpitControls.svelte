@@ -14,6 +14,10 @@ export let unlockedRealms: TimelineRealmId[] = ['primordial-seam']
 export let hasLockedWorld = false
 export let lockedPlayableSpec: StoryPlayableCheckpointSpec | null = null
 export let lockedWorldCleared = false
+export let lockedCanDeployBeacon = false
+export let lockedHasBeacon = false
+export let unlockedCoursesCount = 0
+export let beaconCount = 0
 export let perspective: TimelineGameplayPerspective = 'space-corridor'
 export let quantumSauce = 0
 export let statusToast = ''
@@ -28,6 +32,7 @@ const dispatch = createEventDispatcher<{
   actionpulse: undefined
   selectstage: { realmId: TimelineRealmId }
   enterlevel: undefined
+  deploybeacon: undefined
   ascend: undefined
   jump: undefined
   boost: { active: boolean }
@@ -43,6 +48,9 @@ let actionHeldLocally = false
 let actionDownAt = 0
 
 $: currentMeta = STAGE_METADATA[currentRealmId]
+$: canPlay = lockedPlayableSpec && !lockedWorldCleared
+$: touchAction = perspective === 'unsquadron-sky' ? 'fire' : perspective === 'space-corridor' ? 'scan' : 'pulse'
+$: actionName = touchAction === 'scan' ? currentMeta.actionLabel : touchAction === 'fire' ? 'Fire' : 'Pulse'
 
 function updateStickFromPointer(clientX: number, clientY: number) {
   if (!stickEl) return
@@ -111,81 +119,98 @@ function handleActionClick(event: MouseEvent) {
 </script>
 
 {#if !isBannerPresentation}
-  <!-- 7-Stage Selector Strip (lets players jump between genuinely distinct game levels!) -->
-  {#if !isMapMode}
-    <nav
-      aria-label="Timeline game stages"
-      class="pointer-events-auto absolute left-2 top-2 z-[7] flex max-w-[calc(100%-9.4rem)] flex-col gap-1 md:left-4 md:top-4 md:max-w-[calc(100%-12rem)] md:gap-1.5"
-      data-timeline-interactive
-      data-timeline-stage-select
-    >
-      {#if perspective === 'space-corridor'}
-        <div class="flex flex-wrap items-center gap-0.5 rounded border border-cyan-200/20 bg-slate-950/84 p-0.5 font-mono backdrop-blur md:gap-1 md:p-1">
-        {#each STAGE_ORDER as realmId, stageIdx}
-          {@const meta = STAGE_METADATA[realmId]}
-          {@const active = realmId === currentRealmId}
-          {@const unlocked = unlockedRealms.includes(realmId)}
-          <button
-            type="button"
-            class={`rounded px-1.5 py-0.5 text-[0.52rem] font-black uppercase tracking-[0.08em] transition md:px-2 md:py-1 md:text-[0.58rem] md:tracking-[0.12em] ${
-              active
-                ? 'border border-cyan-300/70 bg-cyan-400/25 text-cyan-100 shadow-[0_0_0.6rem_rgba(34,211,238,0.3)]'
-                : unlocked
-                  ? 'border border-transparent text-slate-300 hover:border-cyan-200/25 hover:text-white'
-                  : 'cursor-not-allowed border border-transparent text-slate-500/75 opacity-65'
-            }`}
-            title={unlocked ? `${meta.code}: ${meta.title}` : `${meta.code}: ${meta.title} (Locked — charge Warp Gate to unlock)`}
-            aria-current={active ? 'step' : undefined}
-            aria-disabled={!unlocked}
-            on:click={() => dispatch('selectstage', { realmId })}
-          >
-            <span class="md:hidden">{unlocked ? '' : '🔒'}A{stageIdx + 1}</span>
-            <span class="hidden md:inline">{unlocked ? '' : '🔒 '}{meta.code}</span>
-          </button>
-        {/each}
-        </div>
-      {/if}
+  <!-- 7-Stage Selector Strip + 4X Clean-Plate Kitchen Beacon & 3D World Launchers -->
+  <nav
+    aria-label="Timeline game stages"
+    class="pointer-events-auto absolute left-2 top-2 z-[7] flex max-w-[calc(100%-9.4rem)] flex-col gap-1 md:left-4 md:top-4 md:max-w-[calc(100%-12rem)] md:gap-1.5"
+    data-timeline-interactive
+    data-timeline-stage-select
+  >
+    {#if !isMapMode && perspective === 'space-corridor'}
+      <div class="flex flex-wrap items-center gap-0.5 rounded border border-cyan-200/20 bg-slate-950 p-0.5 font-mono md:gap-1 md:p-1">
+      {#each STAGE_ORDER as realmId, stageIdx}
+        {@const meta = STAGE_METADATA[realmId]}
+        {@const active = realmId === currentRealmId}
+        {@const unlocked = unlockedRealms.includes(realmId)}
+        <button
+          type="button"
+          class={`rounded px-1.5 py-0.5 text-[0.52rem] font-black uppercase tracking-[0.08em] transition md:px-2 md:py-1 md:text-[0.58rem] md:tracking-[0.12em] ${
+            active
+              ? 'border border-cyan-300/70 bg-cyan-400/25 text-cyan-100 shadow-[0_0_0.6rem_rgba(34,211,238,0.3)]'
+              : unlocked
+                ? 'border border-transparent text-slate-300 hover:border-cyan-200/25 hover:text-white'
+                : 'cursor-not-allowed border border-transparent text-slate-500/75 opacity-65'
+          }`}
+          title={unlocked ? `${meta.code}: ${meta.title}` : `${meta.code}: ${meta.title} (Locked — charge Warp Gate to unlock)`}
+          aria-current={active ? 'step' : undefined}
+          aria-disabled={!unlocked}
+          on:click={() => dispatch('selectstage', { realmId })}
+        >
+          <span class="md:hidden">{unlocked ? '' : '🔒'}A{stageIdx + 1}</span>
+          <span class="hidden md:inline">{unlocked ? '' : '🔒 '}{meta.code}</span>
+        </button>
+      {/each}
+      </div>
       <div class="hidden max-w-xs rounded border border-cyan-100/15 bg-slate-950/78 px-2.5 py-1.5 font-mono text-[0.62rem] leading-snug text-slate-300 backdrop-blur md:block">
         <span class="font-bold text-amber-200">{currentMeta.code}: {currentMeta.title}</span>
         <span class="mt-0.5 block text-slate-300/90">{currentMeta.rule}</span>
       </div>
+    {/if}
 
-      <!-- In-Series Playable Story Level Prompt (nested inside top-left stack so it never overlaps A1..A5 pills!) -->
-      {#if perspective !== 'space-corridor' || lockedPlayableSpec}
-        <div
-          class={`flex max-w-full flex-wrap items-center gap-1 font-mono text-[0.52rem] font-black uppercase tracking-[0.08em] md:gap-1.5 md:text-[0.56rem] md:tracking-[0.1em] ${perspective !== 'space-corridor' ? 'md:ml-10 md:mt-11' : ''}`}
-          data-timeline-interactive
-          data-timeline-level-checkpoint
+    <div
+      class={`flex max-w-full flex-wrap items-center gap-1 font-mono text-[0.52rem] font-black uppercase tracking-[0.08em] md:gap-1.5 md:text-[0.56rem] md:tracking-[0.1em] ${perspective !== 'space-corridor' ? 'md:ml-10 md:mt-11' : ''}`}
+      data-timeline-interactive
+      data-timeline-level-checkpoint
+    >
+      {#if perspective !== 'space-corridor'}
+        <button
+          type="button"
+          class="rounded border border-cyan-200/80 bg-cyan-950/92 px-2 py-1 text-cyan-100 shadow-[0_0_0.9rem_rgba(34,211,238,0.35)] hover:bg-cyan-800/90 md:px-2.5"
+          title="Exit playable stage and return to space expedition (R)"
+          data-timeline-ascend-btn
+          on:click={() => dispatch('ascend')}
         >
-          {#if perspective !== 'space-corridor'}
-            <button
-              type="button"
-              class="rounded border border-cyan-200/80 bg-cyan-950/92 px-2 py-1 text-cyan-100 shadow-[0_0_0.9rem_rgba(34,211,238,0.35)] hover:bg-cyan-800/90 md:px-2.5"
-              title="Exit playable stage and return to space expedition (R)"
-              data-timeline-ascend-btn
-              on:click={() => dispatch('ascend')}
+          ▲ SPACE [R]
+        </button>
+      {:else}
+        {#if lockedPlayableSpec && !isMapMode}
+          <button
+            type="button"
+            class="max-w-full truncate rounded border border-amber-300/80 bg-amber-950/92 px-2 py-1 text-amber-100 shadow-[0_0_1rem_rgba(251,191,36,0.38)] hover:bg-amber-800/90 md:px-2.5"
+            title={lockedPlayableSpec.operationTitle}
+            data-timeline-enter-level-btn
+            on:click={() => dispatch('enterlevel')}
+          >
+            <span class="md:hidden">⚔ {lockedWorldCleared ? 'REPLAY LEVEL' : 'ENTER LEVEL'}</span>
+            <span class="hidden md:inline">⚔ {lockedWorldCleared ? `REPLAY LEVEL · ${lockedPlayableSpec.badge.replace('PLAYABLE LEVEL · ', '')} [F]` : `ENTER ${lockedPlayableSpec.badge} [E]`}</span>
+          </button>
+        {/if}
+        {#if hasLockedWorld && (lockedCanDeployBeacon || lockedHasBeacon)}
+          {#if lockedHasBeacon}
+            <span
+              class="rounded border border-yellow-300/70 bg-yellow-950/85 px-2 py-1 text-yellow-200"
+              data-timeline-beacon-status="lit"
             >
-              ▲ SPACE [R]
-            </button>
-            <span class="rounded border border-amber-300/35 bg-slate-950/84 px-1.5 py-1 text-amber-200 md:px-2">
-              SAUCE {quantumSauce}
+              ★ BEACON LIT
             </span>
-          {:else if lockedPlayableSpec}
+          {:else}
             <button
               type="button"
-              class="max-w-full truncate rounded border border-amber-300/80 bg-amber-950/92 px-2 py-1 text-amber-100 shadow-[0_0_1rem_rgba(251,191,36,0.38)] hover:bg-amber-800/90 md:px-2.5"
-              title={lockedPlayableSpec.operationTitle}
-              data-timeline-enter-level-btn
-              on:click={() => dispatch('enterlevel')}
+              class="rounded border border-emerald-300/75 bg-emerald-950/90 px-2 py-1 text-emerald-100 shadow-[0_0_0.9rem_rgba(16,185,129,0.3)] hover:bg-emerald-800/90"
+              title="Spend 10 Quantum Sauce to light a Clean-Plate Kitchen Beacon and push back Void Hunger (B)"
+              data-timeline-deploy-beacon
+              on:click={() => dispatch('deploybeacon')}
             >
-              <span class="md:hidden">⚔ {lockedWorldCleared ? 'REPLAY LEVEL' : 'ENTER LEVEL'}</span>
-              <span class="hidden md:inline">⚔ {lockedWorldCleared ? `REPLAY LEVEL · ${lockedPlayableSpec.badge.replace('PLAYABLE LEVEL · ', '')} [F]` : `ENTER ${lockedPlayableSpec.badge} [E]`}</span>
+              ★ LIGHT BEACON (-10 SAUCE) [B]
             </button>
           {/if}
-        </div>
+        {/if}
       {/if}
-    </nav>
-  {/if}
+      <span class="rounded border border-amber-300/35 bg-slate-950/84 px-1.5 py-1 text-amber-200 md:px-2" title="Quantum Sauce & Cosmic Menu Courses">
+        SAUCE {quantumSauce} · MENU {unlockedCoursesCount}/5{#if beaconCount > 0} · ★{beaconCount}{/if}
+      </span>
+    </div>
+  </nav>
 
   {#if statusToast}
     <div
@@ -241,18 +266,15 @@ function handleActionClick(event: MouseEvent) {
     </aside>
   {/if}
 
-  <!-- Mobile Portrait & Mobile Landscape Touch Controls (seated cleanly above the compact single-row dock) -->
   {#if !isMapMode}
     <div
-      class={`cockpit-touch-rig pointer-events-none absolute inset-x-0 z-[7] flex items-end justify-between px-2.5 md:hidden ${perspective === 'space-corridor' ? 'bottom-[3.65rem]' : 'bottom-3'}`}
-      style={`bottom: ${perspective === 'space-corridor' ? '3.65rem' : '0.85rem'}; top: auto;`}
+      class="cockpit-touch-rig pointer-events-none absolute inset-x-0 z-[7] flex items-end justify-between px-2 md:hidden"
       data-timeline-interactive
       data-timeline-cockpit-stick
     >
       <div
         bind:this={stickEl}
-        class="cockpit-stick-pad pointer-events-auto relative flex touch-none select-none items-center justify-center rounded-full border-2 border-cyan-300/50 bg-slate-950/72 shadow-[0_0_0.85rem_rgba(34,211,238,0.22)]"
-        style="width: 4.55rem; height: 4.55rem;"
+        class="cockpit-stick-pad pointer-events-auto relative flex h-16 w-16 touch-none select-none items-center justify-center rounded-full border-2 border-cyan-300/50 bg-slate-950/72 shadow-[0_0_0.85rem_rgba(34,211,238,0.22)]"
         role="application"
         aria-label="Spaceship drift stick"
         on:pointerdown={handleStickDown}
@@ -266,74 +288,47 @@ function handleActionClick(event: MouseEvent) {
           class="pointer-events-none absolute h-7 w-7 rounded-full border border-cyan-200 bg-cyan-400/35 shadow-[0_0_0.6rem_rgba(103,232,249,0.55)]"
           style={`transform: translate(${Math.round(stickX * 19)}px, ${Math.round(-stickY * 19)}px)`}
         ></div>
-        <span class="pointer-events-none absolute bottom-1 font-mono text-[0.46rem] font-bold uppercase tracking-widest text-cyan-200/80">
-          STEER
-        </span>
       </div>
 
-      <!-- Right: Read/Enter Locked World + Stage Action + Warp Boost -->
-      <div class="cockpit-touch-actions pointer-events-auto flex flex-col items-end gap-1 font-mono text-[0.52rem] font-black uppercase tracking-[0.09em]">
+      <div class="cockpit-touch-actions pointer-events-auto flex items-center gap-1">
         {#if perspective === 'space-corridor' && hasLockedWorld}
           <button
             type="button"
-            class={`h-8 w-20 touch-none select-none rounded border px-1.5 shadow transition ${
-              lockedPlayableSpec && !lockedWorldCleared
-                ? 'border-amber-300/80 bg-amber-950/90 text-amber-100 active:bg-amber-500/40'
-                : 'border-emerald-300/70 bg-emerald-950/88 text-emerald-100 active:bg-emerald-500/40'
-            }`}
+            aria-label={canPlay ? 'Play level' : 'Read transmission'}
             on:click|stopPropagation={() => dispatch('openstory')}
           >
-            {lockedPlayableSpec && !lockedWorldCleared ? '⚔ PLAY' : '📖 READ'}
+            <svg width="22" height="22" aria-hidden="true"><use href="/assets/sprites/timeline/helm-icons.svg#{canPlay ? 'play' : 'read'}" /></svg>
           </button>
         {/if}
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            class={`h-9 touch-none select-none rounded border px-2 transition ${
-              actionActive
-                ? 'border-cyan-200 bg-cyan-500/35 text-white'
-                : 'border-cyan-300/45 bg-slate-950/80 text-cyan-100'
-            }`}
-            style="min-width: 4.5rem;"
-            on:pointerdown|preventDefault|stopPropagation={() => setAction(true)}
-            on:pointerup|stopPropagation={() => setAction(false)}
-            on:pointercancel|stopPropagation={() => setAction(false)}
-            on:pointerleave|stopPropagation={() => setAction(false)}
-            on:click={handleActionClick}
-          >
-            {perspective === 'unsquadron-sky' ? '🔥 FIRE' : perspective !== 'space-corridor' ? '⚡ PULSE' : currentMeta.actionLabel}
-          </button>
-          <button
-            type="button"
-            class={`h-9 touch-none select-none rounded border px-1.5 transition ${
-              isBoosting
-                ? 'border-amber-300 bg-amber-400/40 text-amber-50'
-                : 'border-amber-300/45 bg-slate-950/80 text-amber-200'
-            }`}
-            style="min-width: 4.3rem;"
-            on:pointerdown|preventDefault|stopPropagation={() => dispatch('boost', { active: true })}
-            on:pointerup|stopPropagation={() => dispatch('boost', { active: false })}
-            on:pointercancel|stopPropagation={() => dispatch('boost', { active: false })}
-          >
-            ⚡ BOOST
-          </button>
-        </div>
+        <button
+          type="button"
+          aria-label={actionName}
+          aria-pressed={actionActive}
+          on:pointerdown|preventDefault|stopPropagation={() => setAction(true)}
+          on:pointerup|stopPropagation={() => setAction(false)}
+          on:pointercancel|stopPropagation={() => setAction(false)}
+          on:pointerleave|stopPropagation={() => setAction(false)}
+          on:click={handleActionClick}
+        >
+          <svg width="22" height="22" aria-hidden="true"><use href="/assets/sprites/timeline/helm-icons.svg#{touchAction}" /></svg>
+        </button>
+        <button
+          type="button"
+          aria-label="Hold to boost"
+          aria-pressed={isBoosting}
+          on:pointerdown|preventDefault|stopPropagation={() => dispatch('boost', { active: true })}
+          on:pointerup|stopPropagation={() => dispatch('boost', { active: false })}
+          on:pointercancel|stopPropagation={() => dispatch('boost', { active: false })}
+        >
+          <svg width="22" height="22" aria-hidden="true"><use href="/assets/sprites/timeline/helm-icons.svg#bolt" /></svg>
+        </button>
       </div>
     </div>
   {/if}
 {/if}
 
 <style>
-  @media (orientation: landscape) and (max-height: 540px) {
-    .cockpit-touch-rig {
-      display: flex !important;
-      bottom: 0.65rem !important;
-      padding-left: 0.65rem;
-      padding-right: 0.65rem;
-    }
-    .cockpit-stick-pad {
-      width: 3.9rem !important;
-      height: 3.9rem !important;
-    }
+  @media (orientation: landscape) and (max-height: 519px) and (max-width: 959px) {
+    .cockpit-touch-rig { display: flex; }
   }
 </style>

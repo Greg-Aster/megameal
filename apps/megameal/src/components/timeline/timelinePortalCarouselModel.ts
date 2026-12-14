@@ -82,8 +82,9 @@ export type TimelinePortalModel = {
 const mainTimelineEraOrder = [
   'ancient-epoch',
   'awakening-era',
-  'golden-age',
   'conflict-epoch',
+  'golden-age',
+  'preservation-era',
   'transcendent-age',
   'final-epoch',
 ]
@@ -190,8 +191,9 @@ export function getEraMarkerColor(eraKey: string) {
   const colors: Record<string, string> = {
     'ancient-epoch': '#67e8f9',
     'awakening-era': '#22d3ee',
-    'golden-age': '#facc15',
     'conflict-epoch': '#fb7185',
+    'golden-age': '#facc15',
+    'preservation-era': '#f59e0b',
     'transcendent-age': '#a78bfa',
     'final-epoch': '#e2e8f0',
     'singularity-conflict': '#f0abfc',

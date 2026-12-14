@@ -48,6 +48,7 @@ const dispatch = createEventDispatcher<{
 let actionPointerId: number | null = null
 let actionPointerDownAt = 0
 
+$: flightDock = !isBannerPresentation && !isMapMode
 $: currentStageMeta = STAGE_METADATA[currentRealmId]
 
 const actionButtonBase =
@@ -106,6 +107,7 @@ function handleActionClick(event: MouseEvent) {
 
 <div
   class="pointer-events-auto absolute bottom-4 left-1/2 z-[6] flex w-[min(46rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col gap-1.5 rounded-lg border border-cyan-100/20 bg-slate-950/76 px-2.5 py-1.5 text-slate-50 shadow-[0_0_1.4rem_rgba(8,145,178,0.24)] backdrop-blur-md md:gap-2 md:px-4 md:py-2.5"
+  class:timeline-helm={flightDock}
   style={timelineDockStyle}
   data-timeline-dock
   data-timeline-interactive
@@ -117,20 +119,22 @@ function handleActionClick(event: MouseEvent) {
       aria-live="polite"
       data-timeline-idle-hint
     >
-      💡 {idleHint}
+      {idleHint}
     </div>
   {/if}
-  <div class="hidden min-w-0 grid-cols-[minmax(9rem,1fr)_auto] items-center gap-2 text-left font-mono uppercase tracking-[0.12em] text-slate-50 md:grid md:gap-3 md:tracking-[0.14em]">
-    <div class="grid min-w-0 flex-1 gap-0.5">
-      <div class="truncate text-[0.68rem] font-extrabold text-cyan-200">
-        {isMapMode
-          ? activeEraSegment?.displayName ?? 'Unknown Era'
-          : `${currentStageMeta.code} · ${currentStageMeta.title}`}
+  <div class="hidden min-w-0 {flightDock ? '' : 'grid-cols-[minmax(9rem,1fr)_auto]'} items-center gap-2 text-left font-mono uppercase tracking-[0.12em] text-slate-50 md:grid md:gap-3 md:tracking-[0.14em]">
+    {#if !flightDock}
+      <div class="grid min-w-0 flex-1 gap-0.5">
+        <div class="truncate text-[0.68rem] font-extrabold text-cyan-200">
+          {isMapMode
+            ? activeEraSegment?.displayName ?? 'Unknown Era'
+            : `${currentStageMeta.code} · ${currentStageMeta.title}`}
+        </div>
+        <div class="truncate text-[0.66rem] font-bold text-slate-200/85">
+          {activeTimelineEvent?.title ?? 'No timeline record'}
+        </div>
       </div>
-      <div class="truncate text-[0.66rem] font-bold text-slate-200/85">
-        {activeTimelineEvent?.title ?? 'No timeline record'}
-      </div>
-    </div>
+    {/if}
 
     <div class="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
       <TimelineCameraPanControls
@@ -147,12 +151,18 @@ function handleActionClick(event: MouseEvent) {
         <button
           type="button"
           class={`${actionButtonBase} border-emerald-300/60 bg-emerald-950/75 text-emerald-100 hover:border-emerald-200 hover:bg-emerald-900/80`}
-          title="Decode locked world transmission (E)"
+          title="Read transmission (E)"
+          aria-label="Read transmission"
+          aria-keyshortcuts="E"
           data-timeline-interactive
           data-timeline-read-action
           on:click={() => dispatch('openstory')}
         >
-          DECODE [E]
+          {#if flightDock}
+            <svg width="20" height="20" aria-hidden="true"><use href="/assets/sprites/timeline/helm-icons.svg#read" /></svg>
+          {:else}
+            DECODE [E]
+          {/if}
         </button>
       {/if}
       {#if !isMapMode}
@@ -175,12 +185,17 @@ function handleActionClick(event: MouseEvent) {
           on:lostpointercapture={handleActionPointerUp}
           on:click={handleActionClick}
         >
-          {currentStageMeta.actionLabel}
+          {#if flightDock}
+            <svg width="20" height="20" aria-hidden="true"><use href="/assets/sprites/timeline/helm-icons.svg#scan" /></svg>
+          {:else}
+            {currentStageMeta.actionLabel}
+          {/if}
         </button>
       {/if}
-      <TimelineViewModeButton {viewMode} on:change={(event) => dispatch('viewmode', event.detail)} />
+      <TimelineViewModeButton {viewMode} compact={flightDock} on:change={(event) => dispatch('viewmode', event.detail)} />
       {#if !isMapMode}
         <TimelineMotionControls
+          compact={flightDock}
           {autopilotEnabled}
           {autopilotPhase}
           {isBoosting}
@@ -213,6 +228,7 @@ function handleActionClick(event: MouseEvent) {
     {#if !isMapMode}
       <div class="flex min-w-0 flex-1 justify-end">
         <TimelineMotionControls
+          compact={flightDock}
           {autopilotEnabled}
           {autopilotPhase}
           {isBoosting}

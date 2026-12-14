@@ -181,13 +181,13 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
   'primordial-seam': {
     id: 'primordial-seam',
     actNumber: 1,
-    name: 'Earth Signals',
-    subtitle: 'Origins & early analog broadcasts along the primordial horizon',
+    name: 'The First Rise',
+    subtitle: 'The dough rose before the stars.',
     sceneMode: 'fault-line',
     eraKey: 'ancient-epoch',
     branchId: 'trunk',
-    backdropSrc: '',
-    backdropOpacity: 0,
+    backdropSrc: '/assets/sprites/timeline/sky-primordial-seam.webp',
+    backdropOpacity: 0.92,
     atmosphereTint: 'rgba(0, 0, 0, 0)',
     baseCorruption: 0.08,
     physics: {
@@ -209,8 +209,8 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     sceneMode: 'sidescroller',
     eraKey: 'awakening-era',
     branchId: 'trunk',
-    backdropSrc: '/posts/timeline/awakening-era.png',
-    backdropOpacity: 0.68,
+    backdropSrc: '/assets/sprites/timeline/sky-orbital-graveyard.webp',
+    backdropOpacity: 0.92,
     atmosphereTint: 'rgba(56, 189, 248, 0.11)',
     baseCorruption: 0.18,
     physics: {
@@ -232,8 +232,8 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     sceneMode: 'fault-line',
     eraKey: 'singularity-conflict',
     branchId: 'singularity',
-    backdropSrc: '/posts/timeline/singularity-conflict.png',
-    backdropOpacity: 0.68,
+    backdropSrc: '/assets/sprites/timeline/sky-alpha-omega-rift.webp',
+    backdropOpacity: 0.92,
     atmosphereTint: 'rgba(217, 70, 239, 0.12)',
     baseCorruption: 0.42,
     physics: {
@@ -256,8 +256,8 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     sceneMode: 'sidescroller',
     eraKey: 'golden-age',
     branchId: 'corporate',
-    backdropSrc: '/posts/timeline/competing-singularities.png',
-    backdropOpacity: 0.66,
+    backdropSrc: '/assets/sprites/timeline/sky-neon-abyss.webp',
+    backdropOpacity: 0.92,
     atmosphereTint: 'rgba(250, 204, 21, 0.1)',
     baseCorruption: 0.28,
     physics: {
@@ -279,8 +279,8 @@ export const TIMELINE_REALMS: Record<TimelineRealmId, TimelineRealmSpec> = {
     sceneMode: 'fault-line',
     eraKey: 'final-epoch',
     branchId: 'singularity',
-    backdropSrc: '/posts/timeline/end-of-time.png',
-    backdropOpacity: 0.44,
+    backdropSrc: '/assets/sprites/timeline/sky-terminal-void.webp',
+    backdropOpacity: 0.92,
     atmosphereTint: 'rgba(45, 212, 191, 0.09)',
     baseCorruption: 0.68,
     physics: {
@@ -896,7 +896,7 @@ export function buildTimelineSpacetimeGraph(
   }
 
   const actShortLabel: Record<TimelineRealmId, string> = {
-    'primordial-seam': 'ACT I · EARTH SIGNALS',
+    'primordial-seam': `ACT I · ${TIMELINE_REALMS['primordial-seam'].name.toUpperCase()}`,
     'orbital-graveyard': 'ACT II · AWAKENING',
     'alpha-omega-rift': 'ACT III · QUARNIVOR & MIRANDA',
     'neon-abyss': 'ACT IV · ORION EMPIRE',

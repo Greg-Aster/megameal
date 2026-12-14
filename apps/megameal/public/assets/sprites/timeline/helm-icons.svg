@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="read" viewBox="0 0 16 16">
+    <path fill="#37baa0" d="M0 4h16v10H9v1H7v-1H0z"/>
+    <path fill="#e8ffdc" d="M1 2h4v1h2v10H5v-1H1zm14 0h-4v1H9v10h2v-1h4z"/>
+    <path fill="#489c89" d="M2 5h4v1H2zm0 3h3v1H2zm8-3h4v1h-4zm1 3h3v1h-3z"/>
+  </symbol>
+  <symbol id="scan" viewBox="0 0 16 16">
+    <circle cx="8" cy="8" r="6.5" stroke="#75e9ff" stroke-width="1.5" fill="none"/>
+    <path fill="#176378" d="M8 8V2h2v1h2v1z"/>
+    <path fill="#c9ffff" d="M7 7h2V6h1V5h1V4h1V3h1V2h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7z"/>
+    <path fill="#ffcf4e" d="M4 5h2v2H4zm5 5h2v2H9z"/>
+  </symbol>
+  <symbol id="map" viewBox="0 0 16 16">
+    <path fill="#ffdd87" d="M1 3h2V2h3v1h4V2h3V1h2v12h-2v1h-3v1H6v-1H3v1H1z"/>
+    <path fill="#c18448" d="M6 3h4v12H6z"/>
+    <path fill="#7a2d48" d="M2 10h2v2H2zm2-2h2v2H4zm3 0h2v2H7zm3-4h1v1h1V4h1v1h-1v1h1v1h-1V6h-1v1h-1V6h1V5h-1z"/>
+  </symbol>
+  <symbol id="route" viewBox="0 0 16 16">
+    <path stroke="#aeefff" stroke-width="2" fill="none" d="M3 12V4h5v8h5V4"/>
+    <path fill="#fff2bf" d="M1 10h4v4H1z"/>
+    <path fill="#ffab57" d="M12 1h2v1h2v3h-2v2h-2V5h-2V2h2z"/>
+  </symbol>
+  <symbol id="pause" viewBox="0 0 16 16"><path fill="#ffdf86" d="M3 2h4v12H3zm6 0h4v12H9z"/></symbol>
+  <symbol id="boost" viewBox="0 0 16 16">
+    <path fill="#ff8e4e" d="M1 2h3l5 6-5 6H1l5-6z"/>
+    <path fill="#ffe78b" d="M7 2h3l5 6-5 6H7l5-6z"/>
+  </symbol>
+  <symbol id="bolt" viewBox="0 0 16 16"><path fill="#ffcf58" d="M7 1h6L9 6h5L4 16l2-7H2z"/></symbol>
+  <symbol id="play" viewBox="0 0 16 16"><path fill="#ffe396" d="M3 1l12 7-12 7z"/></symbol>
+  <symbol id="pulse" viewBox="0 0 16 16"><path stroke="#8af4ff" stroke-width="2" fill="none" d="M0 9h4l2-6 4 10 2-6 1 2h3"/></symbol>
+  <symbol id="fire" viewBox="0 0 16 16">
+    <path fill="#ff7242" d="M7 0q5 2 4 7l2-2q5 10-5 10T4 4l1 4q4-4 2-8"/>
+    <path fill="#ffef8f" d="M8 7q6 7 0 8-5 0 0-8"/>
+  </symbol>
+  <symbol id="recenter" viewBox="0 0 16 16">
+    <circle cx="8" cy="8" r="5" stroke="#aff2ff" stroke-width="1.5" fill="none"/>
+    <path fill="#aff2ff" d="M7 0h2v4H7zm0 12h2v4H7zM0 7h4v2H0zm12 0h4v2h-4z"/>
+    <path fill="#ffc14f" d="M6.5 6.5h3v3h-3z"/>
+  </symbol>
+  <path id="arrow" fill="#bceeff" d="M2 7h7V3h1v1h1v1h1v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9V9H2z"/>
+  <symbol id="thrust-right" viewBox="0 0 16 16"><use href="#arrow"/></symbol>
+  <symbol id="thrust-up" viewBox="0 0 16 16"><use href="#arrow" transform="rotate(-90 8 8)"/></symbol>
+  <symbol id="thrust-down" viewBox="0 0 16 16"><use href="#arrow" transform="rotate(90 8 8)"/></symbol>
+  <symbol id="thrust-left" viewBox="0 0 16 16"><use href="#arrow" transform="rotate(180 8 8)"/></symbol>
+</svg>

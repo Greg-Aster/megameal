@@ -254,8 +254,8 @@
     }
 
     .timeline-mobile-readout--map-game {
-      top: max(0.55rem, calc(env(safe-area-inset-top) + 0.45rem));
-      left: 0.6rem;
+      top: calc(env(safe-area-inset-top) + 3rem);
+      left: max(1rem, 5vmin);
       width: calc(100% - 10.5rem);
       transform: none;
       text-align: left;

@@ -50,6 +50,11 @@ export type TimelineAnimatedSpriteId =
   | 'asteroid-magma'
   | 'asteroid-shard'
   | 'asteroid-sponge'
+  | 'primordial-goo'
+  | 'primordial-sauce'
+  | 'primordial-dough'
+  | 'primordial-soup'
+  | 'quantum-sauce'
   | 'player-ship'
   | 'player-ship-side'
   | 'player-ship-bank-up'
@@ -319,6 +324,36 @@ export const TIMELINE_ANIMATED_SPRITES: Record<
     frameSize: ANIMATED_FRAME_SIZE,
     fps: 3.6,
   },
+  'primordial-goo': {
+    src: '/assets/sprites/timeline/primordial-goo.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: 96,
+    fps: 4,
+  },
+  'primordial-sauce': {
+    src: '/assets/sprites/timeline/primordial-sauce.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: 96,
+    fps: 5,
+  },
+  'primordial-dough': {
+    src: '/assets/sprites/timeline/primordial-dough.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: 96,
+    fps: 2.5,
+  },
+  'primordial-soup': {
+    src: '/assets/sprites/timeline/primordial-soup.webp',
+    frames: ANIMATED_FRAME_COUNT,
+    frameSize: 128,
+    fps: 6,
+  },
+  'quantum-sauce': {
+    src: '/assets/sprites/timeline/quantum-sauce.webp',
+    frames: 1,
+    frameSize: 96,
+    fps: 1,
+  },
   'player-ship': {
     src: '/assets/sprites/timeline/player-ship.webp',
     frames: ANIMATED_FRAME_COUNT,
@@ -475,6 +510,12 @@ function hashSpriteSeed(input: string): number {
   return h >>> 0
 }
 
+// Act I records are echoes of the future. Their physical hosts predate technology.
+const primordialMatter: readonly TimelineAnimatedSpriteId[] = [
+  'primordial-goo', 'primordial-dough', 'asteroid-crystal', 'asteroid-comet',
+  'asteroid-sponge', 'singularity-vortex', 'singularity-binary',
+]
+
 export function resolveNodeAnimatedSpriteId(
   node: TimelineSpacetimeNode,
 ): TimelineAnimatedSpriteId {
@@ -482,6 +523,12 @@ export function resolveNodeAnimatedSpriteId(
     return 'redacted-monolith'
   }
   const slug = node.id.toLowerCase()
+  if (node.realmId === 'primordial-seam') {
+    if (slug === 'timeline') return 'singularity-quasar'
+    if (slug === 'explainer') return 'primordial-goo'
+    if (slug === 'crateclip-xl') return 'primordial-dough'
+    return primordialMatter[hashSpriteSeed(slug) % primordialMatter.length]
+  }
   if (
     slug.includes('corporate-empire') ||
     slug.includes('mega-meal-explained')
@@ -513,7 +560,7 @@ export function resolveNodeAnimatedSpriteId(
   ) {
     return 'singularity-binary'
   }
-  if (slug.includes('quantum-time-travel') || slug === 'timeline') {
+  if (slug.includes('quantum-time-travel')) {
     return 'singularity-quasar'
   }
   if (slug.includes('the-miranda-incident')) {
@@ -546,6 +593,12 @@ export function resolveNodeAnimatedSpriteId(
 export function resolveAmbientAnimatedSpriteId(
   ent: TimelineAmbientEntity,
 ): TimelineAnimatedSpriteId {
+  if (ent.realmId === 'primordial-seam') {
+    if (ent.kind === 'leviathan') return 'primordial-dough'
+    if (ent.kind === 'void-tentacle') return 'primordial-goo'
+    if (ent.kind === 'singularity' || ent.kind === 'black-hole') return 'singularity-horizon'
+    return primordialMatter[hashSpriteSeed(ent.id) % primordialMatter.length]
+  }
   const pool = BODY_TYPE_SPRITE_POOLS[ent.kind]
   return pool[hashSpriteSeed(ent.id) % pool.length]
 }
@@ -1257,6 +1310,12 @@ export function createTimelineChrBank(onSpriteLoad?: () => void) {
     return true
   }
 
+  function preloadSprites(ids: readonly TimelineAnimatedSpriteId[]) {
+    for (const id of ids) {
+      getAnimatedStrip(id)
+    }
+  }
+
   return {
     spriteSize,
     tileSize,
@@ -1266,5 +1325,6 @@ export function createTimelineChrBank(onSpriteLoad?: () => void) {
     decodeBody,
     decodeOrbit,
     drawAnimatedSprite,
+    preloadSprites,
   }
 }

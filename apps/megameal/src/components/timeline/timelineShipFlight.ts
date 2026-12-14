@@ -417,6 +417,26 @@ export function findNearestNodeInRealm(
   return { node: best, distance: Math.sqrt(bestDistSq) }
 }
 
+export function isShipNearTimelineNode(
+  ship: TimelineShipState,
+  graph: TimelineSpacetimeGraph,
+  index: number,
+): boolean {
+  if (index < 0 || index >= graph.nodes.length) return false
+  const node = graph.nodes[index]
+  if (!node || node.isRedacted || node.realmId !== ship.currentRealmId) return false
+  const dist = Math.hypot(
+    node.worldPos[0] - ship.pos[0],
+    node.worldPos[1] - ship.pos[1],
+    node.worldPos[2] - ship.pos[2],
+  )
+  const threshold =
+    ship.sceneMode === 'spiral-vortex'
+      ? 760
+      : Math.max(460, node.displayRadius * 2.1 + 210)
+  return dist <= threshold
+}
+
 export function stepDeepSpaceEnvironment(
   ship: TimelineShipState,
   graph: TimelineSpacetimeGraph,
@@ -464,7 +484,9 @@ export function stepDeepSpaceEnvironment(
     (maxHorror - ship.horrorProximity) * (1 - Math.exp(-delta * 2.5))
   if (ship.horrorProximity > 0.58 && ship.statusBannerTimer <= 0) {
     ship.cameraShake = Math.max(ship.cameraShake, 0.28)
-    ship.statusBanner = 'SOMETHING VAST STIRS IN THE VOID'
+    ship.statusBanner = ship.currentRealmId === 'primordial-seam'
+      ? 'THE DOUGH IS STILL RISING'
+      : 'SOMETHING VAST STIRS IN THE VOID'
     ship.statusBannerTimer = 2.6
   }
 
@@ -867,46 +889,29 @@ export function stepTimelineShipFlight(options: {
         ship.vel[2] *= Math.exp(-delta * 1.3)
       }
     } else {
-      // Per-level physics profile — every era & alternate timeline feels distinct to fly!
+      // Continuous thrust flight: hold constant full flight speed with zero drag until controls are released!
       const physics = realm.physics
       const invSign = invertControls ? -1 : 1
       const rawX = control.steerX * invSign
       const rawY = control.steerY * invSign
+      const maxV =
+        (control.boosting ? physics.boostSpeed : physics.maxSpeed) *
+        speedPowerMult
+      const hasSteerInput = Math.abs(rawX) > 0.01 || Math.abs(rawY) > 0.01
 
-      if (physics.newtonian) {
-        // Stage III: True low-drag Newtonian vacuum — weak ion thrusters + Brown-Dwarf slingshots!
-        const thrust = control.boosting ? physics.accel * 2.2 : physics.accel
-        ship.vel[0] = clamp(
-          ship.vel[0] + rawX * thrust * delta,
-          -physics.maxSpeed,
-          physics.maxSpeed,
-        )
-        ship.vel[1] = clamp(
-          ship.vel[1] + rawY * thrust * delta,
-          -physics.maxSpeed,
-          physics.maxSpeed,
-        )
-        const tinyDrag = Math.exp(-delta * physics.drag)
-        ship.vel[0] *= tinyDrag
-        ship.vel[1] *= tinyDrag
+      if (hasSteerInput) {
+        const mag = Math.hypot(rawX, rawY) || 1
+        const tx = (rawX / mag) * maxV
+        const ty = (rawY / mag) * maxV
+        const lockRate = 1 - Math.exp(-delta * 20)
+        ship.vel[0] += (tx - ship.vel[0]) * lockRate
+        ship.vel[1] += (ty - ship.vel[1]) * lockRate
       } else {
-        const maxV =
-          (control.boosting ? physics.boostSpeed : physics.maxSpeed) *
-          speedPowerMult
-        const accel = 1 - Math.exp(-delta * physics.accel)
-        if (Math.abs(rawX) > 0.01 || Math.abs(rawY) > 0.01) {
-          const mag = Math.max(1, Math.hypot(rawX, rawY))
-          const tx = (rawX / mag) * maxV
-          const ty = (rawY / mag) * maxV
-          ship.vel[0] += (tx - ship.vel[0]) * accel
-          ship.vel[1] += (ty - ship.vel[1]) * accel
-        } else {
-          const glide = Math.exp(-delta * physics.drag)
-          ship.vel[0] *= glide
-          ship.vel[1] *= glide
-        }
+        const stopRate = Math.exp(-delta * (physics.newtonian ? physics.drag : Math.max(physics.drag, 6.5)))
+        ship.vel[0] *= stopRate
+        ship.vel[1] *= stopRate
 
-        // Stage IV-B: Opposing Alpha (+X) and Omega (-X) temporal shear currents across the seam!
+        // Ambient temporal shear drift only applies when helm controls are released
         if (physics.shearCurrentX) {
           const shearDir = ship.pos[1] >= 0 ? 1 : -1
           const shearStrength =

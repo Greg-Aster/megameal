@@ -28,7 +28,7 @@ const TILE_BYTES = 32
 const VRAM_BYTES = COLS * ROWS * TILE_BYTES
 
 let loaderCanvas: HTMLCanvasElement | null = null
-let dialogEl: HTMLDivElement | null = null
+let readerEl: HTMLDivElement | null = null
 let loading = false
 let progress = 0
 let statusLine = 'INITIALIZING CHR DECODER...'
@@ -187,7 +187,7 @@ async function beginDecode(target: TimelinePortalEvent) {
   packet = decoded
   dispatch('decoded', { slug: target.slug })
   await tick()
-  dialogEl?.focus()
+  readerEl?.focus({ preventScroll: true })
 }
 
 $: if (activeEvent) {
@@ -216,16 +216,13 @@ onDestroy(() => {
     data-timeline-story-window
     on:click|self={() => dispatch('close')}
   >
-    <div
-      bind:this={dialogEl}
-      tabindex="-1"
-      class="timeline-story-terminal"
-    >
+    <div class="timeline-story-terminal">
       <header class="timeline-story-terminal__header">
         <div class="timeline-story-terminal__meta">
           <span class="timeline-story-terminal__badge">
             {formatTimelineYear(activeEvent.year)}
           </span>
+          <span aria-hidden="true">✦</span>
           <span class="timeline-story-terminal__era">
             {(activeScreen?.eraKey || activeEvent.era || 'archive').replaceAll('-', ' ')}
           </span>
@@ -237,14 +234,14 @@ onDestroy(() => {
           data-timeline-story-close
           on:click={() => dispatch('close')}
         >
-          ✕ ESC
+          <span aria-hidden="true">✕</span> ESC
         </button>
       </header>
 
       {#if loading}
         <div class="timeline-story-loader" role="status" aria-live="polite" data-timeline-chr-loader>
           <div class="timeline-story-loader__kicker">
-            4-BITPLANE CHR TELEMETRY DECODER // SECTOR {Math.min(16, Math.max(1, Math.ceil(progress * 16)))}/16
+            DECODING SIGNAL · {Math.min(16, Math.max(1, Math.ceil(progress * 16)))}/16
           </div>
           <h2 class="timeline-story-loader__title">{activeEvent.title}</h2>
           <canvas
@@ -260,14 +257,19 @@ onDestroy(() => {
           </div>
         </div>
       {:else if packet}
-        <div class="timeline-story-terminal__scroll">
+        <div
+          class="timeline-story-terminal__scroll"
+          bind:this={readerEl}
+          role="region"
+          aria-label={packet.title}
+          tabindex="0"
+        >
+          <h2 class="timeline-story-terminal__title">{packet.title}</h2>
           {#if activeScreen?.stillSrc && !packet.videoEmbedSrc && !packet.nativeVideoSrc}
             <div class="timeline-story-terminal__hero">
               <img src={activeScreen.stillSrc} alt="" loading="eager" decoding="async" />
             </div>
           {/if}
-
-          <h2 class="timeline-story-terminal__title">{packet.title}</h2>
 
           {#if packet.videoEmbedSrc}
             <div class="timeline-story-terminal__video">
@@ -294,10 +296,10 @@ onDestroy(() => {
         <footer class="timeline-story-terminal__footer">
           <button
             type="button"
-            class="nes-action-btn nes-action-btn--gold"
+            class="timeline-story-terminal__return"
             on:click={() => dispatch('close')}
           >
-            ◄ BACK TO SHIP [ESC]
+            ◄ Back to ship
           </button>
           {#if packet.standaloneHref}
             <a
@@ -306,7 +308,7 @@ onDestroy(() => {
               rel="noopener noreferrer"
               class="timeline-story-terminal__ext"
             >
-              Open standalone page ↗
+              Full page ↗
             </a>
           {/if}
         </footer>
