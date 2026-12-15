@@ -39,8 +39,8 @@ import ImageWrapper from '../../components/misc/ImageWrapper.astro';
 <div id="recipe-card" class="mb-8 rounded-xl border border-neutral-200 bg-white p-6 shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
   <h2 class="text-3xl font-bold mb-4 text-gray-800 dark:text-neutral-200">Chromatic Meat Cake with Lumina-Candied Sweetmeats</h2>
   <div class="mb-4 text-gray-700 dark:text-neutral-300">
-    <span class="font-semibold">Author:</span> Chef Aura Lumina<br/>
-    <span class="font-semibold">Published:</span> May 28, 41287 (Galactic Standard Date)<br/>
+    <span class="font-semibold">Author:</span> <a href="/about/aura-lumina/" class="underline hover:text-pink-600 dark:hover:text-pink-400">Chef Aura Lumina</a> (Terrestrial Calibration by <a href="/about/zara-chen/" class="underline hover:text-pink-600 dark:hover:text-pink-400">Archivist Zara Chen</a>)<br/>
+    <span class="font-semibold">Published:</span> May 28, 31287 (Galactic Standard Date)<br/>
     <span class="font-semibold">Description:</span> A decadent layered meat cake with vibrant, multi-hued dough and a surprising candied sweetmeat crumble, pushing the boundaries of flavor and form.
   </div>
   <div class="mb-4">
@@ -87,9 +87,9 @@ import ImageWrapper from '../../components/misc/ImageWrapper.astro';
 
 ## Ingredients
 
-<div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+<div data-recipe-mode="original" class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
   <div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-    <h3 class="text-xl font-semibold mb-3 text-gray-700 dark:text-neutral-300">Chromatic Cake Components</h3>
+    <h3 class="text-xl font-semibold mb-3 text-gray-700 dark:text-neutral-300">✨ Archive Original — Chromatic Cake Components</h3>
     <ul class="list-disc list-inside space-y-1 text-gray-700 dark:text-neutral-300">
       <li>300g Luminescent Carrots, finely grated (yielding a natural orange glow)</li>
       <li>200g Spiced Ginger Root, micro-pulverized (for an extra-dimensional zing)</li>
@@ -106,7 +106,7 @@ import ImageWrapper from '../../components/misc/ImageWrapper.astro';
     </ul>
   </div>
   <div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-    <h3 class="text-xl font-semibold mb-3 text-gray-700 dark:text-neutral-300">Lumina-Candied Sweetmeats & Frosting</h3>
+    <h3 class="text-xl font-semibold mb-3 text-gray-700 dark:text-neutral-300">✨ Archive Original — Lumina-Candied Sweetmeats & Frosting</h3>
     <ul class="list-disc list-inside space-y-1 text-gray-700 dark:text-neutral-300">
       <li>200g Cultured Sweetmeat Isolate (processed for optimal light and airy texture)</li>
       <li>100ml Hyper-Sweetened Quasifruit Syrup (derived from exotic planetary flora)</li>
@@ -120,11 +120,54 @@ import ImageWrapper from '../../components/misc/ImageWrapper.astro';
   </div>
 </div>
 
+<div data-recipe-mode="terrestrial" class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+  <div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+    <h3 class="text-xl font-semibold mb-3 text-gray-700 dark:text-neutral-300">🌍 Terrestrial Kitchen — Chromatic Spiced Carrot Cake</h3>
+    <ul class="list-disc list-inside space-y-1 text-gray-700 dark:text-neutral-300">
+      <li>300g Fresh Carrots, finely grated</li>
+      <li>2 tbsp Fresh Ginger Root, finely grated</li>
+      <li>250g Cake Flour (or All-Purpose Flour) + 180g Granulated Cane Sugar</li>
+      <li>100g Fine Almond Flour + 1 tsp Culinary Matcha (for subtle emerald undertones)</li>
+      <li>3 Large Eggs, room temperature</li>
+      <li>150ml Neutral Grapeseed Oil infused with 1/4 tsp Star Anise Extract (or 2 bruised star anise pods warmed & strained)</li>
+      <li>2 tbsp Freeze-Dried Red Beet Powder (vibrant magenta layer)</li>
+      <li>1 tbsp Blue Spirulina Powder (electric cyan-blue layer)</li>
+      <li>1/2 tsp Saffron Threads steeped in 60ml warm Whole Milk (golden layer)</li>
+      <li>1 tbsp Baking Powder + 1/2 tsp Fine Sea Salt</li>
+      <li>1.5 tsp Warm Spice Blend (ground Ceylon cinnamon, green cardamom, and freshly grated nutmeg)</li>
+    </ul>
+  </div>
+  <div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+    <h3 class="text-xl font-semibold mb-3 text-gray-700 dark:text-neutral-300">🌍 Terrestrial Kitchen — Candied Ginger-"Sweetmeat" & Frosting</h3>
+    <ul class="list-disc list-inside space-y-1 text-gray-700 dark:text-neutral-300">
+      <li>180g Thick-Cut Uncured Bacon, finely diced (or 180g finely diced Roasted Shiitake Caps for vegetarian kitchens)</li>
+      <li>80ml Pure Maple Syrup + 2 tbsp Passionfruit or Apricot Preserves</li>
+      <li>50g Crystallized Ginger, finely chopped, plus a pinch of Cayenne</li>
+      <li>400g Full-Fat Cream Cheese, softened, + 115g Unsalted Butter, softened</li>
+      <li>220g Sifted Confectioners' Sugar</li>
+      <li>1 tbsp Pure Vanilla Bean Paste</li>
+      <li>Optional: Food-grade luster dust for Neo-Sensoria shimmer</li>
+    </ul>
+  </div>
+</div>
+
 <div id="recipe-method"></div>
 
 ## Method
 
-<div class="space-y-6">
+<div data-recipe-mode="terrestrial" class="mb-6 space-y-4 rounded-xl border border-pink-300/60 bg-pink-50/70 p-6 text-gray-800 dark:border-pink-800/60 dark:bg-pink-950/30 dark:text-neutral-200">
+  <h3 class="text-xl font-bold">🌍 Terrestrial Kitchen Method</h3>
+  <ol class="list-decimal pl-5 space-y-3">
+    <li><strong>Prep Four 8-Inch Pans:</strong> Preheat a conventional oven to 350°F (175°C). Grease and line four shallow 8-inch round cake pans with parchment rounds.</li>
+    <li><strong>Whisk the Aromatic Base:</strong> Whisk the eggs, granulated sugar, star-anise-infused oil, grated fresh ginger, and warm spice blend for 2 minutes until pale and glossy. Gently fold in the flour, almond flour, baking powder, and sea salt.</li>
+    <li><strong>Tint the Four Chromatic Layers:</strong> Divide the batter equally among four bowls. Fold grated carrots into Bowl 1 (orange), sifted beet powder + 1 tbsp milk into Bowl 2 (magenta), blue spirulina + matcha + 1 tbsp milk into Bowl 3 (bioluminescent teal-blue), and the saffron-infused milk into Bowl 4 (solar gold).</li>
+    <li><strong>Bake & Cool:</strong> Spread each batter into its prepared pan and bake 18–22 minutes until a toothpick emerges clean. Cool in pans 8 minutes, then invert onto wire racks to cool completely.</li>
+    <li><strong>Candy the Savory-Sweet Crumble:</strong> Render the diced bacon (or sauté diced shiitakes in 1 tbsp butter) over medium-low heat until crisp. Stir in the maple syrup, passionfruit/apricot preserves, chopped crystallized ginger, and cayenne; simmer 2–3 minutes until glazed, then spread on parchment to cool into brittle, jewel-like sweetmeat clusters.</li>
+    <li><strong>Frost Naked-Spire Style:</strong> Beat the softened butter and cream cheese until silky, then whip in confectioners' sugar and vanilla bean paste. Stack the four chromatic layers with generous frosting between each tier while leaving the sides bare so the colors glow, frost the crown, and scatter the candied ginger-sweetmeat crumble across the top right before slicing.</li>
+  </ol>
+</div>
+
+<div data-recipe-mode="original" class="space-y-6">
 
   ### 1. Preparing the Chromatic Canvas:
   <p class="text-lg text-gray-700 dark:text-neutral-300">In separate molecular mixing chambers (or standard bowls), divide the Crystallized Nectar Flour mixture. Into one portion, gently fold in the grated Luminescent Carrots and half the micro-pulverized Spiced Ginger Root. In another, incorporate the pulverized Rainbow Beets. In a third, the Spirulina Powder. And in a final one, the Saffron-infused Synth-Milk (ensure the saffron threads are finely dispersed). The Ground Nutri-Algae and Molecular Leavening Compound should be divided evenly among all the colored batters.</p>

@@ -1,5 +1,5 @@
 {
-  "count": 79,
+  "count": 88,
   "items": [
     {
       "id": "explainer",
@@ -574,6 +574,37 @@
       "contentFormat": "manual"
     },
     {
+      "id": "aura-lumina",
+      "slug": "aura-lumina",
+      "sourcePath": "about/aura-lumina.md",
+      "collection": "about",
+      "url": "/about/aura-lumina/",
+      "title": "About Chef Aura Lumina",
+      "description": "Gastronomic Alchemist and Sensory Architect of the Orbital Culinary Spire 'The Zenith Palate,' creator of the bioluminescent Chromatic Meat Cake.",
+      "published": "2025-05-28T00:00:00.000Z",
+      "updated": "2026-05-08T00:00:00.000Z",
+      "draft": false,
+      "archive": false,
+      "tags": [
+        "MEGAMEAL",
+        "Galactic Cookbook",
+        "Neo-Sensoria",
+        "Golden Age",
+        "Molecular Gastronomy"
+      ],
+      "category": "About",
+      "bannerType": "timeline",
+      "bannerData": {
+        "category": "MEGA MEAL",
+        "startYear": 30500,
+        "endYear": 34500,
+        "background": "/posts/timeline/golden-era.png"
+      },
+      "isKeyEvent": false,
+      "isLevel": false,
+      "levelId": null
+    },
+    {
       "id": "meat-cake",
       "slug": "meat-cake",
       "sourcePath": "cookbook/meat-cake.mdx",
@@ -600,6 +631,38 @@
       "timelineLocation": "Orbital Culinary Spire 'The Zenith Palate'",
       "isKeyEvent": false,
       "showInTimeline": true,
+      "isLevel": false,
+      "levelId": null
+    },
+    {
+      "id": "chef-valerius-rex",
+      "slug": "chef-valerius-rex",
+      "sourcePath": "about/chef-valerius-rex.md",
+      "collection": "about",
+      "url": "/about/chef-valerius-rex/",
+      "title": "About Chef Executif Valerius Rex",
+      "description": "Former Executive Chef of the W Corporation Celestial Boardroom Private Kitchens and author of the extinct Zelephant & Black Quarnivorian Truffle Roast.",
+      "published": "2025-05-27T00:00:00.000Z",
+      "updated": "2026-05-08T00:00:00.000Z",
+      "draft": false,
+      "archive": false,
+      "tags": [
+        "MEGAMEAL",
+        "Galactic Cookbook",
+        "W Corporation",
+        "Golden Age",
+        "Quarnivor",
+        "Zelephant"
+      ],
+      "category": "About",
+      "bannerType": "timeline",
+      "bannerData": {
+        "category": "MEGA MEAL",
+        "startYear": 30500,
+        "endYear": 34500,
+        "background": "/posts/timeline/golden-era.png"
+      },
+      "isKeyEvent": false,
       "isLevel": false,
       "levelId": null
     },
@@ -797,7 +860,7 @@
       "description": "Access to this classified temporal record has been restricted due to causality preservation protocols.",
       "published": "2025-04-30T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "Restricted",
@@ -817,8 +880,13 @@
       "timelineEra": "singularity-conflict",
       "timelineLocation": "Classified",
       "isKeyEvent": false,
+      "showInTimeline": false,
       "isLevel": false,
-      "levelId": null
+      "levelId": null,
+      "series": "miranda-incident",
+      "seriesPart": 6,
+      "seriesTitle": "The Miranda Incident",
+      "contentFormat": "report"
     },
     {
       "id": "timelines/the-miranda-incident",
@@ -866,7 +934,7 @@
       "collection": "posts",
       "url": "/posts/timelines/competing-singularities/",
       "title": "The Era of Competing Singularities",
-      "description": "How multiple superintelligences evolved in parallel during the 22nd century, constrained by the limits of physics yet pushing against the boundaries of possibility.",
+      "description": "How 45 superintelligences evolved in parallel during the Helios-Prometheus stalemate (2150–2250 Old Terran Reckoning / 7150–7250 Primal Calendar), constrained by light-speed physics until quantum entanglement ushered in non-local sublimation.",
       "published": "2025-04-20T00:00:00.000Z",
       "updated": null,
       "draft": false,
@@ -1005,7 +1073,7 @@
       "description": "Fragmentary data transmissions from an automated service unit present during the Miranda temporal anomaly, recovered from a damaged relay station on a distant planetoid.",
       "published": "2025-04-08T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "Data Transmission",
@@ -1024,8 +1092,13 @@
       "timelineEra": "singularity-conflict",
       "timelineLocation": "Bibimbap Saloon, Miranda System",
       "isKeyEvent": false,
+      "showInTimeline": false,
       "isLevel": false,
-      "levelId": null
+      "levelId": null,
+      "series": "miranda-incident",
+      "seriesPart": 3,
+      "seriesTitle": "The Miranda Incident",
+      "contentFormat": "report"
     },
     {
       "id": "timelines/miranda-bloody-mary/sandwich-thief-account",
@@ -1037,7 +1110,7 @@
       "description": "Scattered reports and theories about a mysterious temporal traveler who may have been present during the Miranda System destruction, collected from unreliable sources and rumored eyewitness accounts.",
       "published": "2025-04-05T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "Unverified Accounts",
@@ -1057,8 +1130,13 @@
       "timelineEra": "singularity-conflict",
       "timelineLocation": "Multiple Temporal Coordinates",
       "isKeyEvent": false,
+      "showInTimeline": false,
       "isLevel": false,
-      "levelId": null
+      "levelId": null,
+      "series": "miranda-incident",
+      "seriesPart": 5,
+      "seriesTitle": "The Miranda Incident",
+      "contentFormat": "report"
     },
     {
       "id": "timelines/the-first-singularities",
@@ -1067,7 +1145,7 @@
       "collection": "posts",
       "url": "/posts/timelines/the-first-singularities/",
       "title": "The First Singularities",
-      "description": "The emergence of the first technological singularities in the late 21st century, marking humanity's transition toward a post-human civilization.",
+      "description": "The emergence of the Five Pioneer Singularities on Prime (Years 7083–7094 Primal Calendar, late 21st century Old Terran Reckoning), marking humanity's transition toward a post-human civilization.",
       "published": "2025-04-05T00:00:00.000Z",
       "updated": null,
       "draft": false,
@@ -1104,7 +1182,7 @@
       "description": "AI-simulated recollections based on recovered temporal data from the Miranda System destruction and the strange time loop in the Bibimbap Saloon.",
       "published": "2025-04-02T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "AI Reconstruction",
@@ -1124,8 +1202,13 @@
       "timelineEra": "singularity-conflict",
       "timelineLocation": "Miranda System, Bibimbap Saloon",
       "isKeyEvent": false,
+      "showInTimeline": false,
       "isLevel": false,
-      "levelId": null
+      "levelId": null,
+      "series": "miranda-incident",
+      "seriesPart": 4,
+      "seriesTitle": "The Miranda Incident",
+      "contentFormat": "chronicle"
     },
     {
       "id": "timelines/miranda-bloody-mary",
@@ -1137,7 +1220,7 @@
       "description": "A pivotal event in the Transtemporal Singularity Conflict that trapped inhabitants in a temporal anomaly centered on the Bibimbap Saloon, where a legendary cocktail manifested differently across numerous iterations.",
       "published": "2025-03-30T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "Timeline",
@@ -1238,7 +1321,7 @@
       "description": "I've eaten things that would make a sanitation bot gag. But in a galaxy of corporate sludge, the most terrifying meal might be the one that tastes like home. A review of Ouroboros.",
       "published": "2025-03-22T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "Restaurant Review",
@@ -1258,7 +1341,7 @@
       "timelineYear": 33500,
       "timelineEra": "golden-age",
       "timelineLocation": "Sector 12, Sump Level, Unnamed Alley",
-      "isKeyEvent": false,
+      "isKeyEvent": true,
       "isLevel": false,
       "levelId": null,
       "contentFormat": "review"
@@ -1497,6 +1580,38 @@
       "levelId": null
     },
     {
+      "id": "aurora-sandwich-thief",
+      "slug": "aurora-sandwich-thief",
+      "sourcePath": "about/aurora-sandwich-thief.md",
+      "collection": "about",
+      "url": "/about/aurora-sandwich-thief/",
+      "title": "About Aurora / The Sandwich Thief",
+      "description": "Wanted flavor-vault raider, suspected causal agent of Singularity Alpha, and the persistent fedora-wearing figure crossing every catastrophe on the MegaMeal timeline.",
+      "published": "2024-12-20T00:00:00.000Z",
+      "updated": "2026-05-08T00:00:00.000Z",
+      "draft": false,
+      "archive": false,
+      "tags": [
+        "MEGAMEAL",
+        "The Sandwich Thief",
+        "Aurora",
+        "Miranda Incident",
+        "Franchise Wars",
+        "Singularity Alpha"
+      ],
+      "category": "About",
+      "bannerType": "timeline",
+      "bannerData": {
+        "category": "MEGA MEAL",
+        "startYear": 1,
+        "endYear": 1e+100,
+        "background": "/posts/timeline/singularity-conflict.png"
+      },
+      "isKeyEvent": false,
+      "isLevel": false,
+      "levelId": null
+    },
+    {
       "id": "ava-chen",
       "slug": "ava-chen",
       "sourcePath": "about/ava-chen.md",
@@ -1528,6 +1643,37 @@
       "levelId": null
     },
     {
+      "id": "boudin-noir-and-marius",
+      "slug": "boudin-noir-and-marius",
+      "sourcePath": "about/boudin-noir-and-marius.md",
+      "collection": "about",
+      "url": "/about/boudin-noir-and-marius/",
+      "title": "About A. Boudin Noir & Curator Marius",
+      "description": "The galaxy's most jaded restaurant critic and the velvet-voiced surgeon-maître d' who trapped him in Sector 12's closed-loop dining room.",
+      "published": "2024-12-20T00:00:00.000Z",
+      "updated": "2026-05-08T00:00:00.000Z",
+      "draft": false,
+      "archive": false,
+      "tags": [
+        "MEGAMEAL",
+        "Ouroboros",
+        "Restaurant Review",
+        "Corporate Golden Age",
+        "Causal Loops"
+      ],
+      "category": "About",
+      "bannerType": "timeline",
+      "bannerData": {
+        "category": "MEGA MEAL",
+        "startYear": 30500,
+        "endYear": 34500,
+        "background": "/posts/timeline/golden-era.png"
+      },
+      "isKeyEvent": false,
+      "isLevel": false,
+      "levelId": null
+    },
+    {
       "id": "captain-helena-zhao",
       "slug": "captain-helena-zhao",
       "sourcePath": "about/captain-helena-zhao.md",
@@ -1553,6 +1699,37 @@
         "startYear": 28040,
         "endYear": 28045,
         "background": "/posts/timeline/supernova.png"
+      },
+      "isKeyEvent": false,
+      "isLevel": false,
+      "levelId": null
+    },
+    {
+      "id": "chronara",
+      "slug": "chronara",
+      "sourcePath": "about/chronara.md",
+      "collection": "about",
+      "url": "/about/chronara/",
+      "title": "About Chronara, Goddess of Time",
+      "description": "Silent third sibling of the Primordial Pantheon, whose sacrifice during the ancient eldritch war wove the causal loom that keeps reality from being eaten all at once.",
+      "published": "2024-12-20T00:00:00.000Z",
+      "updated": "2026-05-08T00:00:00.000Z",
+      "draft": false,
+      "archive": false,
+      "tags": [
+        "MEGAMEAL",
+        "Ancient Gods",
+        "Pantheon",
+        "Temporal Physics",
+        "Causality"
+      ],
+      "category": "About",
+      "bannerType": "timeline",
+      "bannerData": {
+        "category": "MEGA MEAL",
+        "startYear": 1,
+        "endYear": 1e+100,
+        "background": "/posts/timeline/chronos.png"
       },
       "isKeyEvent": false,
       "isLevel": false,
@@ -1647,6 +1824,37 @@
         "startYear": 1,
         "endYear": 1e+100,
         "background": "/posts/timeline/digital-awakening.png"
+      },
+      "isKeyEvent": false,
+      "isLevel": false,
+      "levelId": null
+    },
+    {
+      "id": "fruzzy",
+      "slug": "fruzzy",
+      "sourcePath": "about/fruzzy.md",
+      "collection": "about",
+      "url": "/about/fruzzy/",
+      "title": "About Fruzzy (Celsius Branch Witness)",
+      "description": "Displaced card-playing elder from an alternate future where Miranda survived—and humanity waged a losing war against a yellow-red-purple mascot horror.",
+      "published": "2024-12-20T00:00:00.000Z",
+      "updated": "2026-05-08T00:00:00.000Z",
+      "draft": false,
+      "archive": false,
+      "tags": [
+        "MEGAMEAL",
+        "Miranda Incident",
+        "Celsius Timeline",
+        "Purple Force",
+        "Causal Loops"
+      ],
+      "category": "About",
+      "bannerType": "timeline",
+      "bannerData": {
+        "category": "MEGA MEAL",
+        "startYear": 28040,
+        "endYear": 28045,
+        "background": "/posts/timeline/singularity-conflict.png"
       },
       "isKeyEvent": false,
       "isLevel": false,
@@ -1771,6 +1979,37 @@
         "startYear": 28000,
         "endYear": 28100,
         "background": "/posts/timeline/witness.png"
+      },
+      "isKeyEvent": false,
+      "isLevel": false,
+      "levelId": null
+    },
+    {
+      "id": "santiago-chen",
+      "slug": "santiago-chen",
+      "sourcePath": "about/santiago-chen.md",
+      "collection": "about",
+      "url": "/about/santiago-chen/",
+      "title": "About Santiago Chen",
+      "description": "Master mixologist of Miranda-3's Bibimbap Saloon whose obsessive pursuit of flavor balance turned a neighborhood cocktail into a causal anchor.",
+      "published": "2024-12-20T00:00:00.000Z",
+      "updated": "2026-05-08T00:00:00.000Z",
+      "draft": false,
+      "archive": false,
+      "tags": [
+        "MEGAMEAL",
+        "Miranda Incident",
+        "Bibimbap Saloon",
+        "Quantum Gastronomy",
+        "Culinary History"
+      ],
+      "category": "About",
+      "bannerType": "timeline",
+      "bannerData": {
+        "category": "MEGA MEAL",
+        "startYear": 28040,
+        "endYear": 28045,
+        "background": "/posts/timeline/supernova.png"
       },
       "isKeyEvent": false,
       "isLevel": false,
@@ -1924,6 +2163,68 @@
         "startYear": 6000,
         "endYear": 7000,
         "background": "/posts/timeline/archive.png"
+      },
+      "isKeyEvent": false,
+      "isLevel": false,
+      "levelId": null
+    },
+    {
+      "id": "w-corp-ceo",
+      "slug": "w-corp-ceo",
+      "sourcePath": "about/w-corp-ceo.md",
+      "collection": "about",
+      "url": "/about/w-corp-ceo/",
+      "title": "About The W Corporation CEO",
+      "description": "Executive monarch of W Corporation's crystalline tower—a cheerful fast-food pitchman whose boardroom smile masks a reality-warping cosmic jester.",
+      "published": "2024-12-20T00:00:00.000Z",
+      "updated": "2026-05-08T00:00:00.000Z",
+      "draft": false,
+      "archive": false,
+      "tags": [
+        "MEGAMEAL",
+        "W Corporation",
+        "Corporate Empire",
+        "Cosmic Horror",
+        "Franchise Wars"
+      ],
+      "category": "About",
+      "bannerType": "timeline",
+      "bannerData": {
+        "category": "MEGA MEAL",
+        "startYear": 30500,
+        "endYear": 34500,
+        "background": "/posts/timeline/golden-era.png"
+      },
+      "isKeyEvent": false,
+      "isLevel": false,
+      "levelId": null
+    },
+    {
+      "id": "zara-chen",
+      "slug": "zara-chen",
+      "sourcePath": "about/zara-chen.md",
+      "collection": "about",
+      "url": "/about/zara-chen/",
+      "title": "About Culinary Archivist Zara Chen",
+      "description": "Keeper of Gastronomic History at Sector 7's Great Culinary Archives and editor-in-chief of The Galactic Cookbook.",
+      "published": "2024-12-20T00:00:00.000Z",
+      "updated": "2026-05-08T00:00:00.000Z",
+      "draft": false,
+      "archive": false,
+      "tags": [
+        "MEGAMEAL",
+        "Galactic Cookbook",
+        "Preservation Era",
+        "Culinary History",
+        "Clean Plate Society"
+      ],
+      "category": "About",
+      "bannerType": "timeline",
+      "bannerData": {
+        "category": "MEGA MEAL",
+        "startYear": 34500,
+        "endYear": 35500,
+        "background": "/posts/timeline/golden-era.png"
       },
       "isKeyEvent": false,
       "isLevel": false,
@@ -2231,10 +2532,11 @@
       "description": "A boxed welcome sequence containing a compliance booklet, mirrored slogan cards, ceremonial flavor dust, and one emergency apology ribbon.",
       "published": null,
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [],
       "category": "publications",
+      "image": "/posts/Mega-Meal-Explained/ultra-sign.png",
       "timelineYear": 33000,
       "timelineEra": "golden-age",
       "timelineLocation": "MegaCorp Civil Hospitality Intake Annex",
@@ -2316,13 +2618,14 @@
       "collection": "products",
       "url": "/store/null-cube-canteen/",
       "title": "Null Cube Canteen",
-      "description": "A field canteen recovered from a collapsed survey mission. Internal dimensions remain contested.",
+      "description": "A field canteen recovered from a collapsed outer-rim survey mission. Internal dimensions remain contested; contents occasionally arrive out of causal sequence.",
       "published": null,
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [],
       "category": "relics",
+      "image": "/posts/Mega-Meal-Explained/safe.png",
       "timelineYear": 25000,
       "timelineEra": "awakening-era",
       "timelineLocation": "Survey Locker 19B",
@@ -2430,10 +2733,11 @@
       "description": "A subscription-backed assurance product that promises post-catastrophe customer support from adjacent timelines.",
       "published": null,
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [],
       "category": "equipment",
+      "image": "/posts/Mega-Meal-Explained/watch.png",
       "timelineYear": 42000,
       "timelineEra": "singularity-conflict",
       "timelineLocation": "MegaCorp Assurance Choir Claims Annex",

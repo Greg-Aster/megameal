@@ -26,6 +26,7 @@ bannerData:
   background: "/posts/timeline/linda-sue.png"
 ---
 
+<div className="flex flex-col md:flex-row gap-6 mb-8">
   <div className="md:w-2/3">
     <p className="text-lg text-gray-700 dark:text-neutral-300 mb-4">
       <strong>Linda Sue</strong> was an independent xenobiologist who gained minor academic attention for her theoretical work connecting pre-extinction commercial products to post-extinction phenomena. Her speculative articles about the Snuggloid emergence were among the few attempts to analyze the mysterious entities from a scientific perspective.

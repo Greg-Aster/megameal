@@ -3,6 +3,7 @@ import path from 'node:path'
 
 type PostLike = {
   id?: unknown
+  filePath?: unknown
   data?: {
     bannerType?: string
   }
@@ -16,10 +17,25 @@ export function postUsesArchiveBanner(post: PostLike | undefined) {
   return post?.data?.bannerType === 'archive'
 }
 
+function isReadableFile(candidatePath: string) {
+  try {
+    return fs.statSync(candidatePath).isFile()
+  } catch {
+    return false
+  }
+}
+
 function readPostFrontmatter(post: PostLike | undefined) {
+  if (typeof post?.filePath === 'string') {
+    const fromEntryPath = path.resolve(process.cwd(), post.filePath)
+    if (isReadableFile(fromEntryPath)) {
+      return fs.readFileSync(fromEntryPath, 'utf8').split('---')[1] ?? ''
+    }
+  }
+
   if (typeof post?.id !== 'string') return ''
 
-  const postSourcePath = path.join(
+  const baseSourcePath = path.join(
     process.cwd(),
     'src',
     'content',
@@ -27,9 +43,17 @@ function readPostFrontmatter(post: PostLike | undefined) {
     post.id,
   )
 
-  if (!fs.existsSync(postSourcePath)) return ''
+  for (const candidate of [
+    `${baseSourcePath}.mdx`,
+    `${baseSourcePath}.md`,
+    baseSourcePath,
+  ]) {
+    if (isReadableFile(candidate)) {
+      return fs.readFileSync(candidate, 'utf8').split('---')[1] ?? ''
+    }
+  }
 
-  return fs.readFileSync(postSourcePath, 'utf8').split('---')[1] ?? ''
+  return ''
 }
 
 export function resolvePostOneColumn(post: PostLike | undefined) {

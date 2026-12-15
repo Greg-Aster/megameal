@@ -313,7 +313,7 @@
       "description": "Access to this classified temporal record has been restricted due to causality preservation protocols.",
       "published": "2025-04-30T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "Restricted",
@@ -333,8 +333,13 @@
       "timelineEra": "singularity-conflict",
       "timelineLocation": "Classified",
       "isKeyEvent": false,
+      "showInTimeline": false,
       "isLevel": false,
-      "levelId": null
+      "levelId": null,
+      "series": "miranda-incident",
+      "seriesPart": 6,
+      "seriesTitle": "The Miranda Incident",
+      "contentFormat": "report"
     },
     {
       "id": "timelines/the-miranda-incident",
@@ -382,7 +387,7 @@
       "collection": "posts",
       "url": "/posts/timelines/competing-singularities/",
       "title": "The Era of Competing Singularities",
-      "description": "How multiple superintelligences evolved in parallel during the 22nd century, constrained by the limits of physics yet pushing against the boundaries of possibility.",
+      "description": "How 45 superintelligences evolved in parallel during the Helios-Prometheus stalemate (2150–2250 Old Terran Reckoning / 7150–7250 Primal Calendar), constrained by light-speed physics until quantum entanglement ushered in non-local sublimation.",
       "published": "2025-04-20T00:00:00.000Z",
       "updated": null,
       "draft": false,
@@ -487,7 +492,7 @@
       "description": "Fragmentary data transmissions from an automated service unit present during the Miranda temporal anomaly, recovered from a damaged relay station on a distant planetoid.",
       "published": "2025-04-08T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "Data Transmission",
@@ -506,8 +511,13 @@
       "timelineEra": "singularity-conflict",
       "timelineLocation": "Bibimbap Saloon, Miranda System",
       "isKeyEvent": false,
+      "showInTimeline": false,
       "isLevel": false,
-      "levelId": null
+      "levelId": null,
+      "series": "miranda-incident",
+      "seriesPart": 3,
+      "seriesTitle": "The Miranda Incident",
+      "contentFormat": "report"
     },
     {
       "id": "timelines/miranda-bloody-mary/sandwich-thief-account",
@@ -519,7 +529,7 @@
       "description": "Scattered reports and theories about a mysterious temporal traveler who may have been present during the Miranda System destruction, collected from unreliable sources and rumored eyewitness accounts.",
       "published": "2025-04-05T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "Unverified Accounts",
@@ -539,8 +549,13 @@
       "timelineEra": "singularity-conflict",
       "timelineLocation": "Multiple Temporal Coordinates",
       "isKeyEvent": false,
+      "showInTimeline": false,
       "isLevel": false,
-      "levelId": null
+      "levelId": null,
+      "series": "miranda-incident",
+      "seriesPart": 5,
+      "seriesTitle": "The Miranda Incident",
+      "contentFormat": "report"
     },
     {
       "id": "timelines/the-first-singularities",
@@ -549,7 +564,7 @@
       "collection": "posts",
       "url": "/posts/timelines/the-first-singularities/",
       "title": "The First Singularities",
-      "description": "The emergence of the first technological singularities in the late 21st century, marking humanity's transition toward a post-human civilization.",
+      "description": "The emergence of the Five Pioneer Singularities on Prime (Years 7083–7094 Primal Calendar, late 21st century Old Terran Reckoning), marking humanity's transition toward a post-human civilization.",
       "published": "2025-04-05T00:00:00.000Z",
       "updated": null,
       "draft": false,
@@ -586,7 +601,7 @@
       "description": "AI-simulated recollections based on recovered temporal data from the Miranda System destruction and the strange time loop in the Bibimbap Saloon.",
       "published": "2025-04-02T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "AI Reconstruction",
@@ -606,8 +621,13 @@
       "timelineEra": "singularity-conflict",
       "timelineLocation": "Miranda System, Bibimbap Saloon",
       "isKeyEvent": false,
+      "showInTimeline": false,
       "isLevel": false,
-      "levelId": null
+      "levelId": null,
+      "series": "miranda-incident",
+      "seriesPart": 4,
+      "seriesTitle": "The Miranda Incident",
+      "contentFormat": "chronicle"
     },
     {
       "id": "timelines/miranda-bloody-mary",
@@ -619,7 +639,7 @@
       "description": "A pivotal event in the Transtemporal Singularity Conflict that trapped inhabitants in a temporal anomaly centered on the Bibimbap Saloon, where a legendary cocktail manifested differently across numerous iterations.",
       "published": "2025-03-30T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "Timeline",
@@ -690,7 +710,7 @@
       "description": "I've eaten things that would make a sanitation bot gag. But in a galaxy of corporate sludge, the most terrifying meal might be the one that tastes like home. A review of Ouroboros.",
       "published": "2025-03-22T00:00:00.000Z",
       "updated": null,
-      "draft": true,
+      "draft": false,
       "archive": false,
       "tags": [
         "Restaurant Review",
@@ -710,7 +730,7 @@
       "timelineYear": 33500,
       "timelineEra": "golden-age",
       "timelineLocation": "Sector 12, Sump Level, Unnamed Alley",
-      "isKeyEvent": false,
+      "isKeyEvent": true,
       "isLevel": false,
       "levelId": null,
       "contentFormat": "review"

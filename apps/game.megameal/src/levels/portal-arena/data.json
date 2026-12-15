@@ -23,7 +23,8 @@
 				"portal-arena:floor",
 				"portal-arena:portal:prototype-arena",
 				"portal-arena:portal:miranda-deck",
-				"portal-arena:portal:observatory"
+				"portal-arena:portal:observatory",
+				"portal-arena:portal:archive"
 			],
 			"requiredLightStableIds": []
 		}
@@ -67,8 +68,8 @@
 				"components": {
 					"Portal": {
 						"id": "prototype-arena",
-						"label": "Prototype Arena",
-						"prompt": "Click to enter Prototype Arena",
+						"label": "Test Kitchen Arena",
+						"prompt": "Click to enter Zara Chen's Galactic Cookbook Test Kitchen",
 						"targetRuntimeSceneId": "prototype_arena_runtime",
 						"activationRadius": 2.35
 					}
@@ -85,8 +86,8 @@
 				"components": {
 					"Portal": {
 						"id": "miranda-deck",
-						"label": "Miranda Deck",
-						"prompt": "Click to enter Miranda Deck",
+						"label": "Miranda Salvage Deck",
+						"prompt": "Click to board Captain Zhao's Salvage Vessel Second Breakfast",
 						"targetRuntimeSceneId": "miranda_deck_runtime",
 						"activationRadius": 2.35
 					}
@@ -103,8 +104,8 @@
 				"components": {
 					"Portal": {
 						"id": "observatory",
-						"label": "Observatory",
-						"prompt": "Click to enter Observatory",
+						"label": "Star Observatory",
+						"prompt": "Click to ascend to the Star Observatory & Firefly Basin",
 						"targetRuntimeSceneId": "observatory_runtime",
 						"activationRadius": 2.35
 					}
@@ -121,8 +122,8 @@
 				"components": {
 					"Portal": {
 						"id": "solitude",
-						"label": "Solitude",
-						"prompt": "Solitude portal is not connected yet",
+						"label": "Great Silence Solitude",
+						"prompt": "Sealed beyond Year 38,000 — Kaelen Vance's outer-rim listening post awaits causal alignment",
 						"activationRadius": 2.35
 					}
 				}
@@ -138,8 +139,8 @@
 				"components": {
 					"Portal": {
 						"id": "forge",
-						"label": "Forge",
-						"prompt": "Forge portal is not connected yet",
+						"label": "Quarnivor Spork Forge",
+						"prompt": "Quarantined under Snuggloid Kaiju fallout — Class-4 radiation lock active",
 						"activationRadius": 2.35
 					}
 				}
@@ -155,8 +156,9 @@
 				"components": {
 					"Portal": {
 						"id": "archive",
-						"label": "Archive",
-						"prompt": "Archive portal is not connected yet",
+						"label": "Pre-Singularity Archive Lab",
+						"prompt": "Click to enter Vex Kanarath-9's Archive V2 Lab",
+						"targetRuntimeSceneId": "v2_lab_runtime",
 						"activationRadius": 2.35
 					}
 				}
@@ -172,8 +174,8 @@
 				"components": {
 					"Portal": {
 						"id": "garden",
-						"label": "Garden",
-						"prompt": "Garden portal is not connected yet",
+						"label": "Triton-7 Chromatic Garden",
+						"prompt": "Chef Aura Lumina's bioluminescent harvest dome — cryo-pressure lock engaged",
 						"activationRadius": 2.35
 					}
 				}
@@ -189,8 +191,8 @@
 				"components": {
 					"Portal": {
 						"id": "nexus-reserve",
-						"label": "Nexus Reserve",
-						"prompt": "Nexus Reserve portal is not connected yet",
+						"label": "Sector 12 Ouroboros Vault",
+						"prompt": "Sealed by Curator Marius — signed autophagic liability waiver required",
 						"activationRadius": 2.35
 					}
 				}

@@ -40,13 +40,13 @@ import ImageWrapper from '../../components/misc/ImageWrapper.astro';
   </div>
   <h2 class="mb-4 text-3xl font-bold text-neutral-900 dark:text-neutral-100">Zelephant & Black Quarnivorian Truffle Roast</h2>
   <div class="mb-4 text-gray-700 dark:text-neutral-300">
-    <p><span class="font-semibold">Author:</span> Chef Executif Valerius Rex</p>
+    <p><span class="font-semibold">Author:</span> <a href="/about/chef-valerius-rex/" class="underline hover:text-amber-600 dark:hover:text-amber-400">Chef Executif Valerius Rex</a> (verified by <a href="/about/zara-chen/" class="underline hover:text-amber-600 dark:hover:text-amber-400">Archivist Zara Chen</a>)</p>
     <p><span class="font-semibold">Published:</span> May 27, 33025 (Archival Date)</p>
     <p class="mt-2 text-sm italic">A legendary, tragically impossible recipe for a truly transcendent culinary experience from the height of the W Corporation Empire.</p>
   </div>
   <div class="mb-6 flex items-center">
     <span class="text-2xl text-yellow-500">★★★★★</span>
-    <span class="ml-2 text-sm text-neutral-600 dark:text-neutral-400">(5 stars from 1 Archival Review - The CEO's palate)</span>
+    <span class="ml-2 text-sm text-neutral-600 dark:text-neutral-400">(5 stars from 1 Archival Review - <a href="/about/w-corp-ceo/" class="underline hover:text-amber-600 dark:hover:text-amber-400">The CEO's palate</a>)</span>
   </div>
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-6 mb-8 text-center text-sm text-neutral-700 dark:text-neutral-300">
     <div><span class="font-semibold block">Prep Time</span> 6 Std. Hours</div>
@@ -86,9 +86,9 @@ import ImageWrapper from '../../components/misc/ImageWrapper.astro';
 
 ## Ingredients
 
-<div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
-  <div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-    <h3 class="text-xl font-semibold mb-3 text-gray-700 dark:text-neutral-300">Galactic Elite Version</h3>
+<div class="space-y-6 mb-8">
+  <div data-recipe-mode="original" class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+    <h3 class="text-xl font-semibold mb-3 text-gray-700 dark:text-neutral-300">🏛️ Archive Original — Galactic Elite Version</h3>
     <ul class="list-disc list-inside space-y-1 text-gray-700 dark:text-neutral-300">
       <li>1 prime loin of cryo-stabilized Quarnivorian Zelephant (approx. 2kg, ensure at least 7cm fat cap)</li>
       <li>300g Black Quarnivorian Truffles, hyper-chilled and shaved into quasi-dimensional wafers</li>
@@ -102,19 +102,19 @@ import ImageWrapper from '../../components/misc/ImageWrapper.astro';
       <li>1 cluster Crystallized Chronos Fruit, for garnish and temporal palate adjustment</li>
     </ul>
   </div>
-  <div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-    <h3 class="text-xl font-semibold mb-3 text-gray-700 dark:text-neutral-300">Terrestrial Simulation (For the... Resourceful)</h3>
+  <div data-recipe-mode="terrestrial" class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+    <h3 class="text-xl font-semibold mb-3 text-gray-700 dark:text-neutral-300">🌍 Terrestrial Kitchen — Earth Simulation (For the... Resourceful)</h3>
     <ul class="list-disc list-inside space-y-1 text-gray-700 dark:text-neutral-300">
-      <li>1 prime-grade Wagyu beef loin (approx. 2kg) OR 1.5kg high-quality Pork Tenderloin</li>
-      <li>100g Black Winter Truffles (or high-quality truffle oil for finishing, *sigh*)</li>
+      <li>1 prime-grade Wagyu beef strip loin (approx. 2kg) OR 1.5kg heritage Pork Loin Roast with fat cap</li>
+      <li>100g Black Winter Truffles, shaved thin (or 2 tbsp real black truffle butter for finishing, <em>sigh</em>)</li>
       <li>250ml Pomegranate Molasses</li>
       <li>125ml Aged Balsamic Vinegar (the best you can afford)</li>
       <li>1 tbsp Szechuan Peppercorns + 1 tsp Pink Peppercorns, freshly cracked</li>
       <li>2 sprigs fresh Thyme</li>
-      <li>4 cloves fresh Garlic, minced</li>
-      <li>100g Unsalted European-style Butter</li>
-      <li>Flaked Sea Salt with a pinch of food-grade Activated Charcoal</li>
-      <li>Candied Ginger or quality Candied Yuzu Peel, thinly sliced</li>
+      <li>4 cloves fresh Garlic, finely minced</li>
+      <li>100g Unsalted European-style Cultured Butter</li>
+      <li>Flaked Black Lava Sea Salt (or flaky sea salt with a whisper of food-grade activated charcoal)</li>
+      <li>Thinly sliced Candied Ginger or Candied Yuzu Peel, for garnish</li>
     </ul>
   </div>
 </div>
@@ -123,7 +123,19 @@ import ImageWrapper from '../../components/misc/ImageWrapper.astro';
 
 ## Method
 
-<div class="space-y-6">
+<div data-recipe-mode="terrestrial" class="mb-6 space-y-4 rounded-xl border border-amber-300/60 bg-amber-50/70 p-6 text-gray-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-neutral-200">
+  <h3 class="text-xl font-bold">🌍 Terrestrial Kitchen Method</h3>
+  <ol class="list-decimal pl-5 space-y-3">
+    <li><strong>Temper & Dry:</strong> Pat the Wagyu beef loin or heritage pork loin thoroughly dry with paper towels. Cross-hatch score the fat cap at 2cm intervals without cutting into the meat.</li>
+    <li><strong>Peppercorn Cure:</strong> Crush the Szechuan and pink peppercorns in a mortar with the minced garlic and 1 tbsp flaky salt. Massage into the scored fat cap and refrigerate uncovered on a rack for 4 hours (or overnight) to dry-brine.</li>
+    <li><strong>Truffle Larding:</strong> Slip thin wafers of black winter truffle into small paring-knife slits beneath the fat cap (if using truffle butter instead, reserve it for the resting baste).</li>
+    <li><strong>Cast-Iron Sear:</strong> Heat a heavy cast-iron skillet over high heat until smoking. Melt half the cultured butter and sear the roast fat-side down first, then 90–120 seconds per remaining side until deeply caramelized. Transfer roast to a wire rack over a roasting pan.</li>
+    <li><strong>Pomegranate-Balsamic Glaze:</strong> Pour off excess fat from the skillet, add the pomegranate molasses, aged balsamic vinegar, and thyme sprigs, and simmer 3–4 minutes until syrupy. Whisk in the remaining butter off-heat.</li>
+    <li><strong>Low-Temp Roast & Rest:</strong> Brush half the glaze over the roast and cook at 135°C (275°F) until an instant-read thermometer hits 52°C (125°F) for Wagyu medium-rare (or 60°C / 140°F for heritage pork). Tent loosely with foil and rest a full 20 minutes before slicing 1cm medallions, finishing with warm glaze, black lava salt, and candied yuzu or ginger.</li>
+  </ol>
+</div>
+
+<div data-recipe-mode="original" class="space-y-6">
 
   ### 1. Thawing the Celestial Beast (or its Earthly Stand-In):
   <p class="text-lg text-gray-700 dark:text-neutral-300">If using cryo-stabilized Zelephant, allow it to thaw for 48 standard hours in a Class 3 refrigeration unit set to precisely 2.77 Kelvin. For terrestrial substitutes, a standard refrigerator will have to do. Pat it dry with synthesized silk cloths (or paper towels, I suppose).</p>

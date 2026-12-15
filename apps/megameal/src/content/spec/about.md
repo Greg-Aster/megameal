@@ -6,7 +6,7 @@ description: "Explore the Mega Meal Saga Universe: A sprawling world of dystopia
 
 **MEGAMEAL is a mixed-media cosmic horror fast food parody.**
 
-This is a site is not optimized for clicks, engagement, or growth. There's no plan to scale, sell, or turn it into anything other than what it is.
+This site is not optimized for clicks, engagement, or growth. There's no plan to scale, sell, or turn it into anything other than what it is.
 We make it because we like art, and we believe it has a place in the world.
 
 ---

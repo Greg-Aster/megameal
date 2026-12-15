@@ -14,10 +14,7 @@ import {
 	type BrowserMultiplayerClient,
 	createBrowserMultiplayerClient,
 } from "./multiplayerClient";
-import {
-	type VirtualRobotBridgeClient,
-	createVirtualRobotBridgeClient,
-} from "./virtual-robot/virtualRobotBridgeClient.js";
+import type { VirtualRobotBridgeClient } from "./virtual-robot/virtualRobotBridgeClient.js";
 
 const defaultGameState: GameHudState = {
 	playerAlive: false,
@@ -89,10 +86,15 @@ async function initializeClient(): Promise<void> {
 			return;
 		}
 
+		let robotBridge: VirtualRobotBridgeClient | undefined;
 		if (import.meta.env.DEV) {
-			const { createGameDevBridgeRuntimeEndpoint } = await import(
-				"./dev-bridge/gameDevBridgeRuntime.js"
-			);
+			const [
+				{ createGameDevBridgeRuntimeEndpoint },
+				{ createVirtualRobotBridgeClient },
+			] = await Promise.all([
+				import("./dev-bridge/gameDevBridgeRuntime.js"),
+				import("./virtual-robot/virtualRobotBridgeClient.js"),
+			]);
 
 			if (destroyed) {
 				unsubscribeMultiplayer();
@@ -107,15 +109,15 @@ async function initializeClient(): Promise<void> {
 				multiplayer,
 				runtimeSnapshot: () => snapshot,
 			});
-		}
 
-		const robotBridge = createVirtualRobotBridgeClient({
-			renderer: client.threeRenderer,
-		});
-		virtualRobotBridge = robotBridge;
-		client.threeRenderer.setBeforeRenderHook(() => {
-			robotBridge.applyCameraOverride();
-		});
+			robotBridge = createVirtualRobotBridgeClient({
+				renderer: client.threeRenderer,
+			});
+			virtualRobotBridge = robotBridge;
+			client.threeRenderer.setBeforeRenderHook(() => {
+				robotBridge?.applyCameraOverride();
+			});
+		}
 
 		let lastBridgeRuntimeSceneKey = "";
 		const unsubscribe = client.api.observeRuntime((value) => {
@@ -154,7 +156,7 @@ async function initializeClient(): Promise<void> {
 			unsubscribe();
 			unsubscribeMultiplayer();
 			client.threeRenderer.setBeforeRenderHook(undefined);
-			robotBridge.dispose();
+			robotBridge?.dispose();
 			devBridge?.dispose();
 			client.setUiCapturingInput(false);
 			client.dispose();

@@ -15,7 +15,13 @@ import {
 } from '../../utils/merkin-gallery'
 
 const allMerkinEntries = await getCollection('merkin', publicCollectionFilter)
-const merkinEntries = getPublishableMerkinEntries(allMerkinEntries)
+const publishableMerkinEntries = getPublishableMerkinEntries(allMerkinEntries)
+const merkinEntries =
+  publishableMerkinEntries.length > 0
+    ? publishableMerkinEntries
+    : [...allMerkinEntries]
+        .sort((a, b) => a.data.date.localeCompare(b.data.date))
+        .slice(0, 1)
 const featuredEntry = merkinEntries[0]
 
 if (!featuredEntry) {

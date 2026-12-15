@@ -9,9 +9,9 @@ import { url } from '@/utils/url-utils'
 import { Icon } from 'astro-icon/components'
 
 const isStorePagination404 = Astro.url.pathname.startsWith('/store/page/')
-const pageTitle = '404: Page Not Found'
+const pageTitle = '404: Causal Branch Pruned'
 const pageDescription =
-  "This address doesn't point to an active page in the MEGAMEAL archive."
+  'Temporal Enforcement cannot locate an intact timeline node at this coordinate.'
 const requestedPath = Astro.url.pathname
 const baseUrl = import.meta.env.BASE_URL
 const notFoundLayoutPost = {
@@ -72,16 +72,16 @@ const recoveryLinks = [
           <div class="min-w-0">
             <div class="mb-3 flex items-center gap-2 font-jetbrains-mono text-xs font-bold uppercase tracking-[0.14em] text-[var(--primary)]">
               <Icon name="material-symbols:public" class="text-lg" />
-              Navigation error
+              Temporal Enforcement // Causal Fault 404
             </div>
             <h1
               id="not-found-title"
               class="text-3xl font-bold leading-tight text-black/90 dark:text-white/90 sm:text-4xl lg:text-5xl"
             >
-              This page is missing.
+              This timeline branch was pruned or never ordered.
             </h1>
             <p class="mt-4 max-w-2xl text-base leading-relaxed text-black/65 dark:text-white/65 sm:text-lg">
-              The address may be mistyped, retired, or moved. Choose a known destination below to continue exploring.
+              The coordinate may have been consumed during the Alpha-Omega War, withheld by Regional Sauce Compliance, or mistyped before local causality settled. Return to a stabilized beacon below—and remember: no pickles.
             </p>
             <p class="mt-4 max-w-full break-all rounded-lg border border-black/10 bg-black/5 px-3 py-2 font-jetbrains-mono text-xs text-black/55 dark:border-white/10 dark:bg-white/5 dark:text-white/55">
               <span class="sr-only">Requested path: </span><span data-requested-path>{requestedPath}</span>

@@ -12,6 +12,7 @@
 			"playerStableId": "player",
 			"requiredAssetIds": [
 				"mesh_observatory_environment",
+				"mesh_portal_gate",
 				"mesh_water_plane",
 				"material_water_dark_still",
 				"material_observatory_terrain_layered",
@@ -27,14 +28,20 @@
 				"texture_observatory_terrain_gravel_roughness",
 				"texture_observatory_terrain_moss_albedo",
 				"texture_observatory_terrain_moss_normal",
-				"texture_observatory_terrain_moss_roughness"
+				"texture_observatory_terrain_moss_roughness",
+				"audio_portal_activate"
 			],
-			"requiredCollisionPrefabIds": ["observatory_boundary_blocker"],
+			"requiredCollisionPrefabIds": [
+				"observatory_boundary_blocker",
+				"portal_gate"
+			],
 			"requiredCollisionStableIds": [
 				"observatory:collision:boundary:north",
 				"observatory:collision:boundary:south",
 				"observatory:collision:boundary:east",
-				"observatory:collision:boundary:west"
+				"observatory:collision:boundary:west",
+				"observatory:portal:portal-arena",
+				"observatory:portal:miranda-deck"
 			],
 			"requiredWalkableStableIds": [],
 			"requiredLightStableIds": [
@@ -60,6 +67,7 @@
 		},
 		"preload": [
 			"mesh_observatory_environment",
+			"mesh_portal_gate",
 			"mesh_water_plane",
 			"material_water_dark_still",
 			"material_observatory_terrain_layered",
@@ -75,7 +83,8 @@
 			"texture_observatory_terrain_gravel_roughness",
 			"texture_observatory_terrain_moss_albedo",
 			"texture_observatory_terrain_moss_normal",
-			"texture_observatory_terrain_moss_roughness"
+			"texture_observatory_terrain_moss_roughness",
+			"audio_portal_activate"
 		],
 		"instances": [
 			{
@@ -163,11 +172,52 @@
 					"position": [0, -2, 0],
 					"scale": [4000, 0.02, 4000]
 				}
+			},
+			{
+				"id": "observatory-portal-moor",
+				"prefabId": "portal_gate",
+				"stableId": "observatory:portal:portal-arena",
+				"transform": {
+					"position": [-6, 21.24, 10],
+					"rotation": [0, -0.7071067811865475, 0, 0.7071067811865477]
+				},
+				"components": {
+					"Portal": {
+						"id": "observatory.to.portal_arena",
+						"label": "Portal Moor Nexus",
+						"prompt": "Click or press E to step into the Portal Ring",
+						"targetRuntimeSceneId": "portal_arena_runtime",
+						"activationRadius": 2.6
+					}
+				}
+			},
+			{
+				"id": "observatory-portal-miranda",
+				"prefabId": "portal_gate",
+				"stableId": "observatory:portal:miranda-deck",
+				"transform": {
+					"position": [80, 0, -48],
+					"rotation": [0, -0.3826834323650897, 0, 0.9238795325112867]
+				},
+				"components": {
+					"Portal": {
+						"id": "observatory.to.miranda_deck",
+						"label": "Miranda Salvage Airlock",
+						"prompt": "Click or press E to board Salvage Vessel Second Breakfast",
+						"targetRuntimeSceneId": "miranda_deck_runtime",
+						"activationRadius": 2.6
+					}
+				}
 			}
 		]
 	},
 	"assets": {
-		"shared": ["mesh_water_plane", "material_water_dark_still"],
+		"shared": [
+			"mesh_portal_gate",
+			"mesh_water_plane",
+			"material_water_dark_still",
+			"audio_portal_activate"
+		],
 		"local": [
 			{
 				"id": "mesh_observatory_environment",
@@ -341,6 +391,7 @@
 		"preloadGroups": {
 			"observatory": [
 				"mesh_observatory_environment",
+				"mesh_portal_gate",
 				"mesh_water_plane",
 				"material_water_dark_still",
 				"material_observatory_terrain_layered",
@@ -356,12 +407,13 @@
 				"texture_observatory_terrain_gravel_roughness",
 				"texture_observatory_terrain_moss_albedo",
 				"texture_observatory_terrain_moss_normal",
-				"texture_observatory_terrain_moss_roughness"
+				"texture_observatory_terrain_moss_roughness",
+				"audio_portal_activate"
 			]
 		}
 	},
 	"prefabs": {
-		"shared": ["water_surface_plane"],
+		"shared": ["water_surface_plane", "portal_gate"],
 		"local": [
 			{
 				"id": "observatory_boundary_blocker",
@@ -422,7 +474,15 @@
 		]
 	},
 	"audio": {
-		"eventMappings": []
+		"eventMappings": [
+			{
+				"id": "observatory.portal.activate",
+				"eventType": "PortalActivated",
+				"soundId": "audio_portal_activate",
+				"volume": 0.32,
+				"sceneId": "observatory_game"
+			}
+		]
 	},
 	"renderProfile": {
 		"id": "observatory_moon_archive",

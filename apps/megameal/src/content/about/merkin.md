@@ -28,7 +28,7 @@ bannerData:
 
 ## The Divine Chronicler
 
-Merkin Lord of Love and Light is far more than a simple curator—he is an ancient deity, the God of Love and Acceptance, whose divine essence has become interwoven with the very fabric of the MEGAMEAL Universe. His distinctive pink hair and an muscular form may seem intimidating, but that belies his gentle nature, Merkin embodies divine power tempered by infinite compassion.
+Merkin Lord of Love and Light is far more than a simple curator—he is an ancient deity, the God of Love and Acceptance, whose divine essence has become interwoven with the very fabric of the MEGAMEAL Universe. His distinctive pink hair and muscular form may seem intimidating, yet that physique belies his gentle nature: Merkin embodies divine power tempered by infinite compassion.
 
 ## Ancient Origins & The Great War
 
@@ -76,4 +76,4 @@ Despite his casual demeanor and surprising sense of humor, Merkin carries the we
 
 ---
 
-*To witness Merkin's cosmic curation in action, explore the [Timeline of All Things](/posts/explainer/) or discover his favorite [Universal Recipes](/cookbook/).*
+*To witness Merkin's cosmic curation in action, explore the [Timeline of All Things](/posts/timeline/), read the [Saga Primer](/posts/explainer/), visit the [Merkin Chapel](/merkin/), or discover his favorite [Universal Recipes](/cookbook/).*

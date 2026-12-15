@@ -176,14 +176,15 @@ const nextArticle = post.data.prevSlug
 const postSeries = (post.data as any).series as string | undefined
 const postSeriesPart = (post.data as any).seriesPart as number | undefined
 const postSeriesTitle = (post.data as any).seriesTitle as string | undefined
-let seriesPosts: { slug: string; title: string; seriesPart?: number }[] = []
-let seriesPrevPost: { slug: string; title: string } | null = null
-let seriesNextPost: { slug: string; title: string } | null = null
+let seriesPosts: { id: string; slug: string; title: string; seriesPart?: number }[] = []
+let seriesPrevPost: { id: string; slug: string; title: string } | null = null
+let seriesNextPost: { id: string; slug: string; title: string } | null = null
 let seriesConfig = postSeries ? SERIES_CONFIG[postSeries] : null
 
 if (postSeries) {
   const rawSeriesPosts = await getPostsBySeries(postSeries)
   seriesPosts = rawSeriesPosts.map(p => ({
+    id: p.id,
     slug: p.id,
     title: p.data.title,
     seriesPart: (p.data as any).seriesPart as number | undefined,

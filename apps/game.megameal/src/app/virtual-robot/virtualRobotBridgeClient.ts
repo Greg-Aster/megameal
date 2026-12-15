@@ -275,7 +275,7 @@ export function createVirtualRobotBridgeClient(
 	};
 
 	const connectRelay = (): void => {
-		if (disposed || typeof WebSocket === "undefined") {
+		if (!import.meta.env.DEV || disposed || typeof WebSocket === "undefined") {
 			return;
 		}
 		try {

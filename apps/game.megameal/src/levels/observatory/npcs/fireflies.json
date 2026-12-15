@@ -58,10 +58,10 @@
 			},
 			"conversation": {
 				"mode": "read-only",
-				"title": "Archive Firefly",
-				"excerpt": "A warm light circles the old landing stones.",
-				"body": "The observatory remembers by reflection. The water keeps the sky below you, and the sky keeps the way ahead.",
-				"durationMs": 7000
+				"title": "Archive Firefly — Garfunkel's First Echo",
+				"excerpt": "A warm light circles the landing stones beside the Miranda airlock.",
+				"body": "The observatory remembers by reflection. Before franchises named the stars, one Big-Bang whisper carried the whole Cosmic Menu across the dark.\n\nStep through the ridge gate above to reach the Portal Moor, or cross the airlock beside these stones onto Captain Zhao's salvage vessel Second Breakfast.",
+				"durationMs": 8500
 			}
 		},
 		{
@@ -94,10 +94,10 @@
 			},
 			"conversation": {
 				"mode": "read-only",
-				"title": "Lantern Firefly",
-				"excerpt": "A cool lantern-light points toward the instruments.",
-				"body": "The lantern-light points toward the instruments. If the deeper voice is sleeping, this small glow can still answer with memory.",
-				"durationMs": 7000
+				"title": "Lantern Firefly — Echo of Dr. Elara Voss",
+				"excerpt": "A cool xeno-linguistic cadence pulses toward the shoreline instruments.",
+				"body": "Before Quarnivor's sky burned to winter ash, Dr. Elara Voss recorded three root syllables shared by every Spork chorus: shelter, salt, share.\n\nEven when the deeper archive sleeps, small lanterns keep the grammar alive so travelers remember what a real meal sounded like.",
+				"durationMs": 8500
 			}
 		},
 		{
@@ -130,10 +130,10 @@
 			},
 			"conversation": {
 				"mode": "read-only",
-				"title": "Tide Firefly",
-				"excerpt": "A cool light keeps near the edge where the water rises.",
-				"body": "When the tide climbs, keep to stone and reflected stars. The dark water is beautiful, but it is not a path.",
-				"durationMs": 5500
+				"title": "Tide Firefly — Kaelen Vance's Rim Watch",
+				"excerpt": "A pale beacon keeps near the waterline where outer-rim stars dim.",
+				"body": "When the Great Silence climbed across the Orion rim, Kaelen Vance watched whole civilizations sublime out of causal space without leaving a crumb behind.\n\nKeep to stone and reflected stars. The dark water is beautiful, but it is not a path.",
+				"durationMs": 7500
 			}
 		},
 		{
@@ -742,10 +742,10 @@
 			},
 			"conversation": {
 				"mode": "read-only",
-				"title": "Aurora Blue Firefly",
-				"excerpt": "A blue-white light hangs high and slow.",
-				"body": "The aurora firefly glows like a piece of sky that forgot to leave.",
-				"durationMs": 5700
+				"title": "Aurora Blue Firefly — Clean-Plate Trace",
+				"excerpt": "A blue-white light hangs where a sandwich thief once rested.",
+				"body": "A traveler in a dark fedora passed this ridge between timelines, pockets warm with pre-contamination sourdough starter and stolen corporate spice cards.\n\nShe looked out at the water, whispered 'still hungry,' and stepped into the Portal Moor.",
+				"durationMs": 7500
 			}
 		},
 		{

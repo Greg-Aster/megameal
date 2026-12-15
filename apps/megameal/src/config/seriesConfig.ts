@@ -15,7 +15,7 @@ export const SERIES_CONFIG: Record<string, SeriesConfig> = {
     description:
       'A statistically-validated guide to the horrifying realities of alien life. 47,829 documented encounters across 12 galactic sectors. Survival not guaranteed.',
     color: '#8b5cf6',
-    startSlug: 'timelines/first-contact-index',
+    startSlug: 'first-contact-manual-world-bible',
     featuredImage: '/posts/timeline/chronos.png',
   },
   'miranda-incident': {
@@ -31,7 +31,7 @@ export const SERIES_CONFIG: Record<string, SeriesConfig> = {
     description:
       "After the extinction events, they rose. Soft. Watching. Documenting everything. The complete record of first contact with humanity's most unsettling neighbors.",
     color: '#10b981',
-    startSlug: 'timelines/Snuggaliod-Emergence',
+    startSlug: 'timelines/snuggaliod-emergence',
     featuredImage: '/posts/timeline/conflict-era.png',
   },
 }

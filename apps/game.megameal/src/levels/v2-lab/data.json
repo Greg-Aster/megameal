@@ -13,14 +13,20 @@
 			"requiredAssetIds": [
 				"mesh_v2_lab_floor",
 				"mesh_v2_lab_box",
+				"mesh_portal_gate",
 				"material_v2_lab_floor",
 				"material_v2_lab_cable",
 				"material_v2_lab_obstacle",
 				"material_v2_lab_landmark_cyan",
 				"material_v2_lab_landmark_teal",
-				"material_v2_lab_landmark_violet"
+				"material_v2_lab_landmark_violet",
+				"audio_portal_activate"
 			],
-			"requiredCollisionPrefabIds": ["v2_lab_floor"]
+			"requiredCollisionPrefabIds": ["v2_lab_floor", "portal_gate"],
+			"requiredCollisionStableIds": [
+				"v2_lab:floor",
+				"v2_lab:portal:portal-arena"
+			]
 		}
 	},
 	"level": {
@@ -40,12 +46,14 @@
 		"preload": [
 			"mesh_v2_lab_floor",
 			"mesh_v2_lab_box",
+			"mesh_portal_gate",
 			"material_v2_lab_floor",
 			"material_v2_lab_cable",
 			"material_v2_lab_obstacle",
 			"material_v2_lab_landmark_cyan",
 			"material_v2_lab_landmark_teal",
-			"material_v2_lab_landmark_violet"
+			"material_v2_lab_landmark_violet",
+			"audio_portal_activate"
 		],
 		"instances": [
 			{
@@ -106,11 +114,30 @@
 					"position": [-1.85, 0.3, -0.4],
 					"scale": [0.3, 0.6, 0.5]
 				}
+			},
+			{
+				"id": "v2_lab_return_portal",
+				"prefabId": "portal_gate",
+				"stableId": "v2_lab:portal:portal-arena",
+				"transform": {
+					"position": [0, 0, -2.35],
+					"rotation": [0, 1, 0, 6.123233995736766e-17],
+					"scale": [0.65, 0.65, 0.65]
+				},
+				"components": {
+					"Portal": {
+						"id": "v2_lab.return.portal_arena",
+						"label": "Return to Portal Moor",
+						"prompt": "Click or press E to return to the Portal Ring",
+						"targetRuntimeSceneId": "portal_arena_runtime",
+						"activationRadius": 1.85
+					}
+				}
 			}
 		]
 	},
 	"assets": {
-		"shared": [],
+		"shared": ["mesh_portal_gate", "audio_portal_activate"],
 		"local": [
 			{
 				"id": "mesh_v2_lab_floor",
@@ -187,16 +214,19 @@
 			"v2_lab": [
 				"mesh_v2_lab_floor",
 				"mesh_v2_lab_box",
+				"mesh_portal_gate",
 				"material_v2_lab_floor",
 				"material_v2_lab_cable",
 				"material_v2_lab_obstacle",
 				"material_v2_lab_landmark_cyan",
 				"material_v2_lab_landmark_teal",
-				"material_v2_lab_landmark_violet"
+				"material_v2_lab_landmark_violet",
+				"audio_portal_activate"
 			]
 		}
 	},
 	"prefabs": {
+		"shared": ["portal_gate"],
 		"local": [
 			{
 				"id": "v2_lab_floor",
@@ -327,7 +357,15 @@
 		]
 	},
 	"audio": {
-		"eventMappings": []
+		"eventMappings": [
+			{
+				"id": "v2_lab.portal.activate",
+				"eventType": "PortalActivated",
+				"soundId": "audio_portal_activate",
+				"volume": 0.32,
+				"sceneId": "v2_lab"
+			}
+		]
 	},
 	"renderProfile": {
 		"id": "v2_lab_daylight",

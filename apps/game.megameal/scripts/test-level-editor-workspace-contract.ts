@@ -64,6 +64,7 @@ assert.deepEqual(
 		"observatory_runtime",
 		"portal_arena_runtime",
 		"prototype_arena_runtime",
+		"v2_lab_runtime",
 	],
 	"router must expose the current checked-in runtime scenes",
 );

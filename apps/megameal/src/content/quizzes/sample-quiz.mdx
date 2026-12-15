@@ -7,15 +7,19 @@ outcomes:
   OUTCOME_COSMIC_SCHOLAR:
     title: "Diagnosis: Cosmic Knowledge Overdose"
     description: "You have absorbed so much knowledge about the MegaMeal universe that your brain has achieved a dangerous level of cosmic awareness. You know things that mortal minds weren't meant to comprehend, and you've started correcting the universe's own documentation. Reality has filed several noise complaints about your excessive understanding."
+    emoji: "👁️"
   OUTCOME_BLISSFUL_IGNORANCE:
     title: "Diagnosis: Selective Reality Filtering"
     description: "You have successfully avoided learning anything meaningful about the cosmic horror that surrounds you, which is actually the healthiest possible response. Your ignorance is so pure and complete that existential dread can't find you. You are the only truly sane person in the MegaMeal universe, which makes you completely insane by local standards."
+    emoji: "😌"
   OUTCOME_CONFUSED_WANDERER:
     title: "Diagnosis: Partial Knowledge Syndrome"
     description: "You know just enough about the MegaMeal universe to be deeply concerned, but not enough to achieve the blissful madness of complete understanding. You exist in a perpetual state of cosmic confusion, which is both the most dangerous and most relatable condition possible. You are doomed to forever ask questions you don't want answered."
+    emoji: "🌀"
   OUTCOME_DEFAULT:
     title: "Diagnosis: Inconclusive Cosmic Status"
     description: "Your knowledge of the MegaMeal universe defies categorization. You simultaneously know everything and nothing, understand completely while being utterly baffled. You have achieved a quantum state of comprehension that exists in superposition until observed. Even we're not sure what's wrong with you."
+    emoji: "🎲"
 nodes:
   q1:
     text: "What is the primary export of the planet Glarzon-7?"
@@ -179,4 +183,58 @@ nodes:
       - text: "Even when I know the answer, I prefer the weird option."
         trait: "rebellion"
         next: "OUTCOME_CONFUSED_WANDERER"
+  q3_confused_ignorant:
+    text: "You mistook a dystopian slogan for a slightly different dystopian slogan. Corporate Mindshare approves."
+    options:
+      - text: "Honestly, all galaxy-spanning food conglomerates blur together after lunch."
+        trait: "ignorance"
+        next: "OUTCOME_BLISSFUL_IGNORANCE"
+      - text: "Wait—was that a real slogan from another timeline?"
+        trait: "confusion"
+        next: "OUTCOME_CONFUSED_WANDERER"
+  q3_chaotic_confused:
+    text: "\"Don't Ask What's In It\" is technically unofficial, though five legal departments tried to trademark it."
+    options:
+      - text: "I stand by my instinct never to read the nutrition panel."
+        trait: "wisdom"
+        next: "OUTCOME_BLISSFUL_IGNORANCE"
+      - text: "Now I desperately want to know what is actually in it."
+        trait: "curiosity"
+        next: "OUTCOME_CONFUSED_WANDERER"
+  q3_apathetic_ignorance:
+    text: "Your refusal to care about cosmic trivia has baffled three monitoring singularities."
+    options:
+      - text: "If the universe wants my attention, it can schedule an appointment."
+        trait: "apathy"
+        next: "OUTCOME_BLISSFUL_IGNORANCE"
+      - text: "I have bills to pay and shelves to stabilize; eldritch lore can wait."
+        trait: "pragmatism"
+        next: "OUTCOME_BLISSFUL_IGNORANCE"
+  q3_honest_chaos:
+    text: "Admitting you have no idea while still pressing buttons is the official pilot doctrine of the First Contact Manual."
+    options:
+      - text: "Wait—does guessing randomly count as strategic evasion?"
+        trait: "honesty"
+        next: "OUTCOME_CONFUSED_WANDERER"
+      - text: "I am proud of my transparent lack of preparation."
+        trait: "peace"
+        next: "OUTCOME_BLISSFUL_IGNORANCE"
+  q3_hopeful_chaos:
+    text: "You asked the universe for a hint, and a nearby drive-through speaker whispered \"no pickles.\""
+    options:
+      - text: "Write that down immediately! Everything is connected!"
+        trait: "obsession"
+        next: "OUTCOME_COSMIC_SCHOLAR"
+      - text: "Politely thank the speaker and drive away without ordering."
+        trait: "hope"
+        next: "OUTCOME_DEFAULT"
+  q3_lucky_chaos:
+    text: "Statistical analysis indicates your random guessing has violated two probability laws and impressed a Quantum Collective."
+    options:
+      - text: "Never calculate the odds when snacks are involved."
+        trait: "luck"
+        next: "OUTCOME_DEFAULT"
+      - text: "Clearly my subconscious has been reading classified temporal files."
+        trait: "chaos"
+        next: "OUTCOME_COSMIC_SCHOLAR"
 ---
